@@ -9,7 +9,6 @@ from pcrglobwb import parameterSoilAndTopo as parSoilAndTopo
 from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.ncConverter import PCR2netCDF
-from pcrglobwb.qualloc.model_configuration import configuration_parser
 from pcrglobwb.qualloc.qualloc_main import qualloc_model
 from pcrglobwb.qualloc.qualloc_reporting import qualloc_reporting
 from pcrglobwb.water_demand import main_water_demand as water_demand
@@ -330,46 +329,13 @@ class LandSurface:
         )
 
         if self.using_qualloc:
-            qualloc_config_file = iniItems.waterManagementOptions[
-                "configuration_file_for_qualloc"
-            ]
-
-            # configuration object
-            sections = [
-                "general",
-                "surfacewater",
-                "water_management",
-                "water_quality",
-            ]
-            groups = []
-            subst_args = []
-
-            # the placeholders in the QUAlloc cfg are filled from this ini, which the runner has
-            # already substituted with the same values, so both models are driven by one set of arguments
-            replacements = {}
-            for token, option in [
-                ("MAIN_INPUT_DIR", "main_input_dir_for_qualloc"),
-                ("MAIN_OUTPUT_DIR", "main_output_dir_for_qualloc"),
-                ("CLONEMAP", "clonemap_for_qualloc"),
-            ]:
-                if option in iniItems.waterManagementOptions:
-                    replacements[token] = iniItems.waterManagementOptions[option]
-
-            self.qualloc_model_configuration = configuration_parser(
-                cfgfilename=qualloc_config_file,
-                sections=sections,
-                groups=groups,
-                subst_args=subst_args,
-                replacements=replacements,
-            )
-
             # dummy model flags and initial conditions; initial conditions are read from the configuration
             # file if None, otherwise the existing warm states are used
             model_flags = {}
             initial_conditions = None
 
             self.qualloc_model = qualloc_model(
-                self.qualloc_model_configuration,
+                iniItems,
                 datetime.datetime.strptime(
                     iniItems.globalOptions["startTime"], "%Y-%m-%d"
                 ),
@@ -382,7 +348,7 @@ class LandSurface:
             self.qualloc_model.initialize()
 
             self.qualloc_reporting = qualloc_reporting(
-                self.qualloc_model_configuration.reporting,
+                iniItems.qualloc_reporting,
                 iniItems.outNCDir,
                 self.qualloc_model.netcdf_output_handler(),
             )

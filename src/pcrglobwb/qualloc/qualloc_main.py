@@ -70,7 +70,7 @@ class qualloc_model:
 
     def __init__(
         self,
-        model_configuration,
+        iniItems,
         start_date,
         time_step_length,
         statespath,
@@ -79,22 +79,19 @@ class qualloc_model:
         initial_conditions=None,
     ):
 
-        self.general_options = model_configuration.general
-        self.sw_options = model_configuration.surfacewater
-        self.wm_options = model_configuration.water_management
-        self.wq_options = model_configuration.water_quality
-        self.reporting_options = model_configuration.reporting
-        self.inputpath = model_configuration.inputpath
+        self.general_options = iniItems.qualloc_general
+        self.sw_options = iniItems.qualloc_surfacewater
+        self.wm_options = iniItems.waterManagementOptions
+        self.wq_options = iniItems.waterQualityOptions
+        self.inputpath = iniItems.globalOptions["inputDir"]
         self.statespath = statespath
         self.timestamp_str = f"{timestamp:%Y-%m-%dT%H.%M.%S}"
 
         self.model_flags = model_flags
 
-        self.model_flags["water_quality_flag"] = False
-        if "water_quality" in vars(model_configuration):
-            self.model_flags["water_quality_flag"] = eval(
-                self.wq_options["water_quality_flag"]
-            )
+        self.model_flags["water_quality_flag"] = eval(
+            self.wq_options.get("water_quality_flag", "False")
+        )
 
         self.model_flags["groundwater_pumping_capacity_flag"] = False
         if (
@@ -207,7 +204,7 @@ class qualloc_model:
         self.report_initial_conditions_to_file = qualloc_report_initial_conditions(
             self.statespath,
             bf.convert_string_to_input(
-                self.reporting_options["overwrite_initial_conditions"], bool
+                self.general_options["overwrite_initial_conditions"], bool
             ),
             self.netcdf_output_handler(),
             self.initial_conditions,

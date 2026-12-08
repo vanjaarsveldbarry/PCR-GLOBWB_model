@@ -15,6 +15,7 @@ from pcrglobwb.qualloc.initial_conditions_handler import (
     get_initial_condition_as_timed_dict,
     get_initial_conditions,
 )
+from pcrglobwb.qualloc.netCDF_recipes import netCDF_output_handler
 from pcrglobwb.qualloc.qualloc_reporting import qualloc_report_initial_conditions
 from pcrglobwb.qualloc.spatialDataSet2PCR import cloneAttributes
 from pcrglobwb.qualloc.water_management import (
@@ -146,6 +147,14 @@ class qualloc_model:
             f"from {self.start_date:%Y-%m-%d} using daily time increments"
         )
 
+    def netcdf_output_handler(self):
+        return netCDF_output_handler(
+            self.model_configuration.general["scenarioname"],
+            self.model_configuration._timestamp_str,
+            self.model_configuration.netcdfattrs,
+            self.model_configuration.reporting,
+        )
+
     def initialize(self):
 
         # stand-alone QUAlloc: read the land mask
@@ -189,14 +198,25 @@ class qualloc_model:
         if isinstance(self.initial_conditions, NoneType):
             # initial warm states
             self.initial_conditions = get_initial_conditions(
-                self.model_configuration,
+                {
+                    "water_management": self.model_configuration.water_management,
+                    "water_quality": self.model_configuration.water_quality,
+                },
                 self.start_date,
+                inputpath=self.model_configuration.inputpath,
+                clone_attributes=self.model_configuration.clone_attributes,
                 files_to_exclude=files_to_exclude,
             )
 
         # reporting of the initial conditions
         self.report_initial_conditions_to_file = qualloc_report_initial_conditions(
-            self.model_configuration, self.initial_conditions, self.model_flags
+            self.model_configuration.statespath,
+            bf.convert_string_to_input(
+                self.model_configuration.reporting["overwrite_initial_conditions"], bool
+            ),
+            self.netcdf_output_handler(),
+            self.initial_conditions,
+            self.model_flags,
         )
 
         # surface water channel properties for the long-term availability; these differ from PCR-GLOBWB

@@ -379,7 +379,11 @@ class LandSurface:
             )
             self.qualloc_model.initialize()
 
-            self.qualloc_reporting = qualloc_reporting(self.qualloc_model_configuration)
+            self.qualloc_reporting = qualloc_reporting(
+                self.qualloc_model_configuration.reporting,
+                self.qualloc_model_configuration.netcdfpath,
+                self.qualloc_model.netcdf_output_handler(),
+            )
             self.qualloc_reporting.initialize()
 
         else:

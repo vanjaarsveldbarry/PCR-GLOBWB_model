@@ -42,21 +42,27 @@ def test_timed_netcdf(filename, path="", time_interval_days=365):
 
 
 def get_initial_conditions(
-    model_configuration, date, ini_identifiers=["_ini"], files_to_exclude=[]
+    sections,
+    date,
+    inputpath,
+    clone_attributes,
+    ini_identifiers=["_ini"],
+    files_to_exclude=[],
 ):
     """
 
 get_initial_conditions: function to read the initial conditions that can be \
 found in the model configuration file at the start of the model run.
-All sections of the configuration file are read and those that are identified \
+All sections passed are read and the entries that are identified \
 by the appropriate suffix are added to a dictionary in this class with the \
 appropriate key and value pairs.
 
     Input:
     ======
-    model_configuration    : class holding all the information that was parsed
-                            from the configuration file that are organized as
-                            dictionaries with key, value pairs; values are
+    sections               : dictionary of sections of the configuration file,
+                            each a dictionary with key, value pairs; the
+                            initial conditions are returned under the same
+                            section names; values are
                             strings that can refer to files with spatio-
                             temporal input or (alpha)numerical values; only
                             those that are identified as initial conditions
@@ -64,6 +70,8 @@ appropriate key and value pairs.
     date:                   start date of the simulation which is used to find,
                             if relevant, the necessary temporal information in
                             the file;
+    inputpath,
+    clone_attributes       : passed on to read_file_entry;
     ini_identifiers        : list of possible suffixes identifying spinup values
                             in the model configuration object; input is optional
                             and the default identifier is '_ini', which should
@@ -92,7 +100,7 @@ appropriate key and value pairs.
     initial_conditions = {}
 
     # iterate over the sections
-    for section_name, section_info in vars(model_configuration).items():
+    for section_name, section_info in sections.items():
 
         if isinstance(section_info, dict):
 
@@ -112,9 +120,7 @@ appropriate key and value pairs.
                             initial_conditions[section_name] = {}
 
                         # decide how to process the data
-                        timed_netcdf, nc_dates = test_timed_netcdf(
-                            entry, model_configuration.inputpath
-                        )
+                        timed_netcdf, nc_dates = test_timed_netcdf(entry, inputpath)
 
                         if len(nc_dates) == 0:
                             nc_dates = [date]
@@ -130,8 +136,8 @@ appropriate key and value pairs.
                                 value = read_file_entry(
                                     filename=entry,
                                     variablename=variablename,
-                                    inputpath=model_configuration.inputpath,
-                                    clone_attributes=model_configuration.clone_attributes,
+                                    inputpath=inputpath,
+                                    clone_attributes=clone_attributes,
                                     date=nc_date,
                                     date_selection_method="exact",
                                     allow_year_substitution=True,
@@ -154,8 +160,8 @@ appropriate key and value pairs.
                             value = read_file_entry(
                                 filename=entry,
                                 variablename=variablename,
-                                inputpath=model_configuration.inputpath,
-                                clone_attributes=model_configuration.clone_attributes,
+                                inputpath=inputpath,
+                                clone_attributes=clone_attributes,
                                 date=nc_date,
                                 date_selection_method=date_selection_method,
                                 allow_year_substitution=allow_year_substitution,

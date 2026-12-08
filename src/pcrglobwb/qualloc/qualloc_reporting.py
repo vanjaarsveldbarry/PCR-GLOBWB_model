@@ -7,7 +7,6 @@ import pcraster as pcr
 from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.qualloc import qualloc_variable_list as variable_attr
 from pcrglobwb.qualloc.allocation import get_key
-from pcrglobwb.qualloc.netCDF_recipes import netCDF_output_handler
 
 logger = logging.getLogger(__name__)
 
@@ -39,12 +38,14 @@ intervals = {
 
 class qualloc_reporting:
 
-    def __init__(self, model_configuration):
+    def __init__(self, reporting_options, netcdfpath, nc_handler):
 
         # reporting keeps track of the elapsed time (days) and of all variables based on
         # the monthly totals
 
-        self.model_configuration = model_configuration
+        self.reporting_options = reporting_options
+        self.netcdfpath = netcdfpath
+        self.nc_handler = nc_handler
         statistics = [
             "tot",
             "avg",
@@ -146,10 +147,10 @@ class qualloc_reporting:
 
         for report_interval in self.report_intervals:
 
-            if report_interval in self.model_configuration.reporting:
+            if report_interval in self.reporting_options:
 
                 value = bf.convert_string_to_input(
-                    self.model_configuration.reporting[report_interval], str
+                    self.reporting_options[report_interval], str
                 )
 
                 if not isinstance(value, NoneType):
@@ -192,8 +193,6 @@ class qualloc_reporting:
 
         # initialize the netCDF output files
 
-        self.nc_handler = netCDF_output_handler(self.model_configuration)
-
         for report_interval in self.report_intervals:
 
             interval, statistic_key = report_interval.split("_")
@@ -202,7 +201,7 @@ class qualloc_reporting:
 
                 report_key = f"{variablename}_{interval}_{statistic_key}"
                 ncfilename = os.path.join(
-                    self.model_configuration.netcdfpath,
+                    self.netcdfpath,
                     str.join("", (report_key, ".nc")),
                 )
 
@@ -388,7 +387,7 @@ class qualloc_reporting:
 
                             # add the spatial data to the netCDF file
                             ncfilename = os.path.join(
-                                self.model_configuration.netcdfpath,
+                                self.netcdfpath,
                                 str.join("", (report_key, ".nc")),
                             )
 
@@ -544,19 +543,24 @@ conditions as netCDF dependent whether they are single PCRaster fields or \
 dictionaries with the dates provided.
 """
 
-    def __init__(self, model_configuration, initial_conditions, model_flags):
+    def __init__(
+        self,
+        statespath,
+        overwrite_initial_conditions,
+        nc_handler,
+        initial_conditions,
+        model_flags,
+    ):
 
         # reporting of the initial conditions, combining reports in different formats
 
         logger.info("Initializing reporting of initial conditions.")
 
-        self.statespath = model_configuration.statespath
-        self.overwrite_initial_conditions = bf.convert_string_to_input(
-            model_configuration.reporting["overwrite_initial_conditions"], bool
-        )
+        self.statespath = statespath
+        self.overwrite_initial_conditions = overwrite_initial_conditions
         self.initialize_netcdfs = True
 
-        self.nc_handler = netCDF_output_handler(model_configuration)
+        self.nc_handler = nc_handler
 
         modules = list(initial_conditions)
         self.variablenames = {

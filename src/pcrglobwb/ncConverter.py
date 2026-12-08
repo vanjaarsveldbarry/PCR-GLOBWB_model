@@ -1,4 +1,7 @@
+import atexit
 import datetime
+import functools
+import os
 
 import netCDF4 as nc
 import numpy as np
@@ -6,7 +9,36 @@ import pcraster as pcr
 
 from pcrglobwb.common import virtualOS as vos
 
-# TODO: use a file cache (e.g. filecache = dict()) to avoid opening and closing files
+_open = {}
+
+
+def _dataset(path, mode="a", **kwargs):
+    path = os.path.abspath(path)
+    rootgrp = _open.get(path)
+    if rootgrp is not None and mode == "w":
+        rootgrp.close()
+        rootgrp = None
+    if rootgrp is None:
+        rootgrp = _open[path] = nc.Dataset(path, mode, **kwargs)
+    return rootgrp
+
+
+def sync_all():
+    for rootgrp in _open.values():
+        rootgrp.sync()
+
+
+def close_all():
+    while _open:
+        _open.popitem()[1].close()
+
+
+atexit.register(close_all)
+
+
+@functools.lru_cache(maxsize=None)
+def _date2num(timeStamp, units, calendar):
+    return nc.date2num(timeStamp, units, calendar)
 
 
 class PCR2netCDF:
@@ -84,7 +116,7 @@ class PCR2netCDF:
         self, ncFileName, varName, varUnits, longName=None, standardName=None
     ):
 
-        rootgrp = nc.Dataset(ncFileName, "w", format=self.format)
+        rootgrp = _dataset(ncFileName, "w", format=self.format)
 
         # time is unlimited, other dimensions are fixed
         rootgrp.createDimension("time", None)
@@ -140,29 +172,17 @@ class PCR2netCDF:
         for k, v in attributeDictionary.items():
             setattr(rootgrp, k, v)
 
-        rootgrp.sync()
-        rootgrp.close()
-
     def data2NetCDF(self, ncFileName, shortVarName, varField, timeStamp, posCnt=None):
 
-        rootgrp = nc.Dataset(ncFileName, "a")
+        rootgrp = _dataset(ncFileName)
 
         date_time = rootgrp.variables["time"]
         if posCnt is None:
             posCnt = len(date_time)
-        date_time[posCnt] = nc.date2num(timeStamp, date_time.units, date_time.calendar)
+        date_time[posCnt] = _date2num(timeStamp, date_time.units, date_time.calendar)
 
         # flip variable if necessary (to follow the CF convention)
         if self.netcdf_y_orientation_follow_cf_convention:
             varField = np.flipud(varField)
 
         rootgrp.variables[shortVarName][posCnt, :, :] = varField
-
-        rootgrp.sync()
-        rootgrp.close()
-
-    def close(self, ncFileName):
-
-        rootgrp = nc.Dataset(ncFileName, "w")
-
-        rootgrp.close()

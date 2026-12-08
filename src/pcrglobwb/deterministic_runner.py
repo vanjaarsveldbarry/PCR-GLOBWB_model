@@ -9,6 +9,7 @@ import sys
 
 from pcraster.framework import DynamicFramework, DynamicModel
 
+from pcrglobwb import ncConverter
 from pcrglobwb.common import disclaimer
 from pcrglobwb.common.currTimeStep import ModelTime
 from pcrglobwb.configuration import Configuration
@@ -40,6 +41,12 @@ class DeterministicRunner(DynamicModel):
         self.model.update(report_water_balance=True)
 
         self.reporting.report()
+
+        if self.modelTime.isLastTimeStep():
+            # spin-up moves the output files after the run
+            ncConverter.close_all()
+        elif self.modelTime.isLastDayOfMonth():
+            ncConverter.sync_all()
 
 
 def start_bootstrap_logging(debug):

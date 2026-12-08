@@ -536,7 +536,6 @@ class Routing:
             self.elevation = vos.readPCRmapClone(
                 self.elevation_path,
                 varName="dem_average",
-                LatitudeLongitude=True,
                 specificFillValue=None,
                 absolutePath=self.inputDir,
             )
@@ -2010,7 +2009,6 @@ class Routing:
                 varName="plant_id",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
             self.WWt_plantID = pcr.nominal(self.WWt_plantID)
@@ -2021,7 +2019,6 @@ class Routing:
                 varName="zone_id",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
             self.WWt_zoneID = pcr.nominal(self.WWt_zoneID)
@@ -3262,7 +3259,6 @@ class Routing:
                 varName="cld",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy="monthly",
-                LatitudeLongitude=True,
                 specificFillValue=-999.0,
             ) / pcr.scalar(100)
 
@@ -3271,7 +3267,6 @@ class Routing:
                 varName="vap",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy="monthly",
-                LatitudeLongitude=True,
                 specificFillValue=-999.0,
             )
 
@@ -3280,7 +3275,6 @@ class Routing:
                 varName="tas",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
                 specificFillValue=-999.0,
             ) + pcr.scalar(273.15)
 
@@ -3289,7 +3283,6 @@ class Routing:
             varName="rsds",
             dateInput=str(currTimeStep.fulldate),
             useDoy="daily",
-            LatitudeLongitude=True,
             specificFillValue=-999.0,
         )
 
@@ -3313,7 +3306,6 @@ class Routing:
                 varName="Population",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy=None,
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
 
@@ -3323,7 +3315,6 @@ class Routing:
                 varName="urban_fraction",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy=None,
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
             # zero urban fraction if missing (e.g. for lakes)
@@ -3335,7 +3326,6 @@ class Routing:
                 varName="BufalloPop",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy=None,
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
             self.BufalloPopulation = pcr.cover(self.BufalloPopulation, 0.0)
@@ -3346,7 +3336,6 @@ class Routing:
                 varName="ChickenPop",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy=None,
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
             self.ChickenPopulation = pcr.cover(self.ChickenPopulation, 0.0)
@@ -3357,7 +3346,6 @@ class Routing:
                 varName="CowPop",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy=None,
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
             self.CowPopulation = pcr.cover(self.CowPopulation, 0.0)
@@ -3368,7 +3356,6 @@ class Routing:
                 varName="DuckPop",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy=None,
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
             self.DuckPopulation = pcr.cover(self.DuckPopulation, 0.0)
@@ -3379,7 +3366,6 @@ class Routing:
                 varName="GoatPop",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy=None,
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
             self.GoatPopulation = pcr.cover(self.GoatPopulation, 0.0)
@@ -3390,7 +3376,6 @@ class Routing:
                 varName="HorsePop",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy=None,
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
             self.HorsePopulation = pcr.cover(self.HorsePopulation, 0.0)
@@ -3401,7 +3386,6 @@ class Routing:
                 varName="PigPop",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy=None,
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
             self.PigPopulation = pcr.cover(self.PigPopulation, 0.0)
@@ -3412,7 +3396,6 @@ class Routing:
                 varName="SheepPop",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy=None,
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
             self.SheepPopulation = pcr.cover(self.SheepPopulation, 0.0)
@@ -3436,7 +3419,6 @@ class Routing:
                 varName="WW_ct",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
 
@@ -3446,7 +3428,6 @@ class Routing:
                 varName="WW_bs",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
 
@@ -3456,7 +3437,6 @@ class Routing:
                 varName="WW_od",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
 
@@ -3466,7 +3446,6 @@ class Routing:
                 varName="TDS_removal",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
 
@@ -3476,7 +3455,6 @@ class Routing:
                 varName="BOD_removal",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
 
@@ -3486,7 +3464,6 @@ class Routing:
                 varName="FC_removal",
                 dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
                 specificFillValue=None,
             )
 
@@ -4000,7 +3977,6 @@ class Routing:
             varName="TDSload",
             dateInput=str(currTimeStep.fulldate),
             useDoy=None,
-            LatitudeLongitude=True,
         )
         self.TDSload = pcr.ifthen(self.landmask, self.TDSload)
 
@@ -4010,7 +3986,6 @@ class Routing:
             varName="BODload",
             dateInput=str(currTimeStep.fulldate),
             useDoy=None,
-            LatitudeLongitude=True,
         )
         self.BODload = pcr.ifthen(self.landmask, self.BODload)
 
@@ -4020,7 +3995,6 @@ class Routing:
             varName="FCload",
             dateInput=str(currTimeStep.fulldate),
             useDoy=None,
-            LatitudeLongitude=True,
         )
         self.FCload = pcr.ifthen(self.landmask, self.FCload)
 

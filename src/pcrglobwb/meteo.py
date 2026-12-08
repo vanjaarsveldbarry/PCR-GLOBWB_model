@@ -1024,15 +1024,17 @@ class Meteo:
             doyStep = currTimeStep.doy
             if calendar.isleap(currTimeStep.year) and doyStep > 59:
                 doyStep = doyStep - 1
-            factor = vos.readDownscalingZarr(
+            factor = vos.readPCRmapClone(
                 self.precip_downscaling_factor_file,
-                doyStep,
+                dateInput=doyStep,
                 useDoy="Yes",
+                cover=0.0,
             )
-            drizzle_limit = vos.readDownscalingZarr(
+            drizzle_limit = vos.readPCRmapClone(
                 self.precip_drydays_file,
-                currTimeStep.month,
+                dateInput=currTimeStep.month,
                 useDoy="Yes",
+                cover=0.0,
             )
 
             self.precipitation = pcr.ifthenelse(
@@ -1047,7 +1049,6 @@ class Meteo:
                 self.precipLapseRateNC,
                 dateInput=currTimeStep.month,
                 useDoy="Yes",
-                LatitudeLongitude=True,
             )
             preSlope = pcr.cover(preSlope, 0.0)
             preSlope = pcr.max(0.0, preSlope)
@@ -1056,7 +1057,6 @@ class Meteo:
                 self.precipitCorrelNC,
                 dateInput=currTimeStep.month,
                 useDoy="Yes",
-                LatitudeLongitude=True,
             )
             preSlope = pcr.ifthenelse(
                 preCriteria > minCorrelationCriteria, preSlope, 0.0
@@ -1103,10 +1103,11 @@ class Meteo:
             doyStep = currTimeStep.doy
             if calendar.isleap(currTimeStep.year) and doyStep > 59:
                 doyStep = doyStep - 1
-            factor = vos.readDownscalingZarr(
+            factor = vos.readPCRmapClone(
                 self.temp_downscaling_factor_file,
-                doyStep,
+                dateInput=doyStep,
                 useDoy="Yes",
+                cover=0.0,
             )
             self.temperature = self.temperature + factor
 
@@ -1115,7 +1116,6 @@ class Meteo:
                 self.temperLapseRateNC,
                 dateInput=currTimeStep.month,
                 useDoy="Yes",
-                LatitudeLongitude=True,
             )
             # must be negative
             tmpSlope = pcr.min(0.0, tmpSlope)
@@ -1123,7 +1123,6 @@ class Meteo:
                 self.temperatCorrelNC,
                 dateInput=currTimeStep.month,
                 useDoy="Yes",
-                LatitudeLongitude=True,
             )
             tmpSlope = pcr.ifthenelse(
                 tmpCriteria < maxCorrelationCriteria, tmpSlope, 0.0
@@ -1158,7 +1157,6 @@ class Meteo:
             self.temperLapseRateNC,
             dateInput=currTimeStep.month,
             useDoy="Yes",
-            LatitudeLongitude=True,
         )
         # must be negative
         tmpSlope = pcr.min(0.0, tmpSlope)
@@ -1166,7 +1164,6 @@ class Meteo:
             self.temperatCorrelNC,
             dateInput=currTimeStep.month,
             useDoy="Yes",
-            LatitudeLongitude=True,
         )
         tmpSlope = pcr.ifthenelse(tmpCriteria < maxCorrelationCriteria, tmpSlope, 0.0)
         tmpSlope = pcr.cover(tmpSlope, 0.0)
@@ -1197,10 +1194,11 @@ class Meteo:
             doyStep = currTimeStep.doy
             if calendar.isleap(currTimeStep.year) and doyStep > 59:
                 doyStep = doyStep - 1
-            factor = vos.readDownscalingZarr(
+            factor = vos.readPCRmapClone(
                 self.evap_downscaling_factor_file,
-                doyStep,
+                dateInput=doyStep,
                 useDoy="Yes",
+                cover=0.0,
             )
             self.referencePotET = self.referencePotET * factor
 
@@ -1265,26 +1263,14 @@ class Meteo:
                 int(currTimeStep.year),
             )
 
-        if (
-            self.using_daily_factor_for_downscaling
-            and self.downscalePrecipitationOption
-        ):
-            self.precipitation = vos.readDownscalingMeteo(
-                netcdf_file_name,
-                "automatic",
-                str(currTimeStep.fulldate),
-                useDoy=method_for_time_index,
-                LatitudeLongitude=True,
-            )
-
-        else:
-            self.precipitation = vos.readPCRmapClone(
-                netcdf_file_name,
-                varName="automatic",
-                dateInput=str(currTimeStep.fulldate),
-                useDoy=method_for_time_index,
-                LatitudeLongitude=True,
-            )
+        self.precipitation = vos.readPCRmapClone(
+            netcdf_file_name,
+            varName="automatic",
+            dateInput=str(currTimeStep.fulldate),
+            useDoy=method_for_time_index,
+            bilinear=self.using_daily_factor_for_downscaling
+            and self.downscalePrecipitationOption,
+        )
 
         # RvB (13 Jul 2016): apply the conversion constant and factor
         self.precipitation = self.preConst + self.preFactor * self.precipitation
@@ -1324,23 +1310,14 @@ class Meteo:
                 int(currTimeStep.year),
             )
 
-        if self.using_daily_factor_for_downscaling and self.downscaleTemperatureOption:
-            self.temperature = vos.readDownscalingMeteo(
-                netcdf_file_name,
-                "automatic",
-                str(currTimeStep.fulldate),
-                useDoy=method_for_time_index,
-                LatitudeLongitude=True,
-            )
-
-        else:
-            self.temperature = vos.readPCRmapClone(
-                netcdf_file_name,
-                varName="automatic",
-                dateInput=str(currTimeStep.fulldate),
-                useDoy=method_for_time_index,
-                LatitudeLongitude=True,
-            )
+        self.temperature = vos.readPCRmapClone(
+            netcdf_file_name,
+            varName="automatic",
+            dateInput=str(currTimeStep.fulldate),
+            useDoy=method_for_time_index,
+            bilinear=self.using_daily_factor_for_downscaling
+            and self.downscaleTemperatureOption,
+        )
 
         # RvB (13 Jul 2016): apply the conversion constant and factor
         self.temperature = self.tmpConst + self.tmpFactor * self.temperature
@@ -1377,26 +1354,14 @@ class Meteo:
                     int(currTimeStep.year),
                 )
 
-            if (
-                self.using_daily_factor_for_downscaling
-                and self.downscaleReferenceETPotOption
-            ):
-                self.referencePotET = vos.readDownscalingMeteo(
-                    netcdf_file_name,
-                    "automatic",
-                    str(currTimeStep.fulldate),
-                    useDoy=method_for_time_index,
-                    LatitudeLongitude=True,
-                )
-
-            else:
-                self.referencePotET = vos.readPCRmapClone(
-                    netcdf_file_name,
-                    varName="automatic",
-                    dateInput=str(currTimeStep.fulldate),
-                    useDoy=method_for_time_index,
-                    LatitudeLongitude=True,
-                )
+            self.referencePotET = vos.readPCRmapClone(
+                netcdf_file_name,
+                varName="automatic",
+                dateInput=str(currTimeStep.fulldate),
+                useDoy=method_for_time_index,
+                bilinear=self.using_daily_factor_for_downscaling
+                and self.downscaleReferenceETPotOption,
+            )
 
             # RvB (13 Jul 2016): apply the conversion constant and factor
             self.referencePotET = (

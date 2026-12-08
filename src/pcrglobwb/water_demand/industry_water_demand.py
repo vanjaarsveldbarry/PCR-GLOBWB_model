@@ -44,7 +44,9 @@ class IndustryWaterDemand:
         if currTimeStep.timeStepPCR == 1 or currTimeStep.day == 1:
             if self.industryWaterDemandOption:
 
-                if self.industryWaterDemandFile.endswith(vos.netcdf_suffixes):
+                if self.industryWaterDemandFile.rstrip("/").endswith(
+                    (".nc4", ".nc", ".zarr")
+                ):
                     self.industryGrossDemand = pcr.max(
                         0.0,
                         pcr.cover(

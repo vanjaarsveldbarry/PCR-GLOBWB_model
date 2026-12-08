@@ -116,18 +116,15 @@ class Groundwater:
                 self.limitRegionalAnnualGroundwaterAbstraction = False
 
         # netCDF file with the groundwater properties
+        groundwaterPropertiesNC = None
         if iniItems.groundwaterOptions["groundwaterPropertiesNC"] != "None":
             groundwaterPropertiesNC = bf.getFullPath(
                 iniItems.groundwaterOptions["groundwaterPropertiesNC"], self.inputDir
             )
-        else:
-            groundwaterPropertiesNC = iniItems.groundwaterOptions[
-                "groundwaterPropertiesNC"
-            ]
 
         # aquifer specific yield (-)
         if (
-            iniItems.groundwaterOptions["groundwaterPropertiesNC"] == "None"
+            groundwaterPropertiesNC is None
             or "specificYield" in iniItems.groundwaterOptions
         ):
             self.specificYield = vos.readPCRmapClone(
@@ -145,7 +142,7 @@ class Groundwater:
 
         # aquifer hydraulic conductivity (m/day)
         if (
-            iniItems.groundwaterOptions["groundwaterPropertiesNC"] == "None"
+            groundwaterPropertiesNC is None
             or "kSatAquifer" in iniItems.groundwaterOptions
         ):
             self.kSatAquifer = vos.readPCRmapClone(
@@ -159,29 +156,22 @@ class Groundwater:
         self.kSatAquifer = pcr.cover(self.kSatAquifer, 0.0)
         self.kSatAquifer = pcr.max(0.010, self.kSatAquifer)
 
-        # recession coefficient (day-1) from groundwaterPropertiesNC, if present
+        # recession coefficient (day-1): the given PCRaster file, else
+        # groundwaterPropertiesNC, else calculated unless the ini sets it to None
         self.recessionCoeff = None
-        if groundwaterPropertiesNC != "None" and vos.checkVariableInNC(
+        recessionCoeffInput = iniItems.groundwaterOptions.get("recessionCoeff")
+        if recessionCoeffInput not in (None, "None"):
+            self.recessionCoeff = vos.readPCRmapClone(
+                recessionCoeffInput, self.inputDir
+            )
+        elif groundwaterPropertiesNC is not None and vos.hasVariable(
             groundwaterPropertiesNC, "recessionCoeff"
         ):
             logger.info(f"Reading recessionCoeff from {groundwaterPropertiesNC}")
             self.recessionCoeff = vos.readPCRmapClone(
                 groundwaterPropertiesNC, varName="recessionCoeff"
             )
-
-        # recession coefficient from the given PCRaster file
-        if "recessionCoeff" in iniItems.groundwaterOptions:
-            if iniItems.groundwaterOptions["recessionCoeff"] != "None":
-                self.recessionCoeff = vos.readPCRmapClone(
-                    iniItems.groundwaterOptions["recessionCoeff"],
-                    self.inputDir,
-                )
-
-        # calculate the recession coefficient from the given parameters
-        if (
-            self.recessionCoeff is None
-            and "recessionCoeff" not in iniItems.groundwaterOptions
-        ):
+        elif recessionCoeffInput is None:
 
             logger.info("Calculating the groundwater linear recession coefficient")
 
@@ -215,14 +205,6 @@ class Groundwater:
                 * aquiferThicknessForRecessionCoeff
                 / (4.0 * self.specificYield * (aquiferWidth**2.0))
             )
-
-        # recession coefficient from the given PCRaster file
-        if "recessionCoeff" in iniItems.groundwaterOptions:
-            if iniItems.groundwaterOptions["recessionCoeff"] != "None":
-                self.recessionCoeff = vos.readPCRmapClone(
-                    iniItems.groundwaterOptions["recessionCoeff"],
-                    self.inputDir,
-                )
 
         # minimum and maximum groundwater recession coefficient (day-1)
         self.recessionCoeff = pcr.cover(self.recessionCoeff, 0.00)

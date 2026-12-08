@@ -6,8 +6,8 @@ from copy import deepcopy
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.qualloc.file_handler import compose_filename, file_is_nc, read_file_entry
-from pcrglobwb.qualloc.model_time import match_date_by_julian_number
 from pcrglobwb.qualloc.netCDF_recipes import get_nc_dates
 
 logger = logging.getLogger(__name__)
@@ -237,7 +237,7 @@ date is generated.
 
     for date in dates:
 
-        _, matched_date, matched_str = match_date_by_julian_number(
+        _, matched_date, matched_str = bf.match_date_by_julian_number(
             date, available_dates
         )
         logger.info(matched_str)

@@ -10,7 +10,6 @@ from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.ncConverter import PCR2netCDF
 from pcrglobwb.qualloc.model_configuration import configuration_parser
-from pcrglobwb.qualloc.model_time import model_time
 from pcrglobwb.qualloc.qualloc_main import qualloc_model
 from pcrglobwb.qualloc.qualloc_reporting import qualloc_reporting
 from pcrglobwb.water_demand import main_water_demand as water_demand
@@ -338,7 +337,6 @@ class LandSurface:
             # configuration object
             sections = [
                 "general",
-                "time",
                 "surfacewater",
                 "water_management",
                 "water_quality",
@@ -356,8 +354,6 @@ class LandSurface:
             ]:
                 if option in iniItems.waterManagementOptions:
                     replacements[token] = iniItems.waterManagementOptions[option]
-            replacements["START_YEAR"] = iniItems.globalOptions["startTime"][0:4]
-            replacements["END_YEAR"] = iniItems.globalOptions["endTime"][0:4]
 
             self.qualloc_model_configuration = configuration_parser(
                 cfgfilename=qualloc_config_file,
@@ -367,11 +363,6 @@ class LandSurface:
                 replacements=replacements,
             )
 
-            time_increment = "daily"
-            startyear = int(self.qualloc_model_configuration.time["startyear"])
-            endyear = int(self.qualloc_model_configuration.time["endyear"])
-            self.qualloc_model_time = model_time(startyear, endyear, time_increment)
-
             # dummy model flags and initial conditions; initial conditions are read from the configuration
             # file if None, otherwise the existing warm states are used
             model_flags = {}
@@ -379,7 +370,10 @@ class LandSurface:
 
             self.qualloc_model = qualloc_model(
                 self.qualloc_model_configuration,
-                self.qualloc_model_time,
+                datetime.datetime.strptime(
+                    iniItems.globalOptions["startTime"], "%Y-%m-%d"
+                ),
+                iniItems.timeStep,
                 model_flags,
                 initial_conditions,
             )
@@ -1189,8 +1183,8 @@ class LandSurface:
                 )
 
             # update QUAlloc for the current date
-            self.qualloc_model_time.update(currTimeStep.timeStepPCR)
             self.qualloc_model.update(
+                currTimeStep,
                 irrigationGrossDemand=vol_gross_sectoral_water_demands["irrigation"]
                 / routing.cellArea,
                 domesticGrossDemand=self.water_demand.water_demand_domestic.domesticGrossDemand,
@@ -1221,13 +1215,13 @@ class LandSurface:
             )
 
             # QUAlloc: reporting
-            self.qualloc_reporting.report(self.qualloc_model_time, self.qualloc_model)
+            self.qualloc_reporting.report(currTimeStep, self.qualloc_model)
 
-            if self.qualloc_model_time.report_flags["yearly"]:
+            if currTimeStep.isLastDayOfYear():
                 # end of year: report the states so the run can be restarted
-                self.qualloc_model.finalize_year()
+                self.qualloc_model.finalize_year(currTimeStep)
 
-            if self.qualloc_model_time.last_time_step:
+            if currTimeStep.isLastTimeStep():
                 # close all input and output files
                 self.qualloc_model.finalize_run()
                 self.qualloc_reporting.close()

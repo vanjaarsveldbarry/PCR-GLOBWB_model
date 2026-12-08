@@ -45,7 +45,6 @@ class Configuration:
 
     def set_output_paths(self):
         outputDir = self.globalOptions["outputDir"]
-        self.tmpDir = bf.getFullPath("tmp/", outputDir)
         self.outNCDir = bf.getFullPath("netcdf/", outputDir)
         self.scriptDir = bf.getFullPath("scripts/", outputDir)
         self.logFileDir = bf.getFullPath("log/", outputDir)

@@ -21,7 +21,6 @@ class IrrigationWaterDemand:
 
         self.iniItems = iniItems
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -39,7 +38,6 @@ class IrrigationWaterDemand:
 
         self.cropDeplFactor = vos.readPCRmapClone(
             self.iniItemsIrrLC["cropDeplFactor"],
-            self.tmpDir,
             self.inputDir,
         )
 
@@ -76,7 +74,6 @@ class IrrigationWaterDemand:
         if self.ini_items_for_irrigation_efficiency.endswith(".map"):
             self.irrigationEfficiency = vos.readPCRmapClone(
                 self.ini_items_for_irrigation_efficiency,
-                self.tmpDir,
                 self.inputDir,
             )
         # netCDF file

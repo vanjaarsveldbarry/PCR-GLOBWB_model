@@ -2,9 +2,7 @@ import calendar
 import datetime
 import logging
 import math
-import os
 import re
-import shutil
 import subprocess
 
 import netCDF4 as nc
@@ -13,6 +11,7 @@ import pcraster as pcr
 import pyinterp.backends.xarray
 import xarray as xr
 import zarr
+from osgeo import gdal
 
 from pcrglobwb.common import basic_functions as bf
 
@@ -723,7 +722,6 @@ def writePCRmapToDir(v, outFileName, outDir):
 
 def readPCRmapClone(
     v,
-    tmpDir,
     absolutePath=None,
     isLddMap=False,
     cover=None,
@@ -732,9 +730,7 @@ def readPCRmapClone(
 
     for attempt in range(1, max_num_of_tries + 1):
         try:
-            return singleTryReadPCRmapClone(
-                v, tmpDir, absolutePath, isLddMap, cover, isNomMap
-            )
+            return singleTryReadPCRmapClone(v, absolutePath, isLddMap, cover, isNomMap)
         except Exception as e:
             if attempt == max_num_of_tries:
                 raise
@@ -745,7 +741,6 @@ def readPCRmapClone(
 
 def singleTryReadPCRmapClone(
     v,
-    tmpDir,
     absolutePath=None,
     isLddMap=False,
     cover=None,
@@ -789,14 +784,7 @@ def singleTryReadPCRmapClone(
             if sameClone:
                 PCRmap = pcr.readmap(v)
             else:
-                # resample using GDAL
-                output = f"{tmpDir}temp.map"
-                _ = gdalwarpPCR(v, output, tmpDir, isLddMap, isNomMap)
-                # read and delete the temporary file
-                PCRmap = pcr.readmap(output)
-                if os.path.isdir(tmpDir):
-                    shutil.rmtree(tmpDir)
-                os.makedirs(tmpDir)
+                PCRmap = gdalwarpPCR(v, isLddMap, isNomMap)
     else:
         PCRmap = pcr.spatial(pcr.scalar(float(v)))
 
@@ -863,53 +851,30 @@ def getPCRasterGridAttributes(mapFile):
     }
 
 
-def gdalwarpPCR(input, output, tmpDir, isLddMap=False, isNominalMap=False):
-    # 19 Mar 2013, Edwin H. Sutanudjaja; all input maps must be PCRaster maps
-    # remove temporary files
-    co = f"rm {tmpDir}*.*"
-    cOut, err = subprocess.Popen(
-        co, stdout=subprocess.PIPE, stderr=open(os.devnull), shell=True
-    ).communicate()
-    # convert files to tif
-    co = f"gdal_translate -ot Float64 {input} {tmpDir}tmp_inp.tif"
-    if isLddMap:
-        co = f"gdal_translate -ot Int32 {input} {tmpDir}tmp_inp.tif"
-    if isNominalMap:
-        co = f"gdal_translate -ot Int32 {input} {tmpDir}tmp_inp.tif"
-    cOut, err = subprocess.Popen(
-        co, stdout=subprocess.PIPE, stderr=open(os.devnull), shell=True
-    ).communicate()
-    cloneAtt = getCloneAttributes()
-    xmin = cloneAtt["xUL"]
-    ymin = cloneAtt["yUL"] - cloneAtt["rows"] * cloneAtt["cellsize"]
-    xmax = cloneAtt["xUL"] + cloneAtt["cols"] * cloneAtt["cellsize"]
-    ymax = cloneAtt["yUL"]
-    xres = cloneAtt["cellsize"]
-    yres = cloneAtt["cellsize"]
-    te = f"-te {xmin} {ymin} {xmax} {ymax} "
-    tr = f"-tr {xres} {yres} "
-    co = (
-        "gdalwarp "
-        + te
-        + tr
-        + " "
-        + str(tmpDir)
-        + "tmp_inp.tif "
-        + str(tmpDir)
-        + "tmp_out.tif"
+def gdalwarpPCR(input, isLddMap=False, isNominalMap=False):
+    integer = isLddMap or isNominalMap
+    clone = getCloneAttributes()
+    xmin, ymax = clone["xUL"], clone["yUL"]
+    ds = gdal.Warp(
+        "",
+        str(input),
+        format="MEM",
+        outputBounds=(
+            xmin,
+            ymax - clone["rows"] * clone["cellsize"],
+            xmin + clone["cols"] * clone["cellsize"],
+            ymax,
+        ),
+        xRes=clone["cellsize"],
+        yRes=clone["cellsize"],
+        outputType=gdal.GDT_Int32 if integer else gdal.GDT_Float32,
     )
-    cOut, err = subprocess.Popen(
-        co, stdout=subprocess.PIPE, stderr=open(os.devnull), shell=True
-    ).communicate()
-    co = f"gdal_translate -of PCRaster {tmpDir}tmp_out.tif {output}"
-    cOut, err = subprocess.Popen(
-        co, stdout=subprocess.PIPE, stderr=open(os.devnull), shell=True
-    ).communicate()
-
-    co = f"rm {tmpDir}tmp*.*"
-    cOut, err = subprocess.Popen(
-        co, stdout=subprocess.PIPE, stderr=open(os.devnull), shell=True
-    ).communicate()
+    band = ds.GetRasterBand(1)
+    return pcr.numpy2pcr(
+        pcr.Nominal if integer else pcr.Scalar,
+        band.ReadAsArray(),
+        band.GetNoDataValue(),
+    )
 
 
 def set_clone(cloneMapFileName=None):

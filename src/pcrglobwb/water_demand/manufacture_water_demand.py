@@ -14,7 +14,6 @@ class ManufactureWaterDemand:
 
         self.iniItems = iniItems
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 

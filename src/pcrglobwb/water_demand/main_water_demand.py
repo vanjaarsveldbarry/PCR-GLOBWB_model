@@ -18,7 +18,6 @@ class WaterDemand:
 
     def __init__(self, iniItems, landmask, landCoverTypeNames, landCoverObjects):
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 

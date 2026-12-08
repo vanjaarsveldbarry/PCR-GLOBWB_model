@@ -14,7 +14,6 @@ class DomesticWaterDemand:
 
         self.iniItems = iniItems
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -88,7 +87,6 @@ class DomesticWaterDemand:
                         pcr.cover(
                             vos.readPCRmapClone(
                                 v=grossFileName,
-                                tmpDir=self.tmpDir,
                             ),
                             0.0,
                         ),
@@ -106,7 +104,6 @@ class DomesticWaterDemand:
                         pcr.cover(
                             vos.readPCRmapClone(
                                 v=nettoFileName,
-                                tmpDir=self.tmpDir,
                             ),
                             0.0,
                         ),

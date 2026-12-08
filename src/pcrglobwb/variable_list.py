@@ -2318,3 +2318,85 @@ netcdf_long_name[pcrglobwb_variable_name] = "pathogen_concentration"
 description[pcrglobwb_variable_name] = None
 comment[pcrglobwb_variable_name] = "In-stream pathogen (FC) concentration in cfu.100ml"
 latex_symbol[pcrglobwb_variable_name] = None
+
+
+# QUAlloc; sector and source names outside these tuples are not reportable
+_QUALLOC_SECTORS = (
+    "irrigation",
+    "domestic",
+    "industry",
+    "livestock",
+    "manufacture",
+    "thermoelectric",
+    "environment",
+)
+_QUALLOC_SOURCES = ("surfacewater", "groundwater")
+_QUALLOC_CONSTITUENT_UNITS = {
+    "temperature": "oC",
+    "organic": "mg/L",
+    "salinity": "mg/L",
+    "pathogen": "cfu/100ml",
+}
+
+qualloc_units = {
+    "groundwater_recharge_forcing": "m/day",
+    "groundwater_longterm_storage": "m",
+    "surfacewater_longterm_discharge": "m3/s",
+    "surfacewater_longterm_runoff": "m/day",
+}
+for _name in (
+    "total_gross_demand",
+    "total_net_demand",
+    "total_consumption",
+    "total_return_flow",
+    "total_withdrawal",
+    "total_allocation",
+):
+    qualloc_units[_name] = "m3/day"
+for _name in (
+    "irrigationgrossdemand",
+    "domesticgrossdemand",
+    "domesticnettodemand",
+    "industrygrossdemand",
+    "industrynettodemand",
+    "livestockgrossdemand",
+    "livestocknettodemand",
+    "manufacturegrossdemand",
+    "manufacturenettodemand",
+    "thermoelectricgrossdemand",
+    "thermoelectricnettodemand",
+    "environmentgrossdemand",
+):
+    qualloc_units[f"{_name}_forcing"] = "m/day"
+for _sector in _QUALLOC_SECTORS:
+    qualloc_units[f"{_sector}_gross_demand"] = "m3/day"
+    qualloc_units[f"{_sector}_net_demand"] = "m3/day"
+    qualloc_units[f"gross_demand_longterm_{_sector}"] = "m/day"
+for _source in _QUALLOC_SOURCES:
+    qualloc_units[f"{_source}_withdrawal_capacity"] = "m3/day"
+    qualloc_units[f"{_source}_longterm_potential_withdrawal"] = "m3/day"
+    for _kind in ("potential", "actual", "unused"):
+        for _renewability in ("renewable", "nonrenewable"):
+            qualloc_units[f"{_kind}_withdrawal_{_renewability}_{_source}"] = "m3/day"
+    for _constituent, _unit in _QUALLOC_CONSTITUENT_UNITS.items():
+        qualloc_units[f"{_source}_{_constituent}_forcing"] = _unit
+        qualloc_units[f"{_source}_longterm_{_constituent}"] = _unit
+for _root in ("withdrawal", "demand", "consumption", "return_flow"):
+    for _sector in _QUALLOC_SECTORS:
+        for _withdrawal in ("renewable", "nonrenewable"):
+            for _source in _QUALLOC_SOURCES:
+                qualloc_units[
+                    f"{_root}_{_sector}_allocated_to_{_withdrawal}_{_source}"
+                ] = "m3/day"
+        qualloc_units[f"{_root}_{_sector}_allocated_to_desalinated_water"] = "m3/day"
+
+for _name, _unit in qualloc_units.items():
+    netcdf_short_name[_name] = _name
+    netcdf_unit[_name] = _unit
+    netcdf_long_name[_name] = None
+    for _totals, _period in (
+        (netcdf_weekly_total_unit, "week"),
+        (netcdf_monthly_total_unit, "month"),
+        (netcdf_yearly_total_unit, "year"),
+    ):
+        _totals[_name] = _unit.replace("day", _period) if "day" in _unit else None

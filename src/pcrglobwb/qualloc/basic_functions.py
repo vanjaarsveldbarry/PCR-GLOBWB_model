@@ -1,5 +1,3 @@
-import sys
-
 import numpy as np
 import pcraster as pcr
 
@@ -60,39 +58,6 @@ def get_decision(question_str, possible_outcomes):
     outcome = possible_outcomes[selected_option]
 
     return outcome
-
-
-def convert_string_to_list(s, separators=[",", ";"]):
-    """
-
-convert_string_to_list: function that converts a string with separators into \
-a (nested) list.
-
-"""
-
-    if not isinstance(s, str):
-
-        sys.exit("function requires a string to split it in smaller parts")
-
-    result_list = [s]
-    sep_level = 0
-
-    while len(separators) > 0:
-
-        separator = separators.pop()
-
-        # split each entry into sub-levels
-        for ix in range(len(result_list)):
-            ss = result_list[ix]
-            result_list[ix] = ss.split(sep=separator)
-
-        # avoid nesting the first list
-        if sep_level == 0:
-            result_list = result_list[0][:]
-
-        sep_level = sep_level + 1
-
-    return result_list
 
 
 # additional PCRaster functions

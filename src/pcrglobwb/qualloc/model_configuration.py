@@ -7,12 +7,10 @@ import stat
 import sys
 from configparser import RawConfigParser as ConfigParser
 
-from pcrglobwb.qualloc.basic_functions import convert_string_to_list, get_decision
+from pcrglobwb.qualloc.basic_functions import get_decision
 
 logger = logging.getLogger(__name__)
 
-
-NoneType = type(None)
 
 # placeholders that the calling program replaces in the configuration file; they
 # match the tokens PCR-GLOBWB's runner substitutes in its ini files,
@@ -364,53 +362,3 @@ directories using information from the model configuration.
             backup_file.write(self.cfg_content)
 
         return fn
-
-    def convert_string_to_input(self, val_str, ftype, **kwargs):
-
-        separators = [","]
-
-        if not isinstance(ftype, type):
-            raise TypeError(f"data type {ftype} is not a data type")
-
-        value = None
-
-        if isinstance(val_str, NoneType) or val_str.lower() == "none":
-            value = None
-
-        elif ftype == bool:
-
-            if val_str.lower() == "true":
-                value = True
-            else:
-                value = False
-
-        else:
-            # test whether the value is a list
-            possible_list = False
-
-            for separator in separators:
-
-                possible_list = possible_list or separator in val_str
-
-            if possible_list:
-
-                value = convert_string_to_list(val_str, separators)
-
-                # convert every entry to the right data type
-                for ix in range(len(value)):
-                    value[ix] = ftype(value[ix])
-
-                logger.warning(
-                    "include additional separators and data type conversion!"
-                )
-
-            else:
-
-                # single entry
-                try:
-                    value = ftype(val_str)
-                except ValueError:
-                    raise ValueError(
-                        f"{val_str!r} cannot be converted to {ftype.__name__}"
-                    ) from None
-        return value

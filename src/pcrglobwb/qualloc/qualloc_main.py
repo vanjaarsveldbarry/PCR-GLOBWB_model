@@ -244,19 +244,19 @@ class qualloc_model:
         # water management: sectors, sources and withdrawals
         sector_names = ["irrigation", "domestic", "industry", "livestock"]
         if "sector_names" in self.model_configuration.water_management:
-            sector_names = self.model_configuration.convert_string_to_input(
+            sector_names = bf.convert_string_to_input(
                 self.model_configuration.water_management["sector_names"], str
             )
 
         source_names = ["groundwater", "surfacewater"]
         if "source_names" in self.model_configuration.water_management:
-            source_names = self.model_configuration.convert_string_to_input(
+            source_names = bf.convert_string_to_input(
                 self.model_configuration.water_management["source_names"], str
             )
 
         withdrawal_names = ["renewable", "nonrenewable"]
         if "withdrawal_names" in self.model_configuration.water_management:
-            withdrawal_names = self.model_configuration.convert_string_to_input(
+            withdrawal_names = bf.convert_string_to_input(
                 self.model_configuration.water_management["withdrawal_names"], str
             )
 

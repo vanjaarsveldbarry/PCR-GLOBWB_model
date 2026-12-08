@@ -4,6 +4,7 @@ import sys
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.qualloc import qualloc_variable_list as variable_attr
 from pcrglobwb.qualloc.allocation import get_key
 from pcrglobwb.qualloc.netCDF_recipes import netCDF_output_handler
@@ -147,7 +148,7 @@ class qualloc_reporting:
 
             if report_interval in self.model_configuration.reporting:
 
-                value = self.model_configuration.convert_string_to_input(
+                value = bf.convert_string_to_input(
                     self.model_configuration.reporting[report_interval], str
                 )
 
@@ -550,7 +551,7 @@ dictionaries with the dates provided.
         logger.info("Initializing reporting of initial conditions.")
 
         self.statespath = model_configuration.statespath
-        self.overwrite_initial_conditions = model_configuration.convert_string_to_input(
+        self.overwrite_initial_conditions = bf.convert_string_to_input(
             model_configuration.reporting["overwrite_initial_conditions"], bool
         )
         self.initialize_netcdfs = True

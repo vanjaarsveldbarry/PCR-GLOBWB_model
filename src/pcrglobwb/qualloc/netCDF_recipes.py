@@ -8,6 +8,7 @@ import netCDF4 as nc
 import numpy as np
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.qualloc.spatialDataSet2PCR import (
     compareSpatialAttributes,
     spatialAttributes,
@@ -1116,11 +1117,11 @@ output netCDF files.
         self.nc_format = default_nc_format
         self.zlib = default_zlib
         if "nc_format" in model_configuration.reporting:
-            self.format = model_configuration.convert_string_to_input(
+            self.format = bf.convert_string_to_input(
                 model_configuration.reporting["nc_format"], str
             )
         if "zlib" in model_configuration.reporting:
-            self.format = model_configuration.convert_string_to_input(
+            self.format = bf.convert_string_to_input(
                 model_configuration.reporting["zlib"], bool
             )
 

@@ -328,10 +328,12 @@ class LandSurface:
         )
 
         if self.using_qualloc:
-            # dummy model flags and initial conditions; initial conditions are read from the configuration
-            # file if None, otherwise the existing warm states are used
+            # initial conditions are read from the configuration file if None, otherwise the states of
+            # the previous spin-up cycle are used
             model_flags = {}
-            initial_conditions = None
+            initial_conditions = (
+                None if initialState is None else initialState.get("qualloc")
+            )
 
             self.qualloc_model = qualloc_model(
                 iniItems,

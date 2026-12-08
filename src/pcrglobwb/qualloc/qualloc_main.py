@@ -200,6 +200,15 @@ as {date: field} for the state dates.
             datetime.datetime(self.start_date.year, month, 1) for month in range(1, 13)
         ]
 
+        # states handed over by a previous spin-up cycle are keyed by that cycle's dates
+        for states in self.initial_conditions.values():
+            for name, value in states.items():
+                if isinstance(value, dict):
+                    by_month = {date.month: field for date, field in value.items()}
+                    states[name] = {
+                        date: by_month[date.month] for date in self.state_dates
+                    }
+
         # surface water channel properties for the long-term availability; these differ from PCR-GLOBWB
         # clamps and derives the channel length differently
         if self.routing_options.get("constantChannelWidth", "None") == "None":

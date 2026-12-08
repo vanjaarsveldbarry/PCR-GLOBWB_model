@@ -187,6 +187,7 @@ def main():
             )
 
             all_state_begin = deterministic_runner.model.getAllState()
+            qualloc_begin = spin_up.quallocStateTotals(deterministic_runner.model)
 
             dynamic_framework = DynamicFramework(
                 deterministic_runner, currTimeStep.nrOfTimeSteps
@@ -195,12 +196,15 @@ def main():
             dynamic_framework.run()
 
             all_state_end = deterministic_runner.model.getAllState()
+            qualloc_end = spin_up.quallocStateTotals(deterministic_runner.model)
 
             has_converged = spin_up.checkConvergence(
                 all_state_begin,
                 all_state_end,
                 spinUpRun,
                 deterministic_runner.model.routing.cellArea,
+                qualloc_begin,
+                qualloc_end,
             )
 
             initial_state = deterministic_runner.model.getState()

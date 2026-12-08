@@ -324,6 +324,10 @@ class PCRGlobWB:
         result["groundwater"] = self.groundwater.getState()
         result["routing"] = self.routing.getState()
 
+        # not under "landSurface": dumpState writes every entry there as a PCRaster map
+        if self.landSurface.using_qualloc:
+            result["qualloc"] = self.landSurface.qualloc_model.initial_conditions
+
         return result
 
     def getPseudoState(self):

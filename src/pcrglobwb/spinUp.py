@@ -4,7 +4,7 @@ import math
 import os
 import shutil
 
-from pcrglobwb.common import virtualOS as vos
+from pcrglobwb.common import basic_functions as bf
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ class SpinUp:
         if "spinUpOutputDir" in iniItems.globalOptions:
             self.outNCDir = str(iniItems.outNCDir)
             if iniItems.globalOptions["spinUpOutputDir"] not in ["None", "False"]:
-                self.spinUpOutputDir = vos.getFullPath(
+                self.spinUpOutputDir = bf.getFullPath(
                     iniItems.globalOptions["spinUpOutputDir"], self.outNCDir
                 )
             if iniItems.globalOptions["spinUpOutputDir"] == "True":
@@ -51,7 +51,7 @@ class SpinUp:
 
         if self.numberOfLayers == 2:
             # (m3)
-            return vos.getMapVolume(
+            return bf.getMapVolume(
                 state["landSurface"]["topWaterLayer"]
                 + state["landSurface"]["storUpp"]
                 + +state["landSurface"]["storLow"]
@@ -61,7 +61,7 @@ class SpinUp:
 
         if self.numberOfLayers == 3:
             # (m3)
-            return vos.getMapVolume(
+            return bf.getMapVolume(
                 state["landSurface"]["topWaterLayer"]
                 + state["landSurface"]["storUpp000005"]
                 + state["landSurface"]["storUpp005030"]
@@ -72,18 +72,18 @@ class SpinUp:
 
     def groundwaterStorageVolume(self, state, cellAreaMap):
         # (m3)
-        return vos.getMapVolume(state["groundwater"]["storGroundwater"], cellAreaMap)
+        return bf.getMapVolume(state["groundwater"]["storGroundwater"], cellAreaMap)
 
     def channelStorageVolume(self, state, cellAreaMap):
         # (m3)
-        return vos.getMapVolume(state["routing"]["channelStorage"], cellAreaMap)
+        return bf.getMapVolume(state["routing"]["channelStorage"], cellAreaMap)
 
     def totalStorageVolume(self, state, cellAreaMap):
         # (m3)
         return (
             self.soilStorageVolume(state, cellAreaMap)
             + self.groundwaterStorageVolume(state, cellAreaMap)
-            + vos.getMapVolume(
+            + bf.getMapVolume(
                 state["landSurface"]["interceptStor"]
                 + state["landSurface"]["snowFreeWater"]
                 + state["landSurface"]["snowCoverSWE"],

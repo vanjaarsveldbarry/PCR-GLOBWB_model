@@ -2,6 +2,7 @@ import logging
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,7 @@ class DomesticWaterDemand:
             logger.info("Domestic water demand is NOT included in the calculation.")
 
         if self.domesticWaterDemandOption:
-            self.domesticWaterDemandFile = vos.getFullPath(
+            self.domesticWaterDemandFile = bf.getFullPath(
                 inputPath=iniItems.waterDemandOptions["domesticWaterDemandFile"],
                 absolutePath=self.inputDir,
                 completeFileName=False,
@@ -125,7 +126,7 @@ class DomesticWaterDemand:
             self.domesticReturnFlowFraction = pcr.max(
                 0.0,
                 1.0
-                - vos.getValDivZero(self.domesticNettoDemand, self.domesticGrossDemand),
+                - bf.getValDivZero(self.domesticNettoDemand, self.domesticGrossDemand),
             )
 
     def calculate_domestic_water_demand_for_date(self, currTimeStep):

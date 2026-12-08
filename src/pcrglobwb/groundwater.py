@@ -4,6 +4,7 @@ import math
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.ncConverter import PCR2netCDF
 
@@ -105,7 +106,7 @@ class Groundwater:
                     "Limit for annual regional groundwater abstraction is used."
                 )
                 self.limitRegionalAnnualGroundwaterAbstraction = True
-                self.pumpingCapacityNC = vos.getFullPath(
+                self.pumpingCapacityNC = bf.getFullPath(
                     iniItems.waterManagementOptions["pumpingCapacityNC"],
                     self.inputDir,
                     False,
@@ -118,7 +119,7 @@ class Groundwater:
 
         # netCDF file with the groundwater properties
         if iniItems.groundwaterOptions["groundwaterPropertiesNC"] != "None":
-            groundwaterPropertiesNC = vos.getFullPath(
+            groundwaterPropertiesNC = bf.getFullPath(
                 iniItems.groundwaterOptions["groundwaterPropertiesNC"], self.inputDir
             )
         else:
@@ -198,7 +199,7 @@ class Groundwater:
                     self.inputDir,
                 )
             else:
-                topoPropertiesNC = vos.getFullPath(
+                topoPropertiesNC = bf.getFullPath(
                     iniItems.landSurfaceOptions["topographyNC"], self.inputDir
                 )
                 aquiferWidth = vos.netcdf2PCRobjCloneWithoutTime(
@@ -283,7 +284,7 @@ class Groundwater:
                 extrapolateGroundwaterThickness = False
 
             if extrapolateGroundwaterThickness:
-                totalGroundwaterThickness = vos.fillWithWindowAverage(
+                totalGroundwaterThickness = bf.fillWithWindowAverage(
                     totalGroundwaterThickness, [0.75] * 3 + [1.00], self.landmask
                 )
 
@@ -756,7 +757,7 @@ class Groundwater:
             self.recessionCoeff
             * self.avgStorGroundwater
             * (
-                vos.getValDivZero(self.storGroundwater, self.avgStorGroundwater)
+                bf.getValDivZero(self.storGroundwater, self.avgStorGroundwater)
                 ** self.baseflow_exponent
             )
         )

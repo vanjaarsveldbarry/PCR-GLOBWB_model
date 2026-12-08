@@ -2,6 +2,7 @@ import logging
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,7 @@ class IndustryWaterDemand:
             logger.info("Industry water demand is NOT included in the calculation.")
 
         if self.industryWaterDemandOption:
-            self.industryWaterDemandFile = vos.getFullPath(
+            self.industryWaterDemandFile = bf.getFullPath(
                 inputPath=iniItems.waterDemandOptions["industryWaterDemandFile"],
                 absolutePath=self.inputDir,
                 completeFileName=False,
@@ -114,5 +115,5 @@ class IndustryWaterDemand:
             self.industryReturnFlowFraction = pcr.max(
                 0.0,
                 1.0
-                - vos.getValDivZero(self.industryNettoDemand, self.industryGrossDemand),
+                - bf.getValDivZero(self.industryNettoDemand, self.industryGrossDemand),
             )

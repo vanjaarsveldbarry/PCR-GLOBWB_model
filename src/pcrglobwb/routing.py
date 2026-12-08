@@ -7,6 +7,7 @@ import numpy as np
 import pcraster as pcr
 
 from pcrglobwb import waterBodies
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.ncConverter import PCR2netCDF
 
@@ -297,7 +298,7 @@ class Routing:
         if iniItems.routingOptions["cropCoefficientWaterNC"] == "None":
             self.no_zero_crop_water_coefficient = False
         else:
-            self.fileCropKC = vos.getFullPath(
+            self.fileCropKC = bf.getFullPath(
                 iniItems.routingOptions["cropCoefficientWaterNC"], self.inputDir
             )
 
@@ -313,7 +314,7 @@ class Routing:
             1,
         )[0]
         self.limit_num_of_sub_time_steps = np.ceil(
-            vos.secondsPerDay() / design_length_of_sub_time_step
+            bf.secondsPerDay() / design_length_of_sub_time_step
         )
         # at least 24 sub-time steps (hourly, as in Van Beek et al., 2011)
         self.limit_num_of_sub_time_steps = max(24.0, self.limit_num_of_sub_time_steps)
@@ -324,7 +325,7 @@ class Routing:
                 iniItems.routingOptions["maxiumLengthOfSubTimeStep"]
             )
             minimum_number_of_sub_time_step = np.ceil(
-                vos.secondsPerDay() / maxiumLengthOfSubTimeStep
+                bf.secondsPerDay() / maxiumLengthOfSubTimeStep
             )
             self.limit_num_of_sub_time_steps = max(
                 minimum_number_of_sub_time_step, self.limit_num_of_sub_time_steps
@@ -438,7 +439,7 @@ class Routing:
         if "WWtPlantsNC" in iniItems.routingOptions:
             self.WWtPlants = True
             # wastewater pathways and removal efficiencies (treatment: tertiary, secondary, primary; collected but untreated; basic sanitation; open defecation; direct)
-            self.WWtPlantsNC = vos.getFullPath(
+            self.WWtPlantsNC = bf.getFullPath(
                 iniItems.routingOptions["WWtPlantsNC"], self.inputDir
             )
 
@@ -484,11 +485,11 @@ class Routing:
 
             if iniItems.meteoOptions["sunhoursTable"] != "Default":
                 # convert cloud cover to sunshine hours (Doornkamp & Pruitt)
-                self.sunFracTBL = vos.getFullPath(
+                self.sunFracTBL = bf.getFullPath(
                     iniItems.meteoOptions["sunhoursTable"], self.inputDir
                 )
             else:
-                self.sunFracTBL = vos.getFullPath(
+                self.sunFracTBL = bf.getFullPath(
                     "sunhoursfrac.tbl", os.path.abspath(os.path.dirname(__file__))
                 )
                 # sunshine fraction table
@@ -497,35 +498,35 @@ class Routing:
                 )
 
             # paths to additional meteorological variables
-            self.cloudFileNC = vos.getFullPath(
+            self.cloudFileNC = bf.getFullPath(
                 iniItems.meteoOptions["cloudcoverNC"], self.inputDir
             )
-            self.radFileNC = vos.getFullPath(
+            self.radFileNC = bf.getFullPath(
                 iniItems.meteoOptions["radiationNC"], self.inputDir
             )
-            self.vapFileNC = vos.getFullPath(
+            self.vapFileNC = bf.getFullPath(
                 iniItems.meteoOptions["vaporNC"], self.inputDir
             )
-            self.annualTFileNC = vos.getFullPath(
+            self.annualTFileNC = bf.getFullPath(
                 iniItems.meteoOptions["annualAvgTNC"], self.inputDir
             )
 
             # paths to power plant data
-            self.TlmaxNC = vos.getFullPath(
+            self.TlmaxNC = bf.getFullPath(
                 iniItems.routingOptions["TlmaxNC"], self.inputDir
             )
-            self.powerplants_fwNC = vos.getFullPath(
+            self.powerplants_fwNC = bf.getFullPath(
                 iniItems.routingOptions["powerplants_fwNC"], self.inputDir
             )
-            self.powerplants_fwfixedNC = vos.getFullPath(
+            self.powerplants_fwfixedNC = bf.getFullPath(
                 iniItems.routingOptions["powerplants_fwfixedNC"], self.inputDir
             )
-            self.powerplants_swNC = vos.getFullPath(
+            self.powerplants_swNC = bf.getFullPath(
                 iniItems.routingOptions["powerplants_swNC"], self.inputDir
             )
 
             # salinity: background TDS concentration (mg/L)
-            self.backgroundSalinityNC = vos.getFullPath(
+            self.backgroundSalinityNC = bf.getFullPath(
                 iniItems.routingOptions["backgroundSalinity"], self.inputDir
             )
             # (mg/L)
@@ -539,7 +540,7 @@ class Routing:
             self.watertempcorrection_BOD = pcr.scalar(1.047)
 
             # dissolved oxygen: elevation data
-            self.elevation_path = vos.getFullPath(
+            self.elevation_path = bf.getFullPath(
                 iniItems.landSurfaceOptions["topographyNC"], self.inputDir
             )
             self.elevation = vos.netcdf2PCRobjCloneWithoutTime(
@@ -578,13 +579,13 @@ class Routing:
                 logger.info("DynQual running in offline configuration")
 
                 # baseflow, interflow and direct runoff, required for offline DynQual runs
-                self.baseflowNC = vos.getFullPath(
+                self.baseflowNC = bf.getFullPath(
                     iniItems.routingOptions["baseflowNC"], self.inputDir
                 )
-                self.interflowNC = vos.getFullPath(
+                self.interflowNC = bf.getFullPath(
                     iniItems.routingOptions["interflowNC"], self.inputDir
                 )
-                self.directRunoffNC = vos.getFullPath(
+                self.directRunoffNC = bf.getFullPath(
                     iniItems.routingOptions["directRunoffNC"], self.inputDir
                 )
 
@@ -625,11 +626,11 @@ class Routing:
 
                 # pollutant loading input data: domestic, gridded annual population at 5 arcmin (Lange & Geiger, 2020)
 
-                self.PopulationNC = vos.getFullPath(
+                self.PopulationNC = bf.getFullPath(
                     iniItems.routingOptions["PopulationNC"], self.inputDir
                 )
                 # average (regional) excretion rates
-                self.Dom_ExcrLoadNC = vos.getFullPath(
+                self.Dom_ExcrLoadNC = bf.getFullPath(
                     iniItems.routingOptions["Dom_ExcrLoadNC"], self.inputDir
                 )
                 # (g/capita/day)
@@ -646,7 +647,7 @@ class Routing:
                 )
 
                 # manufacturing: average (regional) effluent concentrations
-                self.Man_EfflConcNC = vos.getFullPath(
+                self.Man_EfflConcNC = bf.getFullPath(
                     iniItems.routingOptions["Man_EfflConcNC"], self.inputDir
                 )
                 # (mg/L, i.e. g/m3)
@@ -663,11 +664,11 @@ class Routing:
                 )
 
                 # urban surface runoff: urban fraction, from 0 (no urban) to 1 (all urban)
-                self.UrbanFractionNC = vos.getFullPath(
+                self.UrbanFractionNC = bf.getFullPath(
                     iniItems.routingOptions["UrbanFractionNC"], self.inputDir
                 )
                 # average (regional) effluent concentrations
-                self.USR_EfflConcNC = vos.getFullPath(
+                self.USR_EfflConcNC = bf.getFullPath(
                     iniItems.routingOptions["USR_EfflConcNC"], self.inputDir
                 )
                 # (mg/L, i.e. g/m3)
@@ -684,11 +685,11 @@ class Routing:
                 )
 
                 # livestock: gridded populations, 2010, 5 arcmin (Gilbert et al., 2018)
-                self.LivPopulationNC = vos.getFullPath(
+                self.LivPopulationNC = bf.getFullPath(
                     iniItems.routingOptions["LivPopulationNC"], self.inputDir
                 )
                 # average (regional) excretion rates
-                self.Liv_ExcrLoadNC = vos.getFullPath(
+                self.Liv_ExcrLoadNC = bf.getFullPath(
                     iniItems.routingOptions["Liv_ExcrLoadNC"], self.inputDir
                 )
                 # (g/stock/day)
@@ -757,7 +758,7 @@ class Routing:
                 )
 
                 # irrigation: soil concentration averaged over the topsoil and subsoil
-                self.Irr_EfflConcNC = vos.getFullPath(
+                self.Irr_EfflConcNC = bf.getFullPath(
                     iniItems.routingOptions["Irr_EfflConcNC"], self.inputDir
                 )
                 # (mg/L)
@@ -767,13 +768,13 @@ class Routing:
 
             else:
                 # paths to (non-natural) TDS, BOD and FC loading inputs
-                self.TDSloadNC = vos.getFullPath(
+                self.TDSloadNC = bf.getFullPath(
                     iniItems.routingOptions["TDSloadNC"], self.inputDir
                 )
-                self.BODloadNC = vos.getFullPath(
+                self.BODloadNC = bf.getFullPath(
                     iniItems.routingOptions["BODloadNC"], self.inputDir
                 )
-                self.FCloadNC = vos.getFullPath(
+                self.FCloadNC = bf.getFullPath(
                     iniItems.routingOptions["FCloadNC"], self.inputDir
                 )
 
@@ -1261,7 +1262,7 @@ class Routing:
 
         if relativeElevationFileNC is None:
 
-            relZFileName = vos.getFullPath(
+            relZFileName = bf.getFullPath(
                 iniItems.routingOptions["relativeElevationFiles"],
                 iniItems.globalOptions["inputDir"],
             )
@@ -1392,7 +1393,7 @@ class Routing:
             ((yMean * wMean) / (wMean + 2 * yMean)) ** (2.0 / 3.0)
             * (self.gradient**0.5)
             / self.manningsN
-            * vos.secondsPerDay()
+            * bf.secondsPerDay()
         )
 
         # (arcDeg/day)
@@ -1456,7 +1457,7 @@ class Routing:
             channel_only_wetted_perimeter = (
                 pcr.min(
                     self.channelDepth,
-                    vos.getValDivZero(
+                    bf.getValDivZero(
                         self.channelStorage, self.channelLength * self.channelWidth, 0.0
                     ),
                 )
@@ -1484,7 +1485,7 @@ class Routing:
             ((yMean * wMean) / (wMean + 2 * yMean)) ** (2.0 / 3.0)
             * (self.gradient**0.5)
             / usedManningsN
-            * vos.secondsPerDay()
+            * bf.secondsPerDay()
         )
 
         # (arcDeg/day)
@@ -1594,7 +1595,7 @@ class Routing:
         self.channelStorage += channelStorageThatWillNotMove
 
         # for non-kinematic wave approaches, subDischarge is Q in m3/s
-        self.subDischarge = self.Q / vos.secondsPerDay()
+        self.subDischarge = self.Q / bf.secondsPerDay()
         self.subDischarge = pcr.ifthen(self.landmask, self.subDischarge)
 
     def estimate_length_of_sub_time_step(self):
@@ -1604,20 +1605,20 @@ class Routing:
         length_of_sub_time_step = pcr.ifthenelse(
             self.subDischarge > 0.0,
             self.water_height * self.dynamicFracWat * self.cellArea / self.subDischarge,
-            vos.secondsPerDay(),
+            bf.secondsPerDay(),
         )
 
         # number of sub-time steps (Rens van Beek's method)
         critical_condition = (
-            (length_of_sub_time_step < vos.secondsPerDay())
+            (length_of_sub_time_step < bf.secondsPerDay())
             & (self.water_height > self.critical_water_height)
             & (self.lddMap != pcr.ldd(5))
         )
-        number_of_sub_time_steps = vos.secondsPerDay() / pcr.cover(
+        number_of_sub_time_steps = bf.secondsPerDay() / pcr.cover(
             pcr.areaminimum(
                 pcr.ifthen(critical_condition, length_of_sub_time_step), self.landmask
             ),
-            vos.secondsPerDay() / self.limit_num_of_sub_time_steps,
+            bf.secondsPerDay() / self.limit_num_of_sub_time_steps,
         )
         number_of_sub_time_steps = 1.25 * number_of_sub_time_steps + 1
         number_of_sub_time_steps = pcr.roundup(number_of_sub_time_steps)
@@ -1628,7 +1629,7 @@ class Routing:
         number_of_loops = int(max(self.limit_num_of_sub_time_steps, number_of_loops))
 
         # actual sub-time step length (s)
-        length_of_sub_time_step = vos.secondsPerDay() / number_of_loops
+        length_of_sub_time_step = bf.secondsPerDay() / number_of_loops
 
         return (length_of_sub_time_step, number_of_loops)
 
@@ -1694,7 +1695,7 @@ class Routing:
                     ),
                     0.0,
                 )
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
             waterBodyOutflowInM3PerSec = pcr.ifthen(
                 pcr.scalar(self.WaterBodies.waterBodyIds) > 0.0,
@@ -2217,7 +2218,7 @@ class Routing:
             self.maxTimestepsToAvgDischargeLong,
             currTimeStep,
             self.avgDischarge,
-            vos.secondsPerDay(),
+            bf.secondsPerDay(),
             self.downstreamDemand,
         )
 
@@ -2298,7 +2299,7 @@ class Routing:
         if self.method == "simplifiedKinematicWave":
             self.simplifiedKinematicWave(meteo, landSurface, groundwater)
         # channel discharge of the current time step (m3/s)
-        self.discharge = self.Q / vos.secondsPerDay()
+        self.discharge = self.Q / bf.secondsPerDay()
         # reported channel discharge cannot be negative
         self.discharge = pcr.max(0.0, self.discharge)
         self.discharge = pcr.ifthen(self.landmask, self.discharge)
@@ -2347,7 +2348,7 @@ class Routing:
         channel_only_wetted_perimeter = (
             pcr.min(
                 self.channelDepth,
-                vos.getValDivZero(
+                bf.getValDivZero(
                     channelStorage, self.channelLength * self.channelWidth, 0.0
                 ),
             )
@@ -2552,21 +2553,21 @@ class Routing:
                 (self.runoff + landSurface.nonIrrReturnFlow)
                 * self.cellArea
                 * length_of_sub_time_step
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
             # (m3)
             acc_local_input_to_surface_water += (
                 (self.runoff + landSurface.nonIrrReturnFlow)
                 * self.cellArea
                 * length_of_sub_time_step
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
 
             # potential evaporation within the sub-time step, over the entire cell area (m)
             water_body_potential_evaporation = (
                 self.calculate_potential_evaporation(landSurface, currTimeStep, meteo)
                 * length_of_sub_time_step
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
 
             # accumulate the potential evaporation
@@ -2580,7 +2581,7 @@ class Routing:
                 water_body_potential_evaporation
                 * self.cellArea
                 * length_of_sub_time_step
-                / vos.secondsPerDay(),
+                / bf.secondsPerDay(),
             )
             channelStorageForRouting -= water_body_evaporation_volume
             acc_local_input_to_surface_water -= water_body_evaporation_volume
@@ -2589,10 +2590,10 @@ class Routing:
             if self.debugWaterBalance:
                 vos.waterBalanceCheck(
                     [
-                        self.runoff * length_of_sub_time_step / vos.secondsPerDay(),
+                        self.runoff * length_of_sub_time_step / bf.secondsPerDay(),
                         landSurface.nonIrrReturnFlow
                         * length_of_sub_time_step
-                        / vos.secondsPerDay(),
+                        / bf.secondsPerDay(),
                     ],
                     [water_body_evaporation_volume / self.cellArea],
                     [preStorage / self.cellArea],
@@ -2793,7 +2794,7 @@ class Routing:
         self.channelStorage = pcr.max(0.0, self.channelStorage)
 
         # channel discharge of the current time step (m3/s)
-        self.discharge = self.Q / vos.secondsPerDay()
+        self.discharge = self.Q / bf.secondsPerDay()
         # reported channel discharge cannot be negative
         self.discharge = pcr.max(0.0, self.discharge)
         self.discharge = pcr.ifthen(self.landmask, self.discharge)
@@ -2846,7 +2847,7 @@ class Routing:
         self.avgDischargeShort = pcr.max(0.0, self.avgDischargeShort)
 
         # long-term average baseflow (m3/s), used as proxy to partition groundwater and surface water abstractions
-        baseflowM3PerSec = groundwater.baseflow * self.cellArea / vos.secondsPerDay()
+        baseflowM3PerSec = groundwater.baseflow * self.cellArea / bf.secondsPerDay()
 
         deltaAnoBaseflow = baseflowM3PerSec - self.avgBaseflow
         self.avgBaseflow = self.avgBaseflow + deltaAnoBaseflow / pcr.min(
@@ -2913,7 +2914,7 @@ class Routing:
         return minDischargeForEnvironmentalFlow
 
     def estimate_available_volume_for_abstraction(
-        self, channelStorage, length_of_time_step=vos.secondsPerDay()
+        self, channelStorage, length_of_time_step=bf.secondsPerDay()
     ):
         # input: channelStorage (m3)
 
@@ -2928,10 +2929,10 @@ class Routing:
         # reduce readAvlChannelStorage if the average discharge < minDischargeForEnvironmentalFlow
         readAvlChannelStorage *= pcr.min(
             1.0,
-            vos.getValDivZero(
+            bf.getValDivZero(
                 pcr.max(0.0, pcr.min(self.avgDischargeShort, self.avgDischarge)),
                 minDischargeForEnvironmentalFlow,
-                vos.smallNumber,
+                bf.smallNumber,
             ),
         )
 
@@ -3544,7 +3545,7 @@ class Routing:
 
         # fraction of direct runoff (direct runoff / total runoff), used to transport pollution from open
         # defecation and extensive livestock
-        self.frac_surfaceRunoff = vos.getValDivZero(
+        self.frac_surfaceRunoff = bf.getValDivZero(
             landSurface.directRunoff,
             landSurface.landSurfaceRunoff + groundwater.baseflow,
         )
@@ -3995,15 +3996,15 @@ class Routing:
 
         # pollution from irrigation: irrigation return flow (m3/day) * soil TDS (mg/L); the return flows
         # follow from direct runoff, interflow and baseflow
-        self.irr_rf_from_direct_runoff = landSurface.directRunoff * vos.getValDivZero(
+        self.irr_rf_from_direct_runoff = landSurface.directRunoff * bf.getValDivZero(
             self.avg_irrGrossDemand,
             self.avg_irrGrossDemand + self.avg_netLqWaterToSoil,
         )
-        self.irr_rf_from_interflow = landSurface.interflowTotal * vos.getValDivZero(
+        self.irr_rf_from_interflow = landSurface.interflowTotal * bf.getValDivZero(
             self.avg_irrGrossDemand,
             self.avg_irrGrossDemand + self.avg_netLqWaterToSoil,
         )
-        self.irr_rf_from_baseflow = groundwater.baseflow * vos.getValDivZero(
+        self.irr_rf_from_baseflow = groundwater.baseflow * bf.getValDivZero(
             self.avg_irrGrossDemand,
             self.avg_irrGrossDemand + self.avg_netLqWaterToSoil,
         )
@@ -4073,7 +4074,7 @@ class Routing:
         self.FCload = pcr.ifthen(self.landmask, self.FCload)
 
     def qualityLocal(
-        self, meteo, landSurface, groundwater, currTimeStep, timeSec=vos.secondsPerDay()
+        self, meteo, landSurface, groundwater, currTimeStep, timeSec=bf.secondsPerDay()
     ):
 
         # water temperature: surface water energy fluxes (W/m2) within the current time step; ice formation
@@ -4322,21 +4323,21 @@ class Routing:
 
         # energy (water temperature) routing, adding heat effluents from power plants (J per timeSec)
         self.volumeEW = self.volumeEW + (
-            self.PowTwload * (timeSec / vos.secondsPerDay())
+            self.PowTwload * (timeSec / bf.secondsPerDay())
         )
         dtotEWLat = channelTransFrac * self.volumeEW
         self.volumeEW = self.volumeEW + pcr.upstream(self.lddMap, dtotEWLat) - dtotEWLat
 
         # salinity (TDS) routing
         self.routedTDS = self.routedTDS + (
-            self.TDSload * (timeSec / vos.secondsPerDay())
+            self.TDSload * (timeSec / bf.secondsPerDay())
         )
         dTDSLat = channelTransFrac * self.routedTDS
         self.routedTDS = self.routedTDS + pcr.upstream(self.lddMap, dTDSLat) - dTDSLat
 
         if self.loadsPerSector:
             self.routedDomTDS = self.routedDomTDS + (
-                self.Dom_TDSload * (timeSec / vos.secondsPerDay())
+                self.Dom_TDSload * (timeSec / bf.secondsPerDay())
             )
             dDomTDSLat = channelTransFrac * self.routedDomTDS
             self.routedDomTDS = (
@@ -4344,7 +4345,7 @@ class Routing:
             )
 
             self.routedManTDS = self.routedManTDS + (
-                self.Man_TDSload * (timeSec / vos.secondsPerDay())
+                self.Man_TDSload * (timeSec / bf.secondsPerDay())
             )
             dManTDSLat = channelTransFrac * self.routedManTDS
             self.routedManTDS = (
@@ -4352,7 +4353,7 @@ class Routing:
             )
 
             self.routedUSRTDS = self.routedUSRTDS + (
-                self.USR_TDSload * (timeSec / vos.secondsPerDay())
+                self.USR_TDSload * (timeSec / bf.secondsPerDay())
             )
             dUSRTDSLat = channelTransFrac * self.routedUSRTDS
             self.routedUSRTDS = (
@@ -4360,7 +4361,7 @@ class Routing:
             )
 
             self.routedIrrTDS = self.routedIrrTDS + (
-                self.Irr_TDSload * (timeSec / vos.secondsPerDay())
+                self.Irr_TDSload * (timeSec / bf.secondsPerDay())
             )
             dIrrTDSLat = channelTransFrac * self.routedIrrTDS
             self.routedIrrTDS = (
@@ -4369,11 +4370,11 @@ class Routing:
 
         # organic (BOD) routing
         self.routedBOD = self.routedBOD + (
-            self.BODload * (timeSec / vos.secondsPerDay())
+            self.BODload * (timeSec / bf.secondsPerDay())
         )
         dBODLat = channelTransFrac * self.routedBOD
         self.BODdecay = pcr.exp(
-            -self.BODdecay_temperature * (timeSec / vos.secondsPerDay())
+            -self.BODdecay_temperature * (timeSec / bf.secondsPerDay())
         )
         self.routedBOD = (
             self.routedBOD + pcr.upstream(self.lddMap, dBODLat) - dBODLat
@@ -4381,7 +4382,7 @@ class Routing:
 
         if self.loadsPerSector:
             self.routedDomBOD = self.routedDomBOD + (
-                self.Dom_BODload * (timeSec / vos.secondsPerDay())
+                self.Dom_BODload * (timeSec / bf.secondsPerDay())
             )
             dDomBODLat = channelTransFrac * self.routedDomBOD
             self.routedDomBOD = (
@@ -4389,7 +4390,7 @@ class Routing:
             ) * self.BODdecay
 
             self.routedManBOD = self.routedManBOD + (
-                self.Man_BODload * (timeSec / vos.secondsPerDay())
+                self.Man_BODload * (timeSec / bf.secondsPerDay())
             )
             dManBODLat = channelTransFrac * self.routedManBOD
             self.routedManBOD = (
@@ -4397,7 +4398,7 @@ class Routing:
             ) * self.BODdecay
 
             self.routedUSRBOD = self.routedUSRBOD + (
-                self.USR_BODload * (timeSec / vos.secondsPerDay())
+                self.USR_BODload * (timeSec / bf.secondsPerDay())
             )
             dUSRBODLat = channelTransFrac * self.routedUSRBOD
             self.routedUSRBOD = (
@@ -4405,7 +4406,7 @@ class Routing:
             ) * self.BODdecay
 
             self.routedintLivBOD = self.routedintLivBOD + (
-                self.intLiv_BODload * (timeSec / vos.secondsPerDay())
+                self.intLiv_BODload * (timeSec / bf.secondsPerDay())
             )
             dintLivBODLat = channelTransFrac * self.routedintLivBOD
             self.routedintLivBOD = (
@@ -4415,7 +4416,7 @@ class Routing:
             ) * self.BODdecay
 
             self.routedextLivBOD = self.routedextLivBOD + (
-                self.extLiv_BODload * (timeSec / vos.secondsPerDay())
+                self.extLiv_BODload * (timeSec / bf.secondsPerDay())
             )
             dextLivBODLat = channelTransFrac * self.routedextLivBOD
             self.routedextLivBOD = (
@@ -4425,7 +4426,7 @@ class Routing:
             ) * self.BODdecay
 
         # pathogen (FC) routing
-        self.routedFC = self.routedFC + (self.FCload * (timeSec / vos.secondsPerDay()))
+        self.routedFC = self.routedFC + (self.FCload * (timeSec / bf.secondsPerDay()))
         dFCLat = channelTransFrac * self.routedFC
         self.FCdecay = pcr.exp(
             -(
@@ -4433,7 +4434,7 @@ class Routing:
                 + self.FCdecay_solarradiation
                 + self.FCdecay_sedimentation
             )
-            * (timeSec / vos.secondsPerDay())
+            * (timeSec / bf.secondsPerDay())
         )
         self.routedFC = (
             self.routedFC + pcr.upstream(self.lddMap, dFCLat) - dFCLat
@@ -4441,7 +4442,7 @@ class Routing:
 
         if self.loadsPerSector:
             self.routedDomFC = self.routedDomFC + (
-                self.Dom_FCload * (timeSec / vos.secondsPerDay())
+                self.Dom_FCload * (timeSec / bf.secondsPerDay())
             )
             dDomFCLat = channelTransFrac * self.routedDomFC
             self.routedDomFC = (
@@ -4449,7 +4450,7 @@ class Routing:
             ) * self.FCdecay
 
             self.routedManFC = self.routedManFC + (
-                self.Man_FCload * (timeSec / vos.secondsPerDay())
+                self.Man_FCload * (timeSec / bf.secondsPerDay())
             )
             dManFCLat = channelTransFrac * self.routedManFC
             self.routedManFC = (
@@ -4457,7 +4458,7 @@ class Routing:
             ) * self.FCdecay
 
             self.routedUSRFC = self.routedUSRFC + (
-                self.USR_FCload * (timeSec / vos.secondsPerDay())
+                self.USR_FCload * (timeSec / bf.secondsPerDay())
             )
             dUSRFCLat = channelTransFrac * self.routedUSRFC
             self.routedUSRFC = (
@@ -4465,7 +4466,7 @@ class Routing:
             ) * self.FCdecay
 
             self.routedintLivFC = self.routedintLivFC + (
-                self.intLiv_FCload * (timeSec / vos.secondsPerDay())
+                self.intLiv_FCload * (timeSec / bf.secondsPerDay())
             )
             dintLivFCLat = channelTransFrac * self.routedintLivFC
             self.routedintLivFC = (
@@ -4475,7 +4476,7 @@ class Routing:
             ) * self.FCdecay
 
             self.routedextLivFC = self.routedextLivFC + (
-                self.extLiv_FCload * (timeSec / vos.secondsPerDay())
+                self.extLiv_FCload * (timeSec / bf.secondsPerDay())
             )
             dextLivFCLat = channelTransFrac * self.routedextLivFC
             self.routedextLivFC = (

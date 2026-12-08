@@ -4,6 +4,7 @@ import logging
 import pcraster as pcr
 
 from pcrglobwb import variable_list as varDicts
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.ncConverter import PCR2netCDF
 
@@ -461,8 +462,8 @@ class Reporting:
         self.totalLandSurfacePotET = self._model.landSurface.totalPotET
         self.totLandSurfaceActuaET = self._model.landSurface.actualET
 
-        self.fractionLandSurfaceET = vos.getValDivZero(
-            self.totLandSurfaceActuaET, self.totalLandSurfacePotET, vos.smallNumber
+        self.fractionLandSurfaceET = bf.getValDivZero(
+            self.totLandSurfaceActuaET, self.totalLandSurfacePotET, bf.smallNumber
         )
 
         self.interceptStor = self._model.landSurface.interceptStor
@@ -534,10 +535,10 @@ class Reporting:
             self._model.landSurface.actualET + self._model.routing.waterBodyEvaporation
         )
 
-        self.fractionTotalEvaporation = vos.getValDivZero(
+        self.fractionTotalEvaporation = bf.getValDivZero(
             self.totalEvaporation,
             self._model.landSurface.totalPotET + self._model.routing.waterBodyPotEvap,
-            vos.smallNumber,
+            bf.smallNumber,
         )
 
         # total potential evaporation from land and water fractions (m)
@@ -580,7 +581,7 @@ class Reporting:
                     self.directRunoff * self._model.routing.cellArea,
                     self._model.routing.lddMap,
                 )
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
 
         # accumulated interflowTotal along the drainage network (m3/s)
@@ -590,7 +591,7 @@ class Reporting:
                     self.interflowTotal * self._model.routing.cellArea,
                     self._model.routing.lddMap,
                 )
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
 
         # accumulated baseflow along the drainage network (m3/s)
@@ -600,7 +601,7 @@ class Reporting:
                     self.baseflow * self._model.routing.cellArea,
                     self._model.routing.lddMap,
                 )
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
 
         # accumulated runoff along the drainage network (m3/s)
@@ -610,7 +611,7 @@ class Reporting:
                     self.runoff * self._model.routing.cellArea,
                     self._model.routing.lddMap,
                 )
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
 
         # accumulated surface water abstraction along the drainage network (m3/s)
@@ -620,7 +621,7 @@ class Reporting:
                     self.surfaceWaterAbstraction * self._model.routing.cellArea,
                     self._model.routing.lddMap,
                 )
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
 
         # local changes in water bodies (abstraction, return flow, evaporation, bed exchange), excluding runoff
@@ -638,8 +639,8 @@ class Reporting:
         self.waterBodyActEvaporation = self._model.routing.waterBodyEvaporation
         self.waterBodyPotEvaporation = self._model.routing.waterBodyPotEvap
 
-        self.fractionWaterBodyEvaporation = vos.getValDivZero(
-            self.waterBodyActEvaporation, self.waterBodyPotEvaporation, vos.smallNumber
+        self.fractionWaterBodyEvaporation = bf.getValDivZero(
+            self.waterBodyActEvaporation, self.waterBodyPotEvaporation, bf.smallNumber
         )
 
         # accumulated water body actual evaporation along the drainage network (m3/s)
@@ -649,7 +650,7 @@ class Reporting:
                     self.waterBodyActEvaporation * self._model.routing.cellArea,
                     self._model.routing.lddMap,
                 )
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
 
         # land surface evaporation (m)
@@ -710,42 +711,42 @@ class Reporting:
         # Menno: fractions of the water sources allocated to satisfy the water demand per cell
         self.fracSurfaceWaterAllocation = pcr.ifthen(
             self._model.routing.landmask,
-            vos.getValDivZero(
+            bf.getValDivZero(
                 self._model.landSurface.allocSurfaceWaterAbstract,
                 self.totalGrossDemand,
-                vos.smallNumber,
+                bf.smallNumber,
             ),
         )
         self.fracSurfaceWaterAllocation = pcr.ifthenelse(
-            self.totalGrossDemand < vos.smallNumber,
+            self.totalGrossDemand < bf.smallNumber,
             1.0,
             self.fracSurfaceWaterAllocation,
         )
 
         self.fracNonFossilGroundwaterAllocation = pcr.ifthen(
             self._model.routing.landmask,
-            vos.getValDivZero(
+            bf.getValDivZero(
                 self._model.groundwater.allocNonFossilGroundwater,
                 self.totalGrossDemand,
-                vos.smallNumber,
+                bf.smallNumber,
             ),
         )
 
         self.fracOtherWaterSourceAllocation = pcr.ifthen(
             self._model.routing.landmask,
-            vos.getValDivZero(
+            bf.getValDivZero(
                 self._model.groundwater.unmetDemand,
                 self.totalGrossDemand,
-                vos.smallNumber,
+                bf.smallNumber,
             ),
         )
 
         self.fracDesalinatedWaterAllocation = pcr.ifthen(
             self._model.routing.landmask,
-            vos.getValDivZero(
+            bf.getValDivZero(
                 self._model.landSurface.desalinationAllocation,
                 self.totalGrossDemand,
-                vos.smallNumber,
+                bf.smallNumber,
             ),
         )
 
@@ -939,7 +940,7 @@ class Reporting:
                     self.nonIrrReturnFlow * self._model.routing.cellArea,
                     self._model.routing.lddMap,
                 )
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
 
         # return flow due to groundwater abstraction (m/day)
@@ -961,7 +962,7 @@ class Reporting:
                     self.surfaceWaterInf * self._model.routing.cellArea,
                     self._model.routing.lddMap,
                 )
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
 
         # net groundwater discharge (m/day)
@@ -974,7 +975,7 @@ class Reporting:
                     self.netGroundwaterDischarge * self._model.routing.cellArea,
                     self._model.routing.lddMap,
                 )
-                / vos.secondsPerDay()
+                / bf.secondsPerDay()
             )
 
         # water withdrawal of the irrigation sector (m/day)

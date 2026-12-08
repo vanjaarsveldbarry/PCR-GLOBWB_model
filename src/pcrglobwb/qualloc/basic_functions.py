@@ -25,41 +25,6 @@ of arrays contained in a dictionary.
     return map_maximum
 
 
-def get_decision(question_str, possible_outcomes):
-    """
-    get_decision: function that gets user input interactively.
-
-        Input:
-        ======
-        question_str:       string specifying the options to the user.
-                            possible answers are taken from the possible outcomes;
-        possible_outcomes:  possible outcomes organized as a dictionary with
-                            the answers as keys and the related outcome.
-
-        Output:
-        =======
-        outcome:            the resulting outcome.
-
-    """
-
-    options = list(possible_outcomes)
-    option_str = "("
-    for option in options:
-        option_str = str.join("", (option_str, option, ", "))
-    option_str = option_str.rstrip(", ")
-    option_str = str.join("", (option_str, ")\n> "))
-    question_str = str.join(" ", (question_str.rstrip(), option_str))
-
-    outcome = None
-    selected_option = ""
-    while selected_option not in options:
-        selected_option = input(question_str)
-
-    outcome = possible_outcomes[selected_option]
-
-    return outcome
-
-
 # additional PCRaster functions
 
 

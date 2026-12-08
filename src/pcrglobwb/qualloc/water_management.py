@@ -13,11 +13,6 @@ from pcrglobwb.qualloc.allocation import (
     get_zonal_total,
     obtain_allocation_ratio,
 )
-from pcrglobwb.qualloc.basic_functions import (
-    max_dicts,
-    pcr_get_statistics,
-    pcr_return_val_div_zero,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -777,7 +772,7 @@ total_return_flow_ini                      : total return flow [m3/day]
             )
 
         # rate of water available during the month (m3/m3)
-        maximum_monthly_longterm_potential_withdrawal = max_dicts(
+        maximum_monthly_longterm_potential_withdrawal = bf.max_dicts(
             longterm_potential_withdrawal
         )
 
@@ -785,7 +780,7 @@ total_return_flow_ini                      : total return flow [m3/day]
             maximum_monthly_longterm_potential_withdrawal, region_ids
         )
 
-        withdrawal_rate = pcr_return_val_div_zero(
+        withdrawal_rate = bf.pcr_return_val_div_zero(
             maximum_monthly_longterm_potential_withdrawal,
             total_maximum_monthly_longterm_potential_withdrawal,
             very_small_number,
@@ -1430,8 +1425,8 @@ total_return_flow_ini                      : total return flow [m3/day]
             withdrawal_points=withdrawal_points,
         )
 
-        unmet_avg = pcr_get_statistics(unmet_demand)["average"]
-        nonrenewable_avg = pcr_get_statistics(
+        unmet_avg = bf.pcr_get_statistics(unmet_demand)["average"]
+        nonrenewable_avg = bf.pcr_get_statistics(
             sum(self.potential_nonrenewable_withdrawal.values())
         )["average"]
         logger.info(
@@ -1826,7 +1821,7 @@ total_return_flow_ini                      : total return flow [m3/day]
 
             withdrawal_capacity_remaining_per_sector = {}
             for sector_name in sector_names:
-                sector_rate = pcr_return_val_div_zero(
+                sector_rate = bf.pcr_return_val_div_zero(
                     get_zonal_total(
                         unmet_demand_per_sector[sector_name], zones[sector_name]
                     ),
@@ -1868,7 +1863,7 @@ total_return_flow_ini                      : total return flow [m3/day]
             )
 
             # potential non-renewable withdrawal per sector (m3/day)
-            allocation_rate = pcr_return_val_div_zero(
+            allocation_rate = bf.pcr_return_val_div_zero(
                 availability_per_sector,
                 get_zonal_total(availability_per_sector, zones[sector_name]),
                 very_small_number,
@@ -1959,7 +1954,7 @@ total_return_flow_ini                      : total return flow [m3/day]
 
             # redistribute the gross demands over the long-term potential renewable withdrawals first (m3/day)
             distribution_ratio = {
-                source_name: pcr_return_val_div_zero(
+                source_name: bf.pcr_return_val_div_zero(
                     self.longterm_potential_withdrawals_per_sector["renewable"][
                         source_name
                     ][sector_name],
@@ -2006,7 +2001,7 @@ total_return_flow_ini                      : total return flow [m3/day]
             # then redistribute the outstanding gross demands over the long-term potential non-renewable
             # withdrawals (m3/day)
             distribution_ratio = {
-                source_name: pcr_return_val_div_zero(
+                source_name: bf.pcr_return_val_div_zero(
                     self.longterm_potential_withdrawals_per_sector["nonrenewable"][
                         source_name
                     ][sector_name],
@@ -2233,7 +2228,7 @@ total_return_flow_ini                      : total return flow [m3/day]
                 shortterm_potential_withdrawal_per_sector[sector_name],
                 potential_surfacewater_availability
                 * suitability_per_sector[sector_name]
-                * pcr_return_val_div_zero(
+                * bf.pcr_return_val_div_zero(
                     shortterm_potential_withdrawal_per_sector[sector_name],
                     shortterm_potential_withdrawal,
                     very_small_number,
@@ -2749,7 +2744,8 @@ total_return_flow_ini                      : total return flow [m3/day]
         # return flow ratio; small gross water demands give a ratio of zero
         return_flow_ratio = pcr.max(
             0.00,
-            1.00 - pcr_return_val_div_zero(net_demand, gross_demand, very_small_number),
+            1.00
+            - bf.pcr_return_val_div_zero(net_demand, gross_demand, very_small_number),
         )
         return return_flow_ratio
 

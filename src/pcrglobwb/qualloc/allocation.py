@@ -2,10 +2,7 @@ import logging
 
 import pcraster as pcr
 
-from pcrglobwb.qualloc.basic_functions import (
-    pcr_get_statistics,
-    pcr_return_val_div_zero,
-)
+from pcrglobwb.common import basic_functions as bf
 
 logger = logging.getLogger(__name__)
 
@@ -196,7 +193,7 @@ def split_sources(
 
         # untapped supply: the group's untapped fraction of each source's supply
         group_availability = sum(availability[s] for s in members)
-        untapped_fraction = pcr_return_val_div_zero(
+        untapped_fraction = bf.pcr_return_val_div_zero(
             group_untapped[g], group_availability, very_small_number
         )
 
@@ -208,7 +205,7 @@ def split_sources(
 
         for s in members:
             untapped[s] = availability[s] * untapped_fraction
-            allocated[s] = group_allocated[g] * pcr_return_val_div_zero(
+            allocated[s] = group_allocated[g] * bf.pcr_return_val_div_zero(
                 zonal_availability[s], zonal_availability_total, very_small_number
             )
 
@@ -273,7 +270,7 @@ def obtain_allocation_ratio(
     # Demand share:
     # The local demand as a proportion of the zonal demand
     demand_share = {
-        s: pcr_return_val_div_zero(
+        s: bf.pcr_return_val_div_zero(
             demand,
             zonal_demand[s],
             very_small_number,
@@ -292,7 +289,7 @@ def obtain_allocation_ratio(
     # allocation over all sources
     potential_allocation_total = sum(potential_allocation.values())
     source_share = {
-        s: pcr_return_val_div_zero(
+        s: bf.pcr_return_val_div_zero(
             potential_allocation[s],
             potential_allocation_total,
             very_small_number,
@@ -486,7 +483,7 @@ def _allocate_demand_to_availability(
         # The zonal allocation as a proportion of the zonal untapped supply; every cell
         # in the zone loses this fraction of its untapped supply
         withdrawal_fraction = {
-            s: pcr_return_val_div_zero(
+            s: bf.pcr_return_val_div_zero(
                 zonal_allocation[s],
                 zonal_untapped[s],
                 very_small_number,
@@ -539,12 +536,12 @@ def _allocate_demand_to_availability(
         met = demand_initial - unmet
         withdrawn = {s: availability_initial[s] - untapped[s] for s in source_names}
 
-        demand_stats = pcr_get_statistics(demand_initial)
-        met_stats = pcr_get_statistics(met)
-        unmet_stats = pcr_get_statistics(unmet)
-        availability_stats = pcr_get_statistics(sum(availability_initial.values()))
-        withdrawn_stats = pcr_get_statistics(sum(withdrawn.values()))
-        untapped_stats = pcr_get_statistics(sum(untapped.values()))
+        demand_stats = bf.pcr_get_statistics(demand_initial)
+        met_stats = bf.pcr_get_statistics(met)
+        unmet_stats = bf.pcr_get_statistics(unmet)
+        availability_stats = bf.pcr_get_statistics(sum(availability_initial.values()))
+        withdrawn_stats = bf.pcr_get_statistics(sum(withdrawn.values()))
+        untapped_stats = bf.pcr_get_statistics(sum(untapped.values()))
 
         stats = {
             "initial demand": demand_stats,
@@ -737,7 +734,7 @@ def allocate_demand_to_availability_with_options(
             # The untapped supply of each other source as a proportion of the surplus
             surplus = sum(untapped[s] for s in other_sources)
             source_share = {
-                s: pcr_return_val_div_zero(untapped[s], surplus, very_small_number)
+                s: bf.pcr_return_val_div_zero(untapped[s], surplus, very_small_number)
                 for s in other_sources
             }
 
@@ -751,7 +748,7 @@ def allocate_demand_to_availability_with_options(
             # fraction of the zonal surplus to free: enough to cover the zonal deficit,
             # at most all of it; nothing can be freed without surplus
             allocation_ratio = pcr.min(
-                pcr_return_val_div_zero(
+                bf.pcr_return_val_div_zero(
                     zonal_deficit,
                     zonal_surplus,
                     very_small_number,
@@ -792,7 +789,7 @@ def allocate_demand_to_availability_with_options(
             zonal_withdrawn_source = get_zonal_total(withdrawn_source, zones[source])
             withdrawal_fraction = pcr.min(
                 1.0,
-                pcr_return_val_div_zero(
+                bf.pcr_return_val_div_zero(
                     total_supply_freed,
                     zonal_withdrawn_source,
                     very_small_number,
@@ -805,7 +802,7 @@ def allocate_demand_to_availability_with_options(
                 0,
                 deficit
                 - total_supply_freed
-                * pcr_return_val_div_zero(deficit, zonal_deficit, very_small_number),
+                * bf.pcr_return_val_div_zero(deficit, zonal_deficit, very_small_number),
             )
 
         # repeat the reallocation with the freed supply
@@ -842,12 +839,12 @@ def allocate_demand_to_availability_with_options(
             ),
         )
 
-        demand_stats = pcr_get_statistics(demand_initial)
-        met_stats = pcr_get_statistics(met)
-        unmet_stats = pcr_get_statistics(unmet)
-        availability_stats = pcr_get_statistics(sum(availability_initial.values()))
-        withdrawn_stats = pcr_get_statistics(sum(withdrawn.values()))
-        untapped_stats = pcr_get_statistics(sum(untapped.values()))
+        demand_stats = bf.pcr_get_statistics(demand_initial)
+        met_stats = bf.pcr_get_statistics(met)
+        unmet_stats = bf.pcr_get_statistics(unmet)
+        availability_stats = bf.pcr_get_statistics(sum(availability_initial.values()))
+        withdrawn_stats = bf.pcr_get_statistics(sum(withdrawn.values()))
+        untapped_stats = bf.pcr_get_statistics(sum(untapped.values()))
 
         stats = {
             "initial demand": demand_stats,
@@ -955,7 +952,7 @@ def allocate_withdrawals_to_demand(
 
             # Demand share:
             # The local demand as a proportion of the zonal demand
-            demand_share = pcr_return_val_div_zero(
+            demand_share = bf.pcr_return_val_div_zero(
                 unmet[sector], zonal_unmet, very_small_number
             )
 
@@ -972,7 +969,7 @@ def allocate_withdrawals_to_demand(
             # Withdrawal fraction:
             # The zonal allocation as a proportion of the zonal unused withdrawal; every
             # cell in the zone loses this fraction of its unused withdrawal
-            withdrawal_fraction = pcr_return_val_div_zero(
+            withdrawal_fraction = bf.pcr_return_val_div_zero(
                 zonal_allocation, zonal_unused, very_small_number
             )
             withdrawal_fraction = pcr.min(withdrawal_fraction, 1)
@@ -994,9 +991,9 @@ def allocate_withdrawals_to_demand(
         }
 
         for sector in sector_names:
-            demand_stats = pcr_get_statistics(demand_initial[sector])
-            met_stats = pcr_get_statistics(met[sector])
-            unmet_stats = pcr_get_statistics(unmet[sector])
+            demand_stats = bf.pcr_get_statistics(demand_initial[sector])
+            met_stats = bf.pcr_get_statistics(met[sector])
+            unmet_stats = bf.pcr_get_statistics(unmet[sector])
 
             stats = {
                 "initial demand": demand_stats,
@@ -1019,11 +1016,11 @@ def allocate_withdrawals_to_demand(
             )
 
             for source in source_names:
-                withdrawal_stats = pcr_get_statistics(
+                withdrawal_stats = bf.pcr_get_statistics(
                     withdrawal_initial[source][sector]
                 )
-                used_stats = pcr_get_statistics(used[source][sector])
-                unused_stats = pcr_get_statistics(unused[source][sector])
+                used_stats = bf.pcr_get_statistics(used[source][sector])
+                unused_stats = bf.pcr_get_statistics(unused[source][sector])
 
                 stats = {
                     "initial withdrawal": withdrawal_stats,
@@ -1272,11 +1269,11 @@ def allocate_withdrawals_to_demand_with_options(
         for kind in withdrawal_names:
             for source in source_names:
                 for sector in sector_names:
-                    withdrawal_stats = pcr_get_statistics(
+                    withdrawal_stats = bf.pcr_get_statistics(
                         withdrawal_initial[kind][source][sector]
                     )
-                    used_stats = pcr_get_statistics(used[kind][source][sector])
-                    unused_stats = pcr_get_statistics(unused[kind][source][sector])
+                    used_stats = bf.pcr_get_statistics(used[kind][source][sector])
+                    unused_stats = bf.pcr_get_statistics(unused[kind][source][sector])
 
                     stats = {
                         "initial withdrawal": withdrawal_stats,

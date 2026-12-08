@@ -5,7 +5,6 @@ import pcraster as pcr
 
 from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.qualloc.allocation import get_zonal_total
-from pcrglobwb.qualloc.basic_functions import max_dicts, pcr_return_val_div_zero
 
 # water quality constituents: variable name in the configuration file as key and
 # variable name in the netCDF file as value; groundwater variables are None as
@@ -283,15 +282,17 @@ class water_quality:
                 )
 
                 # suitability fraction and total
-                suitability_per_constituent[constituent_name] = pcr_return_val_div_zero(
-                    constituent_state[constituent_name] - limit_min,
-                    limit_max - limit_min,
-                    very_small_number,
+                suitability_per_constituent[constituent_name] = (
+                    bf.pcr_return_val_div_zero(
+                        constituent_state[constituent_name] - limit_min,
+                        limit_max - limit_min,
+                        very_small_number,
+                    )
                 )
 
             # overall suitability per sector: the most unsuitable constituent dominates;
             # fractions are inverted so that one means fully suitable and zero unsuitable
-            suitability = 1 - max_dicts(suitability_per_constituent)
+            suitability = 1 - bf.max_dicts(suitability_per_constituent)
 
             suitability = pcr.ifthenelse(
                 suitability > 0.0,
@@ -371,7 +372,7 @@ class water_quality:
                 zones_per_sector[sector_name],
             )
 
-            demand_sector_fraction = pcr_return_val_div_zero(
+            demand_sector_fraction = bf.pcr_return_val_div_zero(
                 demand_sector_area, demand_total_area, very_small_number
             )
 
@@ -391,7 +392,7 @@ class water_quality:
                 availability_suitable_sector, zones_per_sector[sector_name]
             )
 
-            availability_sector_fraction = pcr_return_val_div_zero(
+            availability_sector_fraction = bf.pcr_return_val_div_zero(
                 suitability_sector_area,
                 availability_suitable_sector_area,
                 very_small_number,
@@ -409,7 +410,7 @@ class water_quality:
         # normalize the quality weights
         weight_total = sum(weight_per_sector.values())
         for sector_name in sector_names:
-            weight_per_sector[sector_name] = pcr_return_val_div_zero(
+            weight_per_sector[sector_name] = bf.pcr_return_val_div_zero(
                 weight_per_sector[sector_name], weight_total, very_small_number
             )
 

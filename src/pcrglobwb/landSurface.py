@@ -9,12 +9,12 @@ from pcrglobwb import parameterSoilAndTopo as parSoilAndTopo
 from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.ncConverter import PCR2netCDF
+from pcrglobwb.qualloc.model_configuration import configuration_parser
+from pcrglobwb.qualloc.model_time import model_time
+from pcrglobwb.qualloc.qualloc_main import qualloc_model
+from pcrglobwb.qualloc.qualloc_reporting import qualloc_reporting
 from pcrglobwb.water_demand import main_water_demand as water_demand
 from pcrglobwb.water_management import main_water_management as water_management
-from qualloc.model_configuration import configuration_parser
-from qualloc.model_time import model_time
-from qualloc.qualloc_main import qualloc_model
-from qualloc.qualloc_reporting import qualloc_reporting
 
 logger = logging.getLogger(__name__)
 

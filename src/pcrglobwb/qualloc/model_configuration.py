@@ -7,7 +7,7 @@ import stat
 import sys
 from configparser import RawConfigParser as ConfigParser
 
-from qualloc.basic_functions import convert_string_to_list, get_decision
+from pcrglobwb.qualloc.basic_functions import convert_string_to_list, get_decision
 
 logger = logging.getLogger(__name__)
 

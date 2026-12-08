@@ -374,6 +374,8 @@ class LandSurface:
                     iniItems.globalOptions["startTime"], "%Y-%m-%d"
                 ),
                 iniItems.timeStep,
+                iniItems.endStateDir,
+                iniItems._timestamp,
                 model_flags,
                 initial_conditions,
             )
@@ -381,7 +383,7 @@ class LandSurface:
 
             self.qualloc_reporting = qualloc_reporting(
                 self.qualloc_model_configuration.reporting,
-                self.qualloc_model_configuration.netcdfpath,
+                iniItems.outNCDir,
                 self.qualloc_model.netcdf_output_handler(),
             )
             self.qualloc_reporting.initialize()

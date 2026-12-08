@@ -73,6 +73,8 @@ class qualloc_model:
         model_configuration,
         start_date,
         time_step_length,
+        statespath,
+        timestamp,
         model_flags={},
         initial_conditions=None,
     ):
@@ -83,8 +85,8 @@ class qualloc_model:
         self.wq_options = model_configuration.water_quality
         self.reporting_options = model_configuration.reporting
         self.inputpath = model_configuration.inputpath
-        self.statespath = model_configuration.statespath
-        self.timestamp_str = model_configuration._timestamp_str
+        self.statespath = statespath
+        self.timestamp_str = f"{timestamp:%Y-%m-%dT%H.%M.%S}"
 
         self.model_flags = model_flags
 

@@ -126,8 +126,6 @@ class PCR2netCDF:
         date_time = rootgrp.createVariable("time", "f4", ("time",))
         date_time.standard_name = "time"
         date_time.long_name = "Days since 1901-01-01"
-
-        # fixed reference date for Ulysses
         date_time.units = "days since 1901-01-01"
 
         date_time.calendar = "standard"

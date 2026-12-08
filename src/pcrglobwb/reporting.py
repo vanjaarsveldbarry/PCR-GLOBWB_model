@@ -1,5 +1,6 @@
 import datetime
 import logging
+import os
 
 import pcraster as pcr
 
@@ -21,6 +22,35 @@ class Reporting:
 
         self.configuration = configuration
 
+        self._derived = self._build_derived()
+        self._cache = {}
+
+        output_options = (
+            "outDailyTotNC",
+            "outWeekTotNC",
+            "outWeekAvgNC",
+            "outMonthTotNC",
+            "outMonthAvgNC",
+            "outMonthEndNC",
+            "outMonthMaxNC",
+            "outAnnuaTotNC",
+            "outAnnuaAvgNC",
+            "outAnnuaEndNC",
+            "outAnnuaMaxNC",
+            "outDailyTotUpsAvgNC",
+        )
+        for option in output_options:
+            vars(self)[option] = self._output_vars(option)
+        self.variables_for_report = {
+            var for option in output_options for var in vars(self)[option]
+        } - {"None"}
+        unknown = sorted(self.variables_for_report - self._derived.keys())
+        if unknown:
+            raise ValueError(
+                "Requested output variables that are unknown or not simulated in this "
+                f"configuration: {', '.join(unknown)}"
+            )
+
         self.initiate_reporting()
 
         self.landmask_for_reporting = None
@@ -38,109 +68,54 @@ class Reporting:
             set(self.configuration.reportingOptions.get(option, "None").split(","))
         )
 
+    def _create_netcdf(self, path, *args):
+        # a sub-run continues the netCDF files of the run before it, so it must not truncate them
+        if self.is_sub_run and os.path.exists(path):
+            logger.info(f"Appending to existing {path}")
+            return
+        self.netcdfObj.createNetCDF(path, *args)
+
     def initiate_reporting(self):
 
-        if (
-            "is_sub_run" in self.configuration.reportingOptions
-            and self.configuration.reportingOptions["is_sub_run"] == "True"
-        ):
-            # output directory for netCDF files
-            self.outNCDir = str(self.configuration.outNCDir)
+        self.is_sub_run = self.configuration.reportingOptions["is_sub_run"] == "True"
 
-            # RvB (23 Feb 2017): specific attributes to allow for multiple netcdfAttributes
-            if "netcdfAttributesOptions" in vars(self.configuration):
-                logger.info(
-                    "Passing specific netcdf attributes to the output files created"
-                )
-                specificAttributeDictionary = self.configuration.netcdfAttributesOptions
-            else:
-                specificAttributeDictionary = None
-            self.netcdfObj = PCR2netCDF(self.configuration, specificAttributeDictionary)
+        # output directory for netCDF files
+        self.outNCDir = str(self.configuration.outNCDir)
 
-            # netCDF output: daily
-            self.outDailyTotNC = self._output_vars("outDailyTotNC")
-
-            # monthly totals
-            self.outMonthTotNC = self._output_vars("outMonthTotNC")
-
-            # monthly averages
-            self.outMonthAvgNC = self._output_vars("outMonthAvgNC")
-
-            # end of month
-            self.outMonthEndNC = self._output_vars("outMonthEndNC")
-
-            # monthly maximum
-            self.outMonthMaxNC = self._output_vars("outMonthMaxNC")
-
-            # yearly totals
-            self.outAnnuaTotNC = self._output_vars("outAnnuaTotNC")
-
-            # yearly averages
-            self.outAnnuaAvgNC = self._output_vars("outAnnuaAvgNC")
-
-            # end of year
-            self.outAnnuaEndNC = self._output_vars("outAnnuaEndNC")
-
-            # yearly maximum
-            self.outAnnuaMaxNC = self._output_vars("outAnnuaMaxNC")
-
-            # daily upstream average (through the LDD)
-            self.outDailyTotUpsAvgNC = self._output_vars("outDailyTotUpsAvgNC")
-
-            # variables to report
-            self.variables_for_report = (
-                self.outDailyTotNC
-                + self.outMonthTotNC
-                + self.outMonthAvgNC
-                + self.outMonthEndNC
-                + self.outMonthMaxNC
-                + self.outAnnuaTotNC
-                + self.outAnnuaAvgNC
-                + self.outAnnuaEndNC
-                + self.outMonthMaxNC
-                + self.outDailyTotUpsAvgNC
+        # RvB (23 Feb 2017): specific attributes to allow for multiple netcdfAttributes
+        if "netcdfAttributesOptions" in vars(self.configuration):
+            logger.info(
+                "Passing specific netcdf attributes to the output files created"
             )
-
+            specificAttributeDictionary = self.configuration.netcdfAttributesOptions
         else:
-            # output directory for netCDF files
-            self.outNCDir = str(self.configuration.outNCDir)
+            specificAttributeDictionary = None
+        self.netcdfObj = PCR2netCDF(self.configuration, specificAttributeDictionary)
 
-            # RvB (23 Feb 2017): specific attributes to allow for multiple netcdfAttributes
-            if "netcdfAttributesOptions" in vars(self.configuration):
-                logger.info(
-                    "Passing specific netcdf attributes to the output files created"
+        # netCDF output: daily
+        if self.outDailyTotNC[0] != "None":
+            for var in self.outDailyTotNC:
+
+                logger.info(f"Creating daily netcdf for {var}")
+
+                short_name = varDicts.netcdf_short_name[var]
+                unit = varDicts.netcdf_unit[var]
+                long_name = varDicts.netcdf_long_name[var]
+                if long_name is None:
+                    long_name = short_name
+                standard_name = short_name
+                if var in varDicts.netcdf_standard_name:
+                    standard_name = varDicts.netcdf_standard_name[var]
+
+                self._create_netcdf(
+                    f"{self.outNCDir}/{var}_dailyTot_output.nc",
+                    short_name,
+                    unit,
+                    long_name,
+                    standard_name,
                 )
-                specificAttributeDictionary = self.configuration.netcdfAttributesOptions
-            else:
-                specificAttributeDictionary = None
-            self.netcdfObj = PCR2netCDF(self.configuration, specificAttributeDictionary)
-
-            # netCDF output: daily
-            self.outDailyTotNC = self._output_vars("outDailyTotNC")
-            if self.outDailyTotNC[0] != "None":
-                for var in self.outDailyTotNC:
-
-                    logger.info(f"Creating daily netcdf for {var}")
-
-                    short_name = varDicts.netcdf_short_name[var]
-                    unit = varDicts.netcdf_unit[var]
-                    long_name = varDicts.netcdf_long_name[var]
-                    if long_name is None:
-                        long_name = short_name
-                    standard_name = short_name
-                    if var in varDicts.netcdf_standard_name:
-                        standard_name = varDicts.netcdf_standard_name[var]
-
-                    self.netcdfObj.createNetCDF(
-                        f"{self.outNCDir}/{var}_dailyTot_output.nc",
-                        short_name,
-                        unit,
-                        long_name,
-                        standard_name,
-                    )
 
         # weekly totals
-        self.outWeekTotNC = self._output_vars("outWeekTotNC")
         if self.outWeekTotNC[0] != "None":
             for var in self.outWeekTotNC:
                 # accumulator
@@ -154,14 +129,12 @@ class Reporting:
                 if long_name is None:
                     long_name = short_name
 
-                self.netcdfObj.createNetCDF(
+                self._create_netcdf(
                     f"{self.outNCDir}/{var}_weekTot_output.nc",
                     short_name,
                     unit,
                     long_name,
                 )
-
-        self.outWeekAvgNC = self._output_vars("outWeekAvgNC")
 
         if self.outWeekAvgNC[0] != "None":
             for var in self.outWeekAvgNC:
@@ -178,7 +151,7 @@ class Reporting:
                 if long_name is None:
                     long_name = short_name
 
-                self.netcdfObj.createNetCDF(
+                self._create_netcdf(
                     f"{self.outNCDir}/{var}_weekAvg_output.nc",
                     short_name,
                     unit,
@@ -186,7 +159,6 @@ class Reporting:
                 )
 
         # monthly totals
-        self.outMonthTotNC = self._output_vars("outMonthTotNC")
         if self.outMonthTotNC[0] != "None":
             for var in self.outMonthTotNC:
                 # accumulator
@@ -203,7 +175,7 @@ class Reporting:
                 if var in varDicts.netcdf_standard_name:
                     standard_name = varDicts.netcdf_standard_name[var]
 
-                self.netcdfObj.createNetCDF(
+                self._create_netcdf(
                     f"{self.outNCDir}/{var}_monthTot_output.nc",
                     short_name,
                     unit,
@@ -212,7 +184,6 @@ class Reporting:
                 )
 
         # monthly averages
-        self.outMonthAvgNC = self._output_vars("outMonthAvgNC")
         if self.outMonthAvgNC[0] != "None":
             for var in self.outMonthAvgNC:
                 # accumulator
@@ -231,7 +202,7 @@ class Reporting:
                 if var in varDicts.netcdf_standard_name:
                     standard_name = varDicts.netcdf_standard_name[var]
 
-                self.netcdfObj.createNetCDF(
+                self._create_netcdf(
                     f"{self.outNCDir}/{var}_monthAvg_output.nc",
                     short_name,
                     unit,
@@ -240,7 +211,6 @@ class Reporting:
                 )
 
             # end of month
-        self.outMonthEndNC = self._output_vars("outMonthEndNC")
         if self.outMonthEndNC[0] != "None":
             for var in self.outMonthEndNC:
                 logger.info(f"Creating monthly end netcdf for {var}")
@@ -254,7 +224,7 @@ class Reporting:
                 if var in varDicts.netcdf_standard_name:
                     standard_name = varDicts.netcdf_standard_name[var]
 
-                self.netcdfObj.createNetCDF(
+                self._create_netcdf(
                     f"{self.outNCDir}/{var}_monthEnd_output.nc",
                     short_name,
                     unit,
@@ -263,7 +233,6 @@ class Reporting:
                 )
 
         # monthly maximum
-        self.outMonthMaxNC = self._output_vars("outMonthMaxNC")
         if self.outMonthMaxNC[0] != "None":
             for var in self.outMonthMaxNC:
                 logger.info(f"Creating monthly maximum netcdf for {var}")
@@ -277,7 +246,7 @@ class Reporting:
                 if var in varDicts.netcdf_standard_name:
                     standard_name = varDicts.netcdf_standard_name[var]
 
-                self.netcdfObj.createNetCDF(
+                self._create_netcdf(
                     f"{self.outNCDir}/{var}_monthMax_output.nc",
                     short_name,
                     unit,
@@ -286,7 +255,6 @@ class Reporting:
                 )
 
             # yearly totals
-        self.outAnnuaTotNC = self._output_vars("outAnnuaTotNC")
         if self.outAnnuaTotNC[0] != "None":
             for var in self.outAnnuaTotNC:
                 # accumulator
@@ -303,7 +271,7 @@ class Reporting:
                 if var in varDicts.netcdf_standard_name:
                     standard_name = varDicts.netcdf_standard_name[var]
 
-                self.netcdfObj.createNetCDF(
+                self._create_netcdf(
                     f"{self.outNCDir}/{var}_annuaTot_output.nc",
                     short_name,
                     unit,
@@ -312,7 +280,6 @@ class Reporting:
                 )
 
         # yearly averages
-        self.outAnnuaAvgNC = self._output_vars("outAnnuaAvgNC")
         if self.outAnnuaAvgNC[0] != "None":
             for var in self.outAnnuaAvgNC:
                 vars(self)[f"{var}AnnuaAvg"] = None
@@ -331,7 +298,7 @@ class Reporting:
                 if var in varDicts.netcdf_standard_name:
                     standard_name = varDicts.netcdf_standard_name[var]
 
-                self.netcdfObj.createNetCDF(
+                self._create_netcdf(
                     f"{self.outNCDir}/{var}_annuaAvg_output.nc",
                     short_name,
                     unit,
@@ -340,7 +307,6 @@ class Reporting:
                 )
 
         # end of year
-        self.outAnnuaEndNC = self._output_vars("outAnnuaEndNC")
         if self.outAnnuaEndNC[0] != "None":
             for var in self.outAnnuaEndNC:
                 logger.info(f"Creating annual end netcdf for {var}")
@@ -354,7 +320,7 @@ class Reporting:
                 if var in varDicts.netcdf_standard_name:
                     standard_name = varDicts.netcdf_standard_name[var]
 
-                self.netcdfObj.createNetCDF(
+                self._create_netcdf(
                     f"{self.outNCDir}/{var}_annuaEnd_output.nc",
                     short_name,
                     unit,
@@ -363,7 +329,6 @@ class Reporting:
                 )
 
         # yearly maximum
-        self.outAnnuaMaxNC = self._output_vars("outAnnuaMaxNC")
         if self.outAnnuaMaxNC[0] != "None":
             for var in self.outAnnuaMaxNC:
                 logger.info(f"Creating annual maximum netcdf for {var}")
@@ -377,7 +342,7 @@ class Reporting:
                 if var in varDicts.netcdf_standard_name:
                     standard_name = varDicts.netcdf_standard_name[var]
 
-                self.netcdfObj.createNetCDF(
+                self._create_netcdf(
                     f"{self.outNCDir}/{var}_annuaMax_output.nc",
                     short_name,
                     unit,
@@ -386,7 +351,6 @@ class Reporting:
                 )
 
         # daily upstream average (through the LDD)
-        self.outDailyTotUpsAvgNC = self._output_vars("outDailyTotUpsAvgNC")
         if self.outDailyTotUpsAvgNC[0] != "None":
             for var in self.outDailyTotUpsAvgNC:
                 logger.info(f"Creating daily upstream average (LDD) netcdf for {var}")
@@ -401,7 +365,7 @@ class Reporting:
                 if var in varDicts.netcdf_standard_name:
                     standard_name = varDicts.netcdf_standard_name[var]
 
-                self.netcdfObj.createNetCDF(
+                self._create_netcdf(
                     f"{self.outNCDir}/{var}_dailyTotUpsAvg_output.nc",
                     short_name,
                     unit,
@@ -409,26 +373,19 @@ class Reporting:
                     standard_name,
                 )
 
-        # variables to report
-        self.variables_for_report = (
-            self.outDailyTotNC
-            + self.outWeekTotNC
-            + self.outWeekAvgNC
-            + self.outMonthTotNC
-            + self.outMonthAvgNC
-            + self.outMonthEndNC
-            + self.outMonthMaxNC
-            + self.outAnnuaTotNC
-            + self.outAnnuaAvgNC
-            + self.outAnnuaEndNC
-            + self.outMonthMaxNC
-            + self.outDailyTotUpsAvgNC
-        )
+    def _get(self, name):
+        if name not in self._cache:
+            self._cache[name] = self._derived[name]()
+        return self._cache[name]
 
     def post_processing(self):
 
-        self.basic_post_processing()
-        self.additional_post_processing()
+        self._cache = {}
+        for var in self.variables_for_report:
+            value = self._get(var)
+            if self.landmask_for_reporting is not None:
+                value = pcr.ifthen(self.landmask_for_reporting, value)
+            vars(self)[var] = value
 
         # save model parameters that are constant over time
         if self._modelTime.timeStepPCR == 1:
@@ -440,623 +397,393 @@ class Reporting:
                 f"{self.configuration.mapsDir}/globalalpha.map",
             )
 
-    def basic_post_processing(self):
-        # forcing
-        self.precipitation = pcr.ifthen(
-            self._model.routing.landmask, self._model.meteo.precipitation
-        )
-        self.temperature = pcr.ifthen(
-            self._model.routing.landmask, self._model.meteo.temperature
-        )
-        self.referencePotET = pcr.ifthen(
-            self._model.routing.landmask, self._model.meteo.referencePotET
-        )
+    def _build_derived(self):
+        meteo = self._model.meteo
+        land_surface = self._model.landSurface
+        groundwater = self._model.groundwater
+        routing = self._model.routing
+        get = self._get
 
-        # potential and actual evaporation from the land surface (m)
-        self.totalLandSurfacePotET = self._model.landSurface.totalPotET
-        self.totLandSurfaceActuaET = self._model.landSurface.actualET
+        def land(field):
+            return pcr.ifthen(routing.landmask, field)
 
-        self.fractionLandSurfaceET = bf.getValDivZero(
-            self.totLandSurfaceActuaET, self.totalLandSurfacePotET, bf.smallNumber
-        )
+        def per_area(field):
+            return field / routing.cellArea
 
-        self.interceptStor = self._model.landSurface.interceptStor
+        def ratio(numerator, denominator):
+            return bf.getValDivZero(numerator, denominator, bf.smallNumber)
 
-        self.snowCoverSWE = self._model.landSurface.snowCoverSWE
-        self.snowFreeWater = self._model.landSurface.snowFreeWater
+        def accumulated(name):
+            # m/day over the cell area, accumulated along the drainage network, in m3/s
+            return lambda: (
+                pcr.catchmenttotal(get(name) * routing.cellArea, routing.lddMap)
+                / bf.secondsPerDay()
+            )
 
-        # added by Joren: snow transport
-        self.incomingVolSnow = self._model.landSurface.incomingVolSnow
-        self.transportVolSnow = self._model.landSurface.transportVolSnow
+        d = {
+            # forcing
+            "precipitation": lambda: land(meteo.precipitation),
+            "temperature": lambda: land(meteo.temperature),
+            "referencePotET": lambda: land(meteo.referencePotET),
+            # potential and actual evaporation from the land surface (m)
+            "totalLandSurfacePotET": lambda: land_surface.totalPotET,
+            "totLandSurfaceActuaET": lambda: land_surface.actualET,
+            "fractionLandSurfaceET": lambda: ratio(
+                get("totLandSurfaceActuaET"), get("totalLandSurfacePotET")
+            ),
+            "interceptStor": lambda: land_surface.interceptStor,
+            "snowCoverSWE": lambda: land_surface.snowCoverSWE,
+            "snowFreeWater": lambda: land_surface.snowFreeWater,
+            "incomingVolSnow": lambda: land_surface.incomingVolSnow,
+            "transportVolSnow": lambda: land_surface.transportVolSnow,
+            "incomingFreeWater": lambda: land_surface.incomingFreeWater,
+            "transportFreeWater": lambda: land_surface.transportFreeWater,
+            "topWaterLayer": lambda: land_surface.topWaterLayer,
+            "storUppTotal": lambda: land_surface.storUppTotal,
+            "storLowTotal": lambda: land_surface.storLowTotal,
+            "interceptEvap": lambda: land_surface.interceptEvap,
+            "actSnowFreeWaterEvap": lambda: land_surface.actSnowFreeWaterEvap,
+            "topWaterLayerEvap": lambda: land_surface.openWaterEvap,
+            "actBareSoilEvap": lambda: land_surface.actBareSoilEvap,
+            "actTranspiTotal": lambda: land_surface.actTranspiTotal,
+            "actTranspiUppTotal": lambda: land_surface.actTranspiUppTotal,
+            "actTranspiLowTotal": lambda: land_surface.actTranspiLowTotal,
+            "directRunoff": lambda: land_surface.directRunoff,
+            "interflowTotal": lambda: land_surface.interflowTotal,
+            "infiltration": lambda: land_surface.infiltration,
+            "gwRecharge": lambda: land_surface.gwRecharge,
+            "gwNetCapRise": lambda: pcr.ifthenelse(
+                land_surface.gwRecharge < 0.0, get("gwRecharge") * (-1.0), 0.0
+            ),
+            # water demand (m)
+            "irrGrossDemand": lambda: land_surface.irrGrossDemand,
+            "nonIrrGrossDemand": lambda: land_surface.nonIrrGrossDemand,
+            "totalGrossDemand": lambda: land_surface.totalPotentialGrossDemand,
+            "satDegUpp": lambda: land_surface.satDegUppTotal,
+            "satDegLow": lambda: land_surface.satDegLowTotal,
+            "satDegTotal": lambda: land_surface.satDegTotal,
+            "storGroundwater": lambda: groundwater.storGroundwater,
+            "baseflow": lambda: groundwater.baseflow,
+            # abstraction (m)
+            "desalinationAbstraction": lambda: land_surface.desalinationAbstraction,
+            "surfaceWaterAbstraction": lambda: land_surface.actSurfaceWaterAbstract,
+            "nonFossilGroundwaterAbstraction": lambda: groundwater.nonFossilGroundwaterAbs,
+            "fossilGroundwaterAbstraction": lambda: groundwater.fossilGroundwaterAbstr,
+            "totalAbstraction": lambda: (
+                get("desalinationAbstraction")
+                + get("surfaceWaterAbstraction")
+                + get("nonFossilGroundwaterAbstraction")
+                + get("fossilGroundwaterAbstraction")
+            ),
+            # total evaporation from land and water fractions (m)
+            "totalEvaporation": lambda: (
+                land_surface.actualET + routing.waterBodyEvaporation
+            ),
+            "fractionTotalEvaporation": lambda: ratio(
+                get("totalEvaporation"),
+                land_surface.totalPotET + routing.waterBodyPotEvap,
+            ),
+            "totalPotentialEvaporation": lambda: (
+                land_surface.totalPotET + routing.waterBodyPotEvap
+            ),
+            # runoff from the land surface, excluding local changes in water bodies (m)
+            "runoff": lambda: routing.runoff,
+            # discharge (m3/s)
+            "discharge": lambda: routing.disChanWaterBody,
+        }
 
-        self.incomingFreeWater = self._model.landSurface.incomingFreeWater
-        self.transportFreeWater = self._model.landSurface.transportFreeWater
-
-        self.topWaterLayer = self._model.landSurface.topWaterLayer
-        self.storUppTotal = self._model.landSurface.storUppTotal
-        self.storLowTotal = self._model.landSurface.storLowTotal
-
-        self.interceptEvap = self._model.landSurface.interceptEvap
-        self.actSnowFreeWaterEvap = self._model.landSurface.actSnowFreeWaterEvap
-        self.topWaterLayerEvap = self._model.landSurface.openWaterEvap
-        self.actBareSoilEvap = self._model.landSurface.actBareSoilEvap
-
-        self.actTranspiTotal = self._model.landSurface.actTranspiTotal
-        self.actTranspiUppTotal = self._model.landSurface.actTranspiUppTotal
-        self.actTranspiLowTotal = self._model.landSurface.actTranspiLowTotal
-
-        self.directRunoff = self._model.landSurface.directRunoff
-        self.interflowTotal = self._model.landSurface.interflowTotal
-
-        self.infiltration = self._model.landSurface.infiltration
-        self.gwRecharge = self._model.landSurface.gwRecharge
-        self.gwNetCapRise = pcr.ifthenelse(
-            self._model.landSurface.gwRecharge < 0.0, self.gwRecharge * (-1.0), 0.0
-        )
-
-        # water demand (m)
-        self.irrGrossDemand = self._model.landSurface.irrGrossDemand
-        self.nonIrrGrossDemand = self._model.landSurface.nonIrrGrossDemand
-        self.totalGrossDemand = self._model.landSurface.totalPotentialGrossDemand
-
-        self.satDegUpp = self._model.landSurface.satDegUppTotal
-        self.satDegLow = self._model.landSurface.satDegLowTotal
-
-        self.satDegTotal = self._model.landSurface.satDegTotal
-
-        self.storGroundwater = self._model.groundwater.storGroundwater
-
-        self.baseflow = self._model.groundwater.baseflow
-
-        # abstraction (m)
-        self.desalinationAbstraction = self._model.landSurface.desalinationAbstraction
-        self.surfaceWaterAbstraction = self._model.landSurface.actSurfaceWaterAbstract
-        self.nonFossilGroundwaterAbstraction = (
-            self._model.groundwater.nonFossilGroundwaterAbs
-        )
-        self.fossilGroundwaterAbstraction = (
-            self._model.groundwater.fossilGroundwaterAbstr
-        )
-        self.totalAbstraction = (
-            self.desalinationAbstraction
-            + self.surfaceWaterAbstraction
-            + self.nonFossilGroundwaterAbstraction
-            + self.fossilGroundwaterAbstraction
-        )
-
-        # total evaporation from land and water fractions (m)
-        self.totalEvaporation = (
-            self._model.landSurface.actualET + self._model.routing.waterBodyEvaporation
-        )
-
-        self.fractionTotalEvaporation = bf.getValDivZero(
-            self.totalEvaporation,
-            self._model.landSurface.totalPotET + self._model.routing.waterBodyPotEvap,
-            bf.smallNumber,
-        )
-
-        # total potential evaporation from land and water fractions (m)
-        self.totalPotentialEvaporation = (
-            self._model.landSurface.totalPotET + self._model.routing.waterBodyPotEvap
-        )
-
-        # runoff from the land surface, excluding local changes in water bodies (m)
-        self.runoff = self._model.routing.runoff
-
-        # discharge (m3/s)
-        self.discharge = self._model.routing.disChanWaterBody
-
-        # soil moisture of (approximately) the upper 5 cm of soil
-        if self._model.landSurface.numberOfSoilLayers == 3:
-            # (m)
-            self.storUppSurface = self._model.landSurface.storUpp000005
-            # (%)
-            self.satDegUppSurface = self._model.landSurface.satDegUpp000005
+        if land_surface.numberOfSoilLayers == 3:
+            # soil moisture of (approximately) the upper 5 cm of soil: (m) and (%)
+            d["storUppSurface"] = lambda: land_surface.storUpp000005
+            d["satDegUppSurface"] = lambda: land_surface.satDegUpp000005
 
         # fraction of surface water bodies
-        self.dynamicFracWat = self._model.routing.dynamicFracWat
+        d["dynamicFracWat"] = lambda: routing.dynamicFracWat
 
-        if self._model.landSurface.numberOfSoilLayers == 3:
-            self.storUpp000005 = self._model.landSurface.storUpp000005
-            self.storUpp005030 = self._model.landSurface.storUpp005030
-            self.storLow030150 = self._model.landSurface.storLow030150
+        if land_surface.numberOfSoilLayers == 3:
+            d["storUpp000005"] = lambda: land_surface.storUpp000005
+            d["storUpp005030"] = lambda: land_surface.storUpp005030
+            d["storLow030150"] = lambda: land_surface.storLow030150
 
-    def additional_post_processing(self):
-        # users can add their own post-processing here
-
-        # water balance of the land surface (excluding surface water bodies)
-        if "land_surface_water_balance" in self.variables_for_report:
-            self.land_surface_water_balance = self._model.waterBalance
-
-        # accumulated directRunoff along the drainage network (m3/s)
-        if "accuDirectRunoff" in self.variables_for_report:
-            self.accuDirectRunoff = (
-                pcr.catchmenttotal(
-                    self.directRunoff * self._model.routing.cellArea,
-                    self._model.routing.lddMap,
-                )
-                / bf.secondsPerDay()
-            )
-
-        # accumulated interflowTotal along the drainage network (m3/s)
-        if "accuInterflowTotal" in self.variables_for_report:
-            self.accuInterflowTotal = (
-                pcr.catchmenttotal(
-                    self.interflowTotal * self._model.routing.cellArea,
-                    self._model.routing.lddMap,
-                )
-                / bf.secondsPerDay()
-            )
-
-        # accumulated baseflow along the drainage network (m3/s)
-        if "accuBaseflow" in self.variables_for_report:
-            self.accuBaseflow = (
-                pcr.catchmenttotal(
-                    self.baseflow * self._model.routing.cellArea,
-                    self._model.routing.lddMap,
-                )
-                / bf.secondsPerDay()
-            )
-
-        # accumulated runoff along the drainage network (m3/s)
-        if "accuRunoff" in self.variables_for_report:
-            self.accuRunoff = (
-                pcr.catchmenttotal(
-                    self.runoff * self._model.routing.cellArea,
-                    self._model.routing.lddMap,
-                )
-                / bf.secondsPerDay()
-            )
-
-        # accumulated surface water abstraction along the drainage network (m3/s)
-        if "accuSurfaceWaterAbstraction" in self.variables_for_report:
-            self.accuSurfaceWaterAbstraction = (
-                pcr.catchmenttotal(
-                    self.surfaceWaterAbstraction * self._model.routing.cellArea,
-                    self._model.routing.lddMap,
-                )
-                / bf.secondsPerDay()
-            )
-
-        # local changes in water bodies (abstraction, return flow, evaporation, bed exchange), excluding runoff
-        self.local_water_body_flux = (
-            self._model.routing.local_input_to_surface_water
-            / self._model.routing.cellArea
-            - self.runoff
-        )
-
-        # total runoff from local land surface runoff and local changes in water bodies (m); equals
-        # routing.local_input_to_surface_water / routing.cellArea
-        self.totalRunoff = self.runoff + self.local_water_body_flux
-
-        # water body evaporation from surface water fractions only (m)
-        self.waterBodyActEvaporation = self._model.routing.waterBodyEvaporation
-        self.waterBodyPotEvaporation = self._model.routing.waterBodyPotEvap
-
-        self.fractionWaterBodyEvaporation = bf.getValDivZero(
-            self.waterBodyActEvaporation, self.waterBodyPotEvaporation, bf.smallNumber
-        )
-
-        # accumulated water body actual evaporation along the drainage network (m3/s)
-        if "accuWaterBodyActEvaporation" in self.variables_for_report:
-            self.accuWaterBodyActEvaporation = (
-                pcr.catchmenttotal(
-                    self.waterBodyActEvaporation * self._model.routing.cellArea,
-                    self._model.routing.lddMap,
-                )
-                / bf.secondsPerDay()
-            )
-
-        # land surface evaporation (m)
-        self.actualET = self._model.landSurface.actualET
-
-        self.storGroundwaterFossil = self._model.groundwater.storGroundwaterFossil
-
-        # total (non-fossil and fossil) groundwater storage
-        self.storGroundwaterTotal = (
-            self._model.groundwater.storGroundwater
-            + self._model.groundwater.storGroundwaterFossil
-        )
-
-        # accumulated total groundwater storage along the drainage network (m3)
-        if "accuStorGroundwaterTotalVolume" in self.variables_for_report:
-            self.accuStorGroundwaterTotalVolume = pcr.catchmenttotal(
-                self.storGroundwaterTotal * self._model.routing.cellArea,
-                self._model.routing.lddMap,
-            )
-
-        # total active storage thickness of the water column (m): interception, snow, soil and non-fossil
-        # groundwater (excluding fossil groundwater)
-        self.totalActiveStorageThickness = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.routing.channelStorage / self._model.routing.cellArea
-            + self._model.landSurface.totalSto
-            + self._model.groundwater.storGroundwater,
-        )
-
-        # total water storage thickness of the water column (m): interception, snow, soil, and non-fossil
-        # and fossil groundwater; usually used for GRACE comparison
-        self.totalWaterStorageThickness = (
-            self.totalActiveStorageThickness
-            + self._model.groundwater.storGroundwaterFossil
-        )
-
-        # total water storage volume of the water column (m3)
-        self.totalWaterStorageVolume = (
-            self.totalWaterStorageThickness * self._model.routing.cellArea
-        )
-
-        # surface water storage (m); may be negative
-        self.surfaceWaterStorage = (
-            self._model.routing.channelStorage / self._model.routing.cellArea
-        )
-
-        # river/surface water level above the channel/surface water bottom
-        self.surfaceWaterLevel = pcr.ifthenelse(
-            self.dynamicFracWat > 0.0,
-            self._model.routing.channelStorage
-            / (self.dynamicFracWat * self._model.routing.cellArea),
-            0.0,
-        )
-        self.surfaceWaterLevel = pcr.max(
-            0.0, pcr.ifthen(self._model.routing.landmask, self.surfaceWaterLevel)
-        )
-
-        # Menno: fractions of the water sources allocated to satisfy the water demand per cell
-        self.fracSurfaceWaterAllocation = pcr.ifthen(
-            self._model.routing.landmask,
-            bf.getValDivZero(
-                self._model.landSurface.allocSurfaceWaterAbstract,
-                self.totalGrossDemand,
-                bf.smallNumber,
-            ),
-        )
-        self.fracSurfaceWaterAllocation = pcr.ifthenelse(
-            self.totalGrossDemand < bf.smallNumber,
-            1.0,
-            self.fracSurfaceWaterAllocation,
-        )
-
-        self.fracNonFossilGroundwaterAllocation = pcr.ifthen(
-            self._model.routing.landmask,
-            bf.getValDivZero(
-                self._model.groundwater.allocNonFossilGroundwater,
-                self.totalGrossDemand,
-                bf.smallNumber,
-            ),
-        )
-
-        self.fracOtherWaterSourceAllocation = pcr.ifthen(
-            self._model.routing.landmask,
-            bf.getValDivZero(
-                self._model.groundwater.unmetDemand,
-                self.totalGrossDemand,
-                bf.smallNumber,
-            ),
-        )
-
-        self.fracDesalinatedWaterAllocation = pcr.ifthen(
-            self._model.routing.landmask,
-            bf.getValDivZero(
-                self._model.landSurface.desalinationAllocation,
-                self.totalGrossDemand,
-                bf.smallNumber,
-            ),
-        )
-
-        self.totalFracWaterSourceAllocation = (
-            self.fracSurfaceWaterAllocation
-            + self.fracNonFossilGroundwaterAllocation
-            + self.fracOtherWaterSourceAllocation
-            + self.fracDesalinatedWaterAllocation
-        )
-
-        # Stefanie: lake and reservoir storage (m3), after lake/reservoir outflow
-        self.waterBodyStorage = pcr.ifthen(
-            self._model.routing.landmask,
-            pcr.cover(
-                pcr.ifthen(
-                    pcr.scalar(self._model.routing.WaterBodies.waterBodyIds) > 0.0,
-                    self._model.routing.WaterBodies.waterBodyStorage,
+        d.update(
+            {
+                # water balance of the land surface (excluding surface water bodies)
+                "land_surface_water_balance": lambda: self._model.waterBalance,
+                "accuDirectRunoff": accumulated("directRunoff"),
+                "accuInterflowTotal": accumulated("interflowTotal"),
+                "accuBaseflow": accumulated("baseflow"),
+                "accuRunoff": accumulated("runoff"),
+                "accuSurfaceWaterAbstraction": accumulated("surfaceWaterAbstraction"),
+                # local changes in water bodies (abstraction, return flow, evaporation, bed exchange),
+                # excluding runoff
+                "local_water_body_flux": lambda: (
+                    per_area(routing.local_input_to_surface_water) - get("runoff")
                 ),
-                0.0,
-            ),
-        )
-        # (m)
-        self.snowMelt = self._model.landSurface.snowMelt
-
-        # (m3)
-        self.channelStorage = pcr.ifthen(
-            self._model.routing.landmask,
-            pcr.cover(self._model.routing.channelStorage, 0.0),
+                # total runoff from local land surface runoff and local changes in water bodies (m);
+                # equals routing.local_input_to_surface_water / routing.cellArea
+                "totalRunoff": lambda: get("runoff") + get("local_water_body_flux"),
+                # water body evaporation from surface water fractions only (m)
+                "waterBodyActEvaporation": lambda: routing.waterBodyEvaporation,
+                "waterBodyPotEvaporation": lambda: routing.waterBodyPotEvap,
+                "fractionWaterBodyEvaporation": lambda: ratio(
+                    get("waterBodyActEvaporation"), get("waterBodyPotEvaporation")
+                ),
+                "accuWaterBodyActEvaporation": accumulated("waterBodyActEvaporation"),
+                # land surface evaporation (m)
+                "actualET": lambda: land_surface.actualET,
+                "storGroundwaterFossil": lambda: groundwater.storGroundwaterFossil,
+                # total (non-fossil and fossil) groundwater storage
+                "storGroundwaterTotal": lambda: (
+                    groundwater.storGroundwater + groundwater.storGroundwaterFossil
+                ),
+                # accumulated total groundwater storage along the drainage network (m3)
+                "accuStorGroundwaterTotalVolume": lambda: pcr.catchmenttotal(
+                    get("storGroundwaterTotal") * routing.cellArea, routing.lddMap
+                ),
+                # total active storage thickness of the water column (m): interception, snow, soil
+                # and non-fossil groundwater (excluding fossil groundwater)
+                "totalActiveStorageThickness": lambda: land(
+                    per_area(routing.channelStorage)
+                    + land_surface.totalSto
+                    + groundwater.storGroundwater
+                ),
+                # total water storage thickness of the water column (m): interception, snow, soil,
+                # and non-fossil and fossil groundwater; usually used for GRACE comparison
+                "totalWaterStorageThickness": lambda: (
+                    get("totalActiveStorageThickness")
+                    + groundwater.storGroundwaterFossil
+                ),
+                # total water storage volume of the water column (m3)
+                "totalWaterStorageVolume": lambda: (
+                    get("totalWaterStorageThickness") * routing.cellArea
+                ),
+                # surface water storage (m); may be negative
+                "surfaceWaterStorage": lambda: per_area(routing.channelStorage),
+                # river/surface water level above the channel/surface water bottom
+                "surfaceWaterLevel": lambda: pcr.max(
+                    0.0,
+                    land(
+                        pcr.ifthenelse(
+                            get("dynamicFracWat") > 0.0,
+                            routing.channelStorage
+                            / (get("dynamicFracWat") * routing.cellArea),
+                            0.0,
+                        )
+                    ),
+                ),
+                # Menno: fractions of the water sources allocated to satisfy the water demand per cell
+                "fracSurfaceWaterAllocation": lambda: pcr.ifthenelse(
+                    get("totalGrossDemand") < bf.smallNumber,
+                    1.0,
+                    land(
+                        ratio(
+                            land_surface.allocSurfaceWaterAbstract,
+                            get("totalGrossDemand"),
+                        )
+                    ),
+                ),
+                "fracNonFossilGroundwaterAllocation": lambda: land(
+                    ratio(
+                        groundwater.allocNonFossilGroundwater, get("totalGrossDemand")
+                    )
+                ),
+                "fracOtherWaterSourceAllocation": lambda: land(
+                    ratio(groundwater.unmetDemand, get("totalGrossDemand"))
+                ),
+                "fracDesalinatedWaterAllocation": lambda: land(
+                    ratio(land_surface.desalinationAllocation, get("totalGrossDemand"))
+                ),
+                "totalFracWaterSourceAllocation": lambda: (
+                    get("fracSurfaceWaterAllocation")
+                    + get("fracNonFossilGroundwaterAllocation")
+                    + get("fracOtherWaterSourceAllocation")
+                    + get("fracDesalinatedWaterAllocation")
+                ),
+                # Stefanie: lake and reservoir storage (m3), after lake/reservoir outflow
+                "waterBodyStorage": lambda: land(
+                    pcr.cover(
+                        pcr.ifthen(
+                            pcr.scalar(routing.WaterBodies.waterBodyIds) > 0.0,
+                            routing.WaterBodies.waterBodyStorage,
+                        ),
+                        0.0,
+                    )
+                ),
+                # (m)
+                "snowMelt": lambda: land_surface.snowMelt,
+                # (m3)
+                "channelStorage": lambda: land(pcr.cover(routing.channelStorage, 0.0)),
+            }
         )
 
         # DynQual
-        if self._model.routing.quality:
-            # water temperature (K)
-            self.waterTemp = self._model.routing.waterTemp
-
-            # water height (m)
-            self.waterHeight = self._model.routing.water_height
-
-            # ice thickness (m)
-            self.iceThickness = self._model.routing.iceThickness
-
-            # power plant flows: minimum demands of temperature-dependent technologies (m3/s)
-            self.powerplants_fw_qmin = pcr.ifthen(
-                self._model.routing.landmask,
-                self._model.landSurface.water_demand.water_demand_thermoelectric.powerplants_fw_qmin,
-            )
-            # water temperature dependent demands of temperature-dependent technologies (m3/s)
-            self.powerplants_fw_q = pcr.ifthen(
-                self._model.routing.landmask,
-                self._model.landSurface.water_demand.water_demand_thermoelectric.powerplants_fw_q,
-            )
-            # unrouted temperature loadings from power plants (W), temperature-dependent technologies
-            self.PowTwload = pcr.ifthen(
-                self._model.routing.landmask, self._model.routing.PowTwload
-            )
-
-            # salinity pollution (g)
-            self.TDSload = self._model.routing.TDSload
-            # (g)
-            self.routedTDS = self._model.routing.routedTDS
-            # (mg/L)
-            self.salinity = self._model.routing.salinity
-            # (g/s)
-            self.TDSflux = pcr.ifthen(
-                self._model.routing.salinity != vos.MV,
-                self.salinity * self._model.routing.disChanWaterBody,
-            )
-
-            if self._model.routing.loadsPerSector:
-                # TDS
-                self.Dom_TDSload = self._model.routing.Dom_TDSload
-                self.Man_TDSload = self._model.routing.Man_TDSload
-                self.USR_TDSload = self._model.routing.USR_TDSload
-                self.Irr_TDSload = self._model.routing.Irr_TDSload
-
-                self.routedDomTDS = self._model.routing.routedDomTDS
-                self.routedManTDS = self._model.routing.routedManTDS
-                self.routedUSRTDS = self._model.routing.routedUSRTDS
-                self.routedIrrTDS = self._model.routing.routedIrrTDS
-
-            # organic pollution (g)
-            self.BODload = self._model.routing.BODload
-            # (g)
-            self.routedBOD = self._model.routing.routedBOD
-            # (mg/L)
-            self.organic = self._model.routing.organic
-            # (g/s)
-            self.BODflux = pcr.ifthen(
-                self._model.routing.organic != vos.MV,
-                self.organic * self._model.routing.disChanWaterBody,
+        if routing.quality:
+            d.update(
+                {
+                    # water temperature (K)
+                    "waterTemp": lambda: routing.waterTemp,
+                    # water height (m)
+                    "waterHeight": lambda: routing.water_height,
+                    # ice thickness (m)
+                    "iceThickness": lambda: routing.iceThickness,
+                    # power plant flows: minimum demands of temperature-dependent technologies (m3/s)
+                    "powerplants_fw_qmin": lambda: land(
+                        land_surface.water_demand.water_demand_thermoelectric.powerplants_fw_qmin
+                    ),
+                    # water temperature dependent demands of temperature-dependent technologies (m3/s)
+                    "powerplants_fw_q": lambda: land(
+                        land_surface.water_demand.water_demand_thermoelectric.powerplants_fw_q
+                    ),
+                    # unrouted temperature loadings from power plants (W), temperature-dependent
+                    # technologies
+                    "PowTwload": lambda: land(routing.PowTwload),
+                    # salinity pollution: load (g), routed (g), concentration (mg/L), flux (g/s)
+                    "TDSload": lambda: routing.TDSload,
+                    "routedTDS": lambda: routing.routedTDS,
+                    "salinity": lambda: routing.salinity,
+                    "TDSflux": lambda: pcr.ifthen(
+                        routing.salinity != vos.MV,
+                        get("salinity") * routing.disChanWaterBody,
+                    ),
+                    # organic pollution: load (g), routed (g), concentration (mg/L), flux (g/s)
+                    "BODload": lambda: routing.BODload,
+                    "routedBOD": lambda: routing.routedBOD,
+                    "organic": lambda: routing.organic,
+                    "BODflux": lambda: pcr.ifthen(
+                        routing.organic != vos.MV,
+                        get("organic") * routing.disChanWaterBody,
+                    ),
+                    # dissolved oxygen (mg/L)
+                    "dissolved_oxygen": lambda: routing.dissolved_oxygen,
+                    # pathogen pollution: load (million cfu), routed (million cfu),
+                    # concentration (cfu/100mL), flux (million cfu/s)
+                    "FCload": lambda: routing.FCload,
+                    "routedFC": lambda: routing.routedFC,
+                    "pathogen": lambda: routing.pathogen,
+                    "FCflux": lambda: pcr.ifthen(
+                        routing.pathogen != vos.MV,
+                        get("pathogen") * routing.disChanWaterBody * 0.01,
+                    ),
+                }
             )
 
-            if self._model.routing.loadsPerSector:
-                # BOD
-                self.Dom_BODload = self._model.routing.Dom_BODload
-                self.Man_BODload = self._model.routing.Man_BODload
-                self.USR_BODload = self._model.routing.USR_BODload
-                self.intLiv_BODload = self._model.routing.intLiv_BODload
-                self.extLiv_BODload = self._model.routing.extLiv_BODload
+            if routing.loadsPerSector:
+                for name in (
+                    "Dom_TDSload",
+                    "Man_TDSload",
+                    "USR_TDSload",
+                    "Irr_TDSload",
+                    "routedDomTDS",
+                    "routedManTDS",
+                    "routedUSRTDS",
+                    "routedIrrTDS",
+                    "Dom_BODload",
+                    "Man_BODload",
+                    "USR_BODload",
+                    "intLiv_BODload",
+                    "extLiv_BODload",
+                    "routedDomBOD",
+                    "routedManBOD",
+                    "routedUSRBOD",
+                    "routedintLivBOD",
+                    "routedextLivBOD",
+                    "Dom_FCload",
+                    "Man_FCload",
+                    "USR_FCload",
+                    "intLiv_FCload",
+                    "extLiv_FCload",
+                    "routedDomFC",
+                    "routedManFC",
+                    "routedUSRFC",
+                    "routedintLivFC",
+                    "routedextLivFC",
+                ):
+                    d[name] = lambda name=name: getattr(routing, name)
 
-                self.routedDomBOD = self._model.routing.routedDomBOD
-                self.routedManBOD = self._model.routing.routedManBOD
-                self.routedUSRBOD = self._model.routing.routedUSRBOD
-                self.routedintLivBOD = self._model.routing.routedintLivBOD
-                self.routedextLivBOD = self._model.routing.routedextLivBOD
+        # reporting variables of irrigated land cover types (m/day, averaged over the cell area)
+        if land_surface.includeIrrigation:
 
-            # dissolved oxygen (mg/L)
-            self.dissolved_oxygen = self._model.routing.dissolved_oxygen
+            def irrigated(field_of):
+                def total():
+                    paddy = land_surface.landCoverObj["irrPaddy"]
+                    non_paddy = land_surface.landCoverObj["irrNonPaddy"]
+                    return (
+                        field_of(paddy) * paddy.fracVegCover
+                        + field_of(non_paddy) * non_paddy.fracVegCover
+                    )
 
-            # pathogen pollution (million cfu)
-            self.FCload = self._model.routing.FCload
-            # (million cfu)
-            self.routedFC = self._model.routing.routedFC
-            # (cfu/100mL)
-            self.pathogen = self._model.routing.pathogen
-            # (million cfu/s)
-            self.FCflux = pcr.ifthen(
-                self._model.routing.pathogen != vos.MV,
-                self.pathogen * self._model.routing.disChanWaterBody * 0.01,
+                return total
+
+            d["precipitation_at_irrigation"] = irrigated(lambda lc: meteo.precipitation)
+            d["netLqWaterToSoil_at_irrigation"] = irrigated(
+                lambda lc: lc.netLqWaterToSoil
             )
+            d["evaporation_from_irrigation"] = irrigated(lambda lc: lc.actualET)
+            d["transpiration_from_irrigation"] = irrigated(
+                lambda lc: lc.actTranspiTotal
+            )
+        else:
+            for name in (
+                "precipitation_at_irrigation",
+                "netLqWaterToSoil_at_irrigation",
+                "evaporation_from_irrigation",
+                "transpiration_from_irrigation",
+            ):
+                d[name] = lambda: land(pcr.spatial(pcr.scalar(0.0)))
 
-            if self._model.routing.loadsPerSector:
-                # FC
-                self.Dom_FCload = self._model.routing.Dom_FCload
-                self.Man_FCload = self._model.routing.Man_FCload
-                self.USR_FCload = self._model.routing.USR_FCload
-                self.intLiv_FCload = self._model.routing.intLiv_FCload
-                self.extLiv_FCload = self._model.routing.extLiv_FCload
-
-                self.routedDomFC = self._model.routing.routedDomFC
-                self.routedManFC = self._model.routing.routedManFC
-                self.routedUSRFC = self._model.routing.routedUSRFC
-                self.routedintLivFC = self._model.routing.routedintLivFC
-                self.routedextLivFC = self._model.routing.routedextLivFC
-
-        # examples of reporting variables of certain land cover types (m/day, averaged over the cell area)
-        self.precipitation_at_irrigation = pcr.ifthen(
-            self._model.routing.landmask, pcr.spatial(pcr.scalar(0.0))
+        d.update(
+            {
+                # total groundwater abstraction (m), assuming otherWaterSourceAbstraction is fossil
+                # groundwater abstraction
+                "totalGroundwaterAbstraction": lambda: (
+                    get("nonFossilGroundwaterAbstraction")
+                    + get("fossilGroundwaterAbstraction")
+                ),
+                # net liquid water passing to the soil
+                "net_liquid_water_to_soil": lambda: land_surface.netLqWaterToSoil,
+                # consumptive water use and return flow of the non-irrigation water demand (m/day)
+                "nonIrrWaterConsumption": lambda: land_surface.nonIrrWaterConsumption,
+                "nonIrrReturnFlow": lambda: land_surface.nonIrrReturnFlow,
+                "accuNonIrrReturnFlow": accumulated("nonIrrReturnFlow"),
+                # return flow due to groundwater abstraction (m/day); before 24 May 2015 it was not
+                # divided by routing.cellArea; zero if there is no groundwater abstraction
+                "groundwaterAbsReturnFlow": lambda: per_area(routing.riverbedExchange),
+                # surface water infiltration to groundwater (m/day); a better name than
+                # groundwaterAbsReturnFlow
+                "surfaceWaterInf": lambda: per_area(routing.riverbedExchange),
+                "accuSurfaceWaterInf": accumulated("surfaceWaterInf"),
+                # net groundwater discharge (m/day)
+                "netGroundwaterDischarge": lambda: (
+                    get("baseflow") - get("surfaceWaterInf")
+                ),
+                "accuNetGroundwaterDischarge": accumulated("netGroundwaterDischarge"),
+                # water withdrawal of the irrigation sector (m/day)
+                "irrigationWaterWithdrawal": lambda: land(
+                    per_area(land_surface.irrigationWaterWithdrawal)
+                ),
+            }
         )
-        self.netLqWaterToSoil_at_irrigation = pcr.ifthen(
-            self._model.routing.landmask, pcr.spatial(pcr.scalar(0.0))
-        )
-        self.evaporation_from_irrigation = pcr.ifthen(
-            self._model.routing.landmask, pcr.spatial(pcr.scalar(0.0))
-        )
-        self.transpiration_from_irrigation = pcr.ifthen(
-            self._model.routing.landmask, pcr.spatial(pcr.scalar(0.0))
-        )
-        if self._model.landSurface.includeIrrigation:
-            self.precipitation_at_irrigation = (
-                self._model.meteo.precipitation
-                * self._model.landSurface.landCoverObj["irrPaddy"].fracVegCover
-                + self._model.meteo.precipitation
-                * self._model.landSurface.landCoverObj["irrNonPaddy"].fracVegCover
-            )
-            self.netLqWaterToSoil_at_irrigation = (
-                self._model.landSurface.landCoverObj["irrPaddy"].netLqWaterToSoil
-                * self._model.landSurface.landCoverObj["irrPaddy"].fracVegCover
-                + self._model.landSurface.landCoverObj["irrNonPaddy"].netLqWaterToSoil
-                * self._model.landSurface.landCoverObj["irrNonPaddy"].fracVegCover
-            )
-            self.evaporation_from_irrigation = (
-                self._model.landSurface.landCoverObj["irrPaddy"].actualET
-                * self._model.landSurface.landCoverObj["irrPaddy"].fracVegCover
-                + self._model.landSurface.landCoverObj["irrNonPaddy"].actualET
-                * self._model.landSurface.landCoverObj["irrNonPaddy"].fracVegCover
-            )
-            self.transpiration_from_irrigation = (
-                self._model.landSurface.landCoverObj["irrPaddy"].actTranspiTotal
-                * self._model.landSurface.landCoverObj["irrPaddy"].fracVegCover
-                + self._model.landSurface.landCoverObj["irrNonPaddy"].actTranspiTotal
-                * self._model.landSurface.landCoverObj["irrNonPaddy"].fracVegCover
-            )
 
-        # total groundwater abstraction (m), assuming otherWaterSourceAbstraction is fossil groundwater abstraction
-        self.totalGroundwaterAbstraction = (
-            self.nonFossilGroundwaterAbstraction + self.fossilGroundwaterAbstraction
-        )
-
-        # net liquid water passing to the soil
-        self.net_liquid_water_to_soil = self._model.landSurface.netLqWaterToSoil
-
-        # consumptive water use and return flow of the non-irrigation water demand (m/day)
-        self.nonIrrWaterConsumption = self._model.landSurface.nonIrrWaterConsumption
-        self.nonIrrReturnFlow = self._model.landSurface.nonIrrReturnFlow
-
-        # accumulated non-irrigation return flow along the drainage network (m3/s)
-        if "accuNonIrrReturnFlow" in self.variables_for_report:
-            self.accuNonIrrReturnFlow = (
-                pcr.catchmenttotal(
-                    self.nonIrrReturnFlow * self._model.routing.cellArea,
-                    self._model.routing.lddMap,
+        # gross demand, withdrawal and return flow per non-irrigation sector (m/day)
+        sectors = ("domestic", "industry", "livestock", "manufacture", "thermoelectric")
+        for sector in sectors:
+            d[f"{sector}GrossDemand"] = lambda sector=sector: land(
+                getattr(
+                    getattr(land_surface.water_demand, f"water_demand_{sector}"),
+                    f"{sector}GrossDemand",
                 )
-                / bf.secondsPerDay()
+            )
+        for sector in sectors:
+            d[f"{sector}WaterWithdrawal"] = lambda sector=sector: land(
+                per_area(getattr(land_surface, f"{sector}WaterWithdrawal"))
+            )
+        for sector in sectors:
+            d[f"{sector}ReturnFlow"] = lambda sector=sector: land(
+                per_area(land_surface.nonIrrReturnFlowVolumePerSector[sector])
             )
 
-        # return flow due to groundwater abstraction (m/day)
-        self.groundwaterAbsReturnFlow = (
-            self._model.routing.riverbedExchange / self._model.routing.cellArea
-        )
-        # note: before 24 May 2015 this variable was not divided by routing.cellArea; it is zero if there
-        # is no groundwater abstraction
-
-        # surface water infiltration to groundwater (m/day); a better name than groundwaterAbsReturnFlow
-        self.surfaceWaterInf = (
-            self._model.routing.riverbedExchange / self._model.routing.cellArea
-        )
-
-        # accumulated surface water infiltration along the drainage network (m3/s)
-        if "accuSurfaceWaterInf" in self.variables_for_report:
-            self.accuSurfaceWaterInf = (
-                pcr.catchmenttotal(
-                    self.surfaceWaterInf * self._model.routing.cellArea,
-                    self._model.routing.lddMap,
-                )
-                / bf.secondsPerDay()
-            )
-
-        # net groundwater discharge (m/day)
-        self.netGroundwaterDischarge = self.baseflow - self.surfaceWaterInf
-
-        # accumulated net groundwater discharge along the drainage network (m3/s)
-        if "accuNetGroundwaterDischarge" in self.variables_for_report:
-            self.accuNetGroundwaterDischarge = (
-                pcr.catchmenttotal(
-                    self.netGroundwaterDischarge * self._model.routing.cellArea,
-                    self._model.routing.lddMap,
-                )
-                / bf.secondsPerDay()
-            )
-
-        # water withdrawal of the irrigation sector (m/day)
-        self.irrigationWaterWithdrawal = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.irrigationWaterWithdrawal
-            / self._model.routing.cellArea,
-        )
-
-        # gross demands of the domestic, industry, livestock, manufacturing and thermoelectric sectors (m/day)
-        self.domesticGrossDemand = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.water_demand.water_demand_domestic.domesticGrossDemand,
-        )
-        self.industryGrossDemand = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.water_demand.water_demand_industry.industryGrossDemand,
-        )
-        self.livestockGrossDemand = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.water_demand.water_demand_livestock.livestockGrossDemand,
-        )
-        self.manufactureGrossDemand = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.water_demand.water_demand_manufacture.manufactureGrossDemand,
-        )
-        self.thermoelectricGrossDemand = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.water_demand.water_demand_thermoelectric.thermoelectricGrossDemand,
-        )
-
-        # water withdrawal of the domestic, industry, livestock, manufacturing and thermoelectric sectors
-        self.domesticWaterWithdrawal = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.domesticWaterWithdrawal
-            / self._model.routing.cellArea,
-        )
-        self.industryWaterWithdrawal = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.industryWaterWithdrawal
-            / self._model.routing.cellArea,
-        )
-        self.livestockWaterWithdrawal = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.livestockWaterWithdrawal
-            / self._model.routing.cellArea,
-        )
-        self.manufactureWaterWithdrawal = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.manufactureWaterWithdrawal
-            / self._model.routing.cellArea,
-        )
-        self.thermoelectricWaterWithdrawal = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.thermoelectricWaterWithdrawal
-            / self._model.routing.cellArea,
-        )
-
-        # return flows of the domestic, industry, livestock, manufacturing and thermoelectric sectors
-        self.domesticReturnFlow = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.nonIrrReturnFlowVolumePerSector["domestic"]
-            / self._model.routing.cellArea,
-        )
-        self.industryReturnFlow = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.nonIrrReturnFlowVolumePerSector["industry"]
-            / self._model.routing.cellArea,
-        )
-        self.livestockReturnFlow = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.nonIrrReturnFlowVolumePerSector["livestock"]
-            / self._model.routing.cellArea,
-        )
-        self.manufactureReturnFlow = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.nonIrrReturnFlowVolumePerSector["manufacture"]
-            / self._model.routing.cellArea,
-        )
-        self.thermoelectricReturnFlow = pcr.ifthen(
-            self._model.routing.landmask,
-            self._model.landSurface.nonIrrReturnFlowVolumePerSector["thermoelectric"]
-            / self._model.routing.cellArea,
-        )
-
-        # all water withdrawal variables as volume (m3)
-        waterWithdrawalVariables = [
+        # water withdrawal variables as volume (m3)
+        for var in (
             "totalGroundwaterAbstraction",
             "surfaceWaterAbstraction",
             "desalinationAbstraction",
@@ -1067,51 +794,36 @@ class Reporting:
             "irrGrossDemand",
             "nonIrrGrossDemand",
             "totalGrossDemand",
-        ]
-        for var in waterWithdrawalVariables:
-            volVariable = f"{var}Volume"
-            vars(self)[volVariable] = None
-            vars(self)[volVariable] = self._model.routing.cellArea * vars(self)[var]
-
-        self.precipitation_at_irrigation_volume = (
-            self.precipitation_at_irrigation * self._model.routing.cellArea
-        )
-        self.evaporation_from_irrigation_volume = (
-            self.evaporation_from_irrigation * self._model.routing.cellArea
-        )
-        # additional values
-        self.netLqWaterToSoil_at_irrigation_volume = (
-            self.netLqWaterToSoil_at_irrigation * self._model.routing.cellArea
-        )
-        self.transpiration_from_irrigation_volume = (
-            self.transpiration_from_irrigation * self._model.routing.cellArea
-        )
-
-        # fluxes from water bodies (lakes and reservoirs) (m3/s)
-        self.lake_and_reservoir_inflow = (
-            self._model.routing.WaterBodies.inflowInM3PerSec
-        )
-
-        # estimate of the total groundwater storage (m3) and thickness (m); may be negative
-        if any(
-            var in self.variables_for_report
-            for var in (
-                "groundwaterVolumeEstimate",
-                "groundwaterThicknessEstimate",
-                "accuGroundwaterVolumeEstimate",
-            )
         ):
-            self.groundwaterThicknessEstimate = (
-                self.storGroundwater + self.storGroundwaterFossil
-            )
+            d[f"{var}Volume"] = lambda var=var: routing.cellArea * get(var)
 
-            self.groundwaterVolumeEstimate = (
-                self.groundwaterThicknessEstimate * self._model.routing.cellArea
-            )
+        for var in (
+            "precipitation_at_irrigation",
+            "evaporation_from_irrigation",
+            "netLqWaterToSoil_at_irrigation",
+            "transpiration_from_irrigation",
+        ):
+            d[f"{var}_volume"] = lambda var=var: get(var) * routing.cellArea
 
-            self.accuGroundwaterVolumeEstimate = pcr.catchmenttotal(
-                self.groundwaterVolumeEstimate, self._model.routing.lddMap
-            )
+        d.update(
+            {
+                # fluxes from water bodies (lakes and reservoirs) (m3/s)
+                "lake_and_reservoir_inflow": lambda: routing.WaterBodies.inflowInM3PerSec,
+                # estimate of the total groundwater storage: thickness (m) and volume (m3); may be
+                # negative
+                "groundwaterThicknessEstimate": lambda: (
+                    get("storGroundwater") + get("storGroundwaterFossil")
+                ),
+                "groundwaterVolumeEstimate": lambda: (
+                    get("groundwaterThicknessEstimate") * routing.cellArea
+                ),
+                "accuGroundwaterVolumeEstimate": lambda: pcr.catchmenttotal(
+                    get("groundwaterVolumeEstimate"), routing.lddMap
+                ),
+            }
+        )
+
+        return d
 
     def report(self):
         self.post_processing()
@@ -1126,11 +838,6 @@ class Reporting:
         # daily netCDF output
         if self.outDailyTotNC[0] != "None":
             for var in self.outDailyTotNC:
-                # mask for reporting
-                if self.landmask_for_reporting is not None:
-                    vars(self)[var] = pcr.ifthen(
-                        self.landmask_for_reporting, vars(self)[var]
-                    )
 
                 short_name = varDicts.netcdf_short_name[var]
 
@@ -1141,12 +848,13 @@ class Reporting:
                     timeStamp,
                 )
 
-        # weekly totals
+        # weekly totals; weeks end on day-of-year multiples of 7 and at the end of the year
         if self.outWeekTotNC[0] != "None":
             for var in self.outWeekTotNC:
-                # initialize at the start of the simulation or reset at the start of the year
-                if self._modelTime.timeStepPCR == 1 or self._modelTime.doy == 1:
+                # initialize at the start of the simulation or reset at the start of the week
+                if self._modelTime.timeStepPCR == 1 or self._modelTime.doy % 7 == 1:
                     vars(self)[f"{var}WeekTot"] = pcr.scalar(0.0)
+                    vars(self)[f"{var}_ndays_week"] = pcr.scalar(0.0)
 
                 valid = pcr.ifthen(
                     pcr.defined(vars(self)[var]), vars(self)[var] != vos.MV
@@ -1168,26 +876,28 @@ class Reporting:
                         pcr.pcr2numpy(self.__getattribute__(f"{var}WeekTot"), vos.MV),
                         timeStamp,
                     )
-                    vars(self)[f"{var}WeekTot"] = pcr.scalar(0.0)
 
         # weekly averages
         if self.outWeekAvgNC[0] != "None":
             for var in self.outWeekAvgNC:
 
-                # initialize at the start of the simulation or reset at the start of the year
-                if self._modelTime.timeStepPCR == 1 or self._modelTime.doy == 1:
-                    vars(self)[f"{var}WeekTot"] = pcr.scalar(0.0)
-                    vars(self)[f"{var}_ndays_week"] = pcr.scalar(0.0)
+                # only if no accumulator is defined
+                if var not in self.outWeekTotNC:
 
-                valid = pcr.ifthen(
-                    pcr.defined(vars(self)[var]), vars(self)[var] != vos.MV
-                )
-                vars(self)[f"{var}WeekTot"] += pcr.ifthenelse(
-                    valid, vars(self)[var], pcr.scalar(0.0)
-                )
-                vars(self)[f"{var}_ndays_week"] += pcr.ifthenelse(
-                    valid, pcr.scalar(1.0), pcr.scalar(0.0)
-                )
+                    # initialize at the start of the simulation or reset at the start of the week
+                    if self._modelTime.timeStepPCR == 1 or self._modelTime.doy % 7 == 1:
+                        vars(self)[f"{var}WeekTot"] = pcr.scalar(0.0)
+                        vars(self)[f"{var}_ndays_week"] = pcr.scalar(0.0)
+
+                    valid = pcr.ifthen(
+                        pcr.defined(vars(self)[var]), vars(self)[var] != vos.MV
+                    )
+                    vars(self)[f"{var}WeekTot"] += pcr.ifthenelse(
+                        valid, vars(self)[var], pcr.scalar(0.0)
+                    )
+                    vars(self)[f"{var}_ndays_week"] += pcr.ifthenelse(
+                        valid, pcr.scalar(1.0), pcr.scalar(0.0)
+                    )
 
                 # average and report (53 weeks per year)
                 if self._modelTime.doy % 7 == 0 or self._modelTime.endYear:
@@ -1206,9 +916,6 @@ class Reporting:
                         timeStamp,
                     )
 
-                    vars(self)[f"{var}WeekTot"] = pcr.scalar(0.0)
-                    vars(self)[f"{var}_ndays_week"] = pcr.scalar(0.0)
-
         # monthly netCDF output: totals
         if self.outMonthTotNC[0] != "None":
             for var in self.outMonthTotNC:
@@ -1217,12 +924,6 @@ class Reporting:
                 if self._modelTime.timeStepPCR == 1 or self._modelTime.day == 1:
                     vars(self)[f"{var}MonthTot"] = pcr.scalar(0.0)
                     vars(self)[f"{var}_ndays_month"] = pcr.scalar(0.0)
-
-                # mask for reporting
-                if self.landmask_for_reporting is not None:
-                    vars(self)[var] = pcr.ifthen(
-                        self.landmask_for_reporting, vars(self)[var]
-                    )
 
                 valid = pcr.ifthen(
                     pcr.defined(vars(self)[var]), vars(self)[var] != vos.MV
@@ -1255,12 +956,6 @@ class Reporting:
                     if self._modelTime.timeStepPCR == 1 or self._modelTime.day == 1:
                         vars(self)[f"{var}MonthTot"] = pcr.scalar(0.0)
                         vars(self)[f"{var}_ndays_month"] = pcr.scalar(0.0)
-
-                    # mask for reporting
-                    if self.landmask_for_reporting is not None:
-                        vars(self)[var] = pcr.ifthen(
-                            self.landmask_for_reporting, vars(self)[var]
-                        )
 
                     valid = pcr.ifthen(
                         pcr.defined(vars(self)[var]), vars(self)[var] != vos.MV
@@ -1309,12 +1004,6 @@ class Reporting:
                     vars(self)[f"{var}MonthMax"] = pcr.scalar(0.0)
                     vars(self)[f"{var}MonthMax"] = vars(self)[var]
 
-                # mask for reporting
-                if self.landmask_for_reporting is not None:
-                    vars(self)[var] = pcr.ifthen(
-                        self.landmask_for_reporting, vars(self)[var]
-                    )
-
                 vars(self)[f"{var}MonthMax"] = pcr.max(
                     vars(self)[var], vars(self)[f"{var}MonthMax"]
                 )
@@ -1337,12 +1026,6 @@ class Reporting:
                 if self._modelTime.timeStepPCR == 1 or self._modelTime.doy == 1:
                     vars(self)[f"{var}AnnuaTot"] = pcr.scalar(0.0)
                     vars(self)[f"{var}_ndays_year"] = pcr.scalar(0.0)
-
-                # mask for reporting
-                if self.landmask_for_reporting is not None:
-                    vars(self)[var] = pcr.ifthen(
-                        self.landmask_for_reporting, vars(self)[var]
-                    )
 
                 valid = pcr.ifthen(
                     pcr.defined(vars(self)[var]), vars(self)[var] != vos.MV
@@ -1375,12 +1058,6 @@ class Reporting:
                     if self._modelTime.timeStepPCR == 1 or self._modelTime.doy == 1:
                         vars(self)[f"{var}AnnuaTot"] = pcr.scalar(0.0)
                         vars(self)[f"{var}_ndays_year"] = pcr.scalar(0.0)
-
-                    # mask for reporting
-                    if self.landmask_for_reporting is not None:
-                        vars(self)[var] = pcr.ifthen(
-                            self.landmask_for_reporting, vars(self)[var]
-                        )
 
                     valid = pcr.ifthen(
                         pcr.defined(vars(self)[var]), vars(self)[var] != vos.MV
@@ -1431,12 +1108,6 @@ class Reporting:
                     vars(self)[f"{var}AnnuaMax"] = pcr.scalar(0.0)
                     vars(self)[f"{var}AnnuaMax"] = vars(self)[var]
 
-                # mask for reporting
-                if self.landmask_for_reporting is not None:
-                    vars(self)[var] = pcr.ifthen(
-                        self.landmask_for_reporting, vars(self)[var]
-                    )
-
                 vars(self)[f"{var}AnnuaMax"] = pcr.max(
                     vars(self)[var], vars(self)[f"{var}AnnuaMax"]
                 )
@@ -1459,12 +1130,6 @@ class Reporting:
                 if self._modelTime.timeStepPCR == 1:
                     self.upstream_area = pcr.catchmenttotal(
                         self._model.routing.cellArea, self._model.routing.lddMap
-                    )
-
-                # mask for reporting
-                if self.landmask_for_reporting is not None:
-                    vars(self)[var] = pcr.ifthen(
-                        self.landmask_for_reporting, vars(self)[var]
                     )
 
                 # upstream average

@@ -135,8 +135,8 @@ class Groundwater:
                 self.inputDir,
             )
         else:
-            self.specificYield = vos.netcdf2PCRobjCloneWithoutTime(
-                groundwaterPropertiesNC, "specificYield"
+            self.specificYield = vos.readPCRmapClone(
+                groundwaterPropertiesNC, varName="specificYield"
             )
         self.specificYield = pcr.cover(self.specificYield, 0.0)
         # TODO: set the minimum values of specific yield
@@ -153,8 +153,8 @@ class Groundwater:
                 self.inputDir,
             )
         else:
-            self.kSatAquifer = vos.netcdf2PCRobjCloneWithoutTime(
-                groundwaterPropertiesNC, "kSatAquifer"
+            self.kSatAquifer = vos.readPCRmapClone(
+                groundwaterPropertiesNC, varName="kSatAquifer"
             )
         self.kSatAquifer = pcr.cover(self.kSatAquifer, 0.0)
         self.kSatAquifer = pcr.max(0.010, self.kSatAquifer)
@@ -165,9 +165,8 @@ class Groundwater:
             groundwaterPropertiesNC, "recessionCoeff"
         ):
             logger.info(f"Reading recessionCoeff from {groundwaterPropertiesNC}")
-            self.recessionCoeff = vos.netcdf2PCRobjCloneWithoutTime(
-                groundwaterPropertiesNC,
-                "recessionCoeff",
+            self.recessionCoeff = vos.readPCRmapClone(
+                groundwaterPropertiesNC, varName="recessionCoeff"
             )
 
         # recession coefficient from the given PCRaster file
@@ -196,8 +195,8 @@ class Groundwater:
                 topoPropertiesNC = bf.getFullPath(
                     iniItems.landSurfaceOptions["topographyNC"], self.inputDir
                 )
-                aquiferWidth = vos.netcdf2PCRobjCloneWithoutTime(
-                    topoPropertiesNC, "slopeLength"
+                aquiferWidth = vos.readPCRmapClone(
+                    topoPropertiesNC, varName="slopeLength"
                 )
             # fill missing aquiferWidth with its maximum value
             aquiferWidth = pcr.ifthen(

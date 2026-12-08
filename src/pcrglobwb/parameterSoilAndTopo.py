@@ -38,9 +38,7 @@ class SoilAndTopoParameters:
         else:
             topoPropertiesNC = bf.getFullPath(optionDict["topographyNC"], self.inputDir)
             for var in topoParams:
-                vars(self)[var] = vos.netcdf2PCRobjCloneWithoutTime(
-                    topoPropertiesNC, var
-                )
+                vars(self)[var] = vos.readPCRmapClone(topoPropertiesNC, varName=var)
                 if var != "slopeLength":
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
 
@@ -73,9 +71,7 @@ class SoilAndTopoParameters:
         else:
             for i in range(0, len(dzRel)):
                 var = dzRel[i]
-                vars(self)[var] = vos.netcdf2PCRobjCloneWithoutTime(
-                    topoPropertiesNC, var
-                )
+                vars(self)[var] = vos.readPCRmapClone(topoPropertiesNC, varName=var)
                 vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
                 if i > 0:
                     vars(self)[var] = pcr.max(vars(self)[var], vars(self)[dzRel[i - 1]])
@@ -130,9 +126,7 @@ class SoilAndTopoParameters:
                 optionDict["soilPropertiesNC"], self.inputDir
             )
             for var in soilParameters:
-                vars(self)[var] = vos.netcdf2PCRobjCloneWithoutTime(
-                    soilPropertiesNC, var
-                )
+                vars(self)[var] = vos.readPCRmapClone(soilPropertiesNC, varName=var)
 
                 if var == "percolationImp":
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
@@ -229,9 +223,7 @@ class SoilAndTopoParameters:
             )
             for var in soilStorages:
                 temp = f"{var}Inp"
-                vars(self)[temp] = vos.netcdf2PCRobjCloneWithoutTime(
-                    soilPropertiesNC, var
-                )
+                vars(self)[temp] = vos.readPCRmapClone(soilPropertiesNC, varName=var)
 
                 extrapolate = True
                 if (

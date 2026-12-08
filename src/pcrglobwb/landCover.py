@@ -394,7 +394,7 @@ class LandCover:
                 )
                 for var in landCovParams:
                     lc_parameters[var] = pcr.cover(
-                        vos.netcdf2PCRobjCloneWithoutTime(landCoverPropertiesNC, var),
+                        vos.readPCRmapClone(landCoverPropertiesNC, varName=var),
                         0.0,
                     )
 
@@ -426,8 +426,8 @@ class LandCover:
                 if vos.checkVariableInNC(landCoverPropertiesNC, "arnoBeta"):
 
                     logger.debug(f"arnoBeta read from {landCoverPropertiesNC}")
-                    lc_parameters["arnoBeta"] = vos.netcdf2PCRobjCloneWithoutTime(
-                        landCoverPropertiesNC, "arnoBeta"
+                    lc_parameters["arnoBeta"] = vos.readPCRmapClone(
+                        landCoverPropertiesNC, varName="arnoBeta"
                     )
 
             # option 3: approximated from minSoilDepthFrac and maxSoilDepthFrac
@@ -463,27 +463,15 @@ class LandCover:
 
             for var in landCovParams:
 
-                # read the parameter from the netCDF file in the ini file
-                ini_option = self.iniItemsLC[f"{var}NC"]
-
-                if ini_option.endswith(vos.netcdf_suffixes):
-                    netcdf_file = bf.getFullPath(ini_option, self.inputDir)
-                    lc_parameters[var] = pcr.cover(
-                        vos.netcdf2PCRobjClone(
-                            netcdf_file,
-                            var,
-                            date_in_string,
-                            useDoy="yearly",
-                        ),
-                        0.0,
-                    )
-                else:
-                    # read the parameter from PCRaster maps or scalar values
-                    lc_parameters[var] = vos.readPCRmapClone(ini_option, self.inputDir)
-                    if lc_parameters[var] is not None:
-                        lc_parameters[var] = pcr.cover(
-                            pcr.spatial(lc_parameters[var]), 0.0
-                        )
+                lc_parameters[var] = vos.readPCRmapClone(
+                    self.iniItemsLC[f"{var}NC"],
+                    absolutePath=self.inputDir,
+                    varName=var,
+                    dateInput=date_in_string,
+                    useDoy="yearly",
+                )
+                if lc_parameters[var] is not None:
+                    lc_parameters[var] = pcr.cover(lc_parameters[var], 0.0)
 
             # if not defined, approximate arnoBeta from minSoilDepthFrac and maxSoilDepthFrac
             if not get_only_fracVegCover and lc_parameters["arnoBeta"] is None:
@@ -924,10 +912,10 @@ class LandCover:
             cropKC = pcr.ifthen(self.landmask, pcr.spatial(pcr.scalar(0.0)))
         else:
             cropKC = pcr.cover(
-                vos.netcdf2PCRobjClone(
+                vos.readPCRmapClone(
                     self.cropCoefficientNC,
-                    "kc",
-                    currTimeStep.fulldate,
+                    varName="kc",
+                    dateInput=currTimeStep.fulldate,
                     useDoy="daily_seasonal",
                 ),
                 0.0,
@@ -943,10 +931,10 @@ class LandCover:
         coverFraction = pcr.scalar(1.0)
         if self.interceptCapNC is not None and self.coverFractionNC is not None:
             interceptCap = pcr.cover(
-                vos.netcdf2PCRobjClone(
+                vos.readPCRmapClone(
                     self.interceptCapNC,
-                    "interceptCapInput",
-                    currTimeStep.fulldate,
+                    varName="interceptCapInput",
+                    dateInput=currTimeStep.fulldate,
                     useDoy="daily_seasonal",
                 ),
                 0.0,
@@ -954,10 +942,10 @@ class LandCover:
             # needed for debugging
             self.interceptCapInput = interceptCap
             coverFraction = pcr.cover(
-                vos.netcdf2PCRobjClone(
+                vos.readPCRmapClone(
                     self.coverFractionNC,
-                    "coverFractionInput",
-                    currTimeStep.fulldate,
+                    varName="coverFractionInput",
+                    dateInput=currTimeStep.fulldate,
                     useDoy="daily_seasonal",
                 ),
                 0.0,

@@ -49,8 +49,8 @@ class DomesticWaterDemand:
                     self.domesticGrossDemand = pcr.max(
                         0.0,
                         pcr.cover(
-                            vos.netcdf2PCRobjClone(
-                                ncFile=self.domesticWaterDemandFile,
+                            vos.readPCRmapClone(
+                                self.domesticWaterDemandFile,
                                 varName="domesticGrossDemand",
                                 dateInput=currTimeStep.fulldate,
                                 useDoy="monthly",
@@ -62,8 +62,8 @@ class DomesticWaterDemand:
                     self.domesticNettoDemand = pcr.max(
                         0.0,
                         pcr.cover(
-                            vos.netcdf2PCRobjClone(
-                                ncFile=self.domesticWaterDemandFile,
+                            vos.readPCRmapClone(
+                                self.domesticWaterDemandFile,
                                 varName="domesticNettoDemand",
                                 dateInput=currTimeStep.fulldate,
                                 useDoy="monthly",

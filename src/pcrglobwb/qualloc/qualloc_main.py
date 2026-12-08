@@ -82,7 +82,6 @@ class qualloc_model:
         self.wm_options = model_configuration.water_management
         self.wq_options = model_configuration.water_quality
         self.reporting_options = model_configuration.reporting
-        self.netcdfattrs = model_configuration.netcdfattrs
         self.inputpath = model_configuration.inputpath
         self.statespath = model_configuration.statespath
         self.timestamp_str = model_configuration._timestamp_str
@@ -151,8 +150,6 @@ class qualloc_model:
         return netCDF_output_handler(
             self.general_options["scenarioname"],
             self.timestamp_str,
-            self.netcdfattrs,
-            self.reporting_options,
         )
 
     def initialize(self):

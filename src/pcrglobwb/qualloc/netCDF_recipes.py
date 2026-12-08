@@ -8,7 +8,6 @@ import netCDF4 as nc
 import numpy as np
 import pcraster as pcr
 
-from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.qualloc.spatialDataSet2PCR import (
     compareSpatialAttributes,
     spatialAttributes,
@@ -1098,7 +1097,7 @@ output netCDF files.
 
 """
 
-    def __init__(self, scenarioname, timestamp_str, netcdfattrs, reporting_options):
+    def __init__(self, scenarioname, timestamp_str):
 
         # cache of open files, dimensions per variable and the timed variable
         self.cache = {}
@@ -1116,17 +1115,12 @@ output netCDF files.
         self.default_fill_value = default_fill_value
         self.nc_format = default_nc_format
         self.zlib = default_zlib
-        if "nc_format" in reporting_options:
-            self.format = bf.convert_string_to_input(
-                reporting_options["nc_format"], str
-            )
-        if "zlib" in reporting_options:
-            self.format = bf.convert_string_to_input(reporting_options["zlib"], bool)
 
-        # general netCDF attributes from the ini file
-        self.nc_global_attributes = self.get_general_netcdf_attributes(
-            scenarioname, timestamp_str, netcdfattrs
-        )
+        self.nc_global_attributes = {
+            "title": f"QUAlloc run for {scenarioname}",
+            "history": f"Created on {timestamp_str}",
+            "institution": "Dept. Physical Geography, Utrecht University (r.vanbeek@uu.nl)",
+        }
 
         self.dimension_info = {}
 
@@ -1162,23 +1156,6 @@ output netCDF files.
             "standard_name": "longitude",
             "units": "degrees_east",
         }
-
-    def get_general_netcdf_attributes(self, scenarioname, timestamp_str, netcdfattrs):
-
-        nc_default_attributes = {
-            "title": f"QUAlloc run for {scenarioname}",
-            "history": f"Created on {timestamp_str}",
-            "institution": "Dept. Physical Geography, Utrecht University (r.vanbeek@uu.nl)",
-        }
-        nc_global_attributes = dict(netcdfattrs)
-
-        # add defaults if necessary
-        for key, attribute in nc_default_attributes.items():
-
-            if key not in nc_global_attributes:
-                nc_global_attributes[key] = attribute
-
-        return nc_global_attributes
 
     def test_ncfile_in_cache(self, ncfilename):
         """tests if the specified nc file name is present in the cache"""

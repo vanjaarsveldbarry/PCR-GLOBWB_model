@@ -417,8 +417,8 @@ class Routing:
         # DynQual
         self.quality = False
         if (
-            "quality" in iniItems.routingOptions
-            and iniItems.routingOptions["quality"] == "True"
+            "quality" in iniItems.waterQualityOptions
+            and iniItems.waterQualityOptions["quality"] == "True"
         ):
             self.quality = True
             logger.info("Water quality modelling initiated.")
@@ -426,20 +426,20 @@ class Routing:
             logger.info("Water quality modelling not initiated.")
 
         self.WWtPlants = False
-        if "WWtPlantsNC" in iniItems.routingOptions:
+        if "WWtPlantsNC" in iniItems.waterQualityOptions:
             self.WWtPlants = True
             # wastewater pathways and removal efficiencies (treatment: tertiary, secondary, primary; collected but untreated; basic sanitation; open defecation; direct)
             self.WWtPlantsNC = bf.getFullPath(
-                iniItems.routingOptions["WWtPlantsNC"], self.inputDir
+                iniItems.waterQualityOptions["WWtPlantsNC"], self.inputDir
             )
 
         if self.quality:
 
             # discharge threshold for estimating concentrations (default: 0.1 m3/s)
             self.WQ_discharge_threshold = 0.1
-            if "WQ_discharge_threshold" in iniItems.routingOptions:
+            if "WQ_discharge_threshold" in iniItems.waterQualityOptions:
                 self.WQ_discharge_threshold = float(
-                    iniItems.routingOptions["WQ_discharge_threshold"]
+                    iniItems.waterQualityOptions["WQ_discharge_threshold"]
                 )
 
             # water temperature parameters: temperature threshold for snowmelt (K)
@@ -503,21 +503,21 @@ class Routing:
 
             # paths to power plant data
             self.TlmaxNC = bf.getFullPath(
-                iniItems.routingOptions["TlmaxNC"], self.inputDir
+                iniItems.waterQualityOptions["TlmaxNC"], self.inputDir
             )
             self.powerplants_fwNC = bf.getFullPath(
-                iniItems.routingOptions["powerplants_fwNC"], self.inputDir
+                iniItems.waterQualityOptions["powerplants_fwNC"], self.inputDir
             )
             self.powerplants_fwfixedNC = bf.getFullPath(
-                iniItems.routingOptions["powerplants_fwfixedNC"], self.inputDir
+                iniItems.waterQualityOptions["powerplants_fwfixedNC"], self.inputDir
             )
             self.powerplants_swNC = bf.getFullPath(
-                iniItems.routingOptions["powerplants_swNC"], self.inputDir
+                iniItems.waterQualityOptions["powerplants_swNC"], self.inputDir
             )
 
             # salinity: background TDS concentration (mg/L)
             self.backgroundSalinityNC = bf.getFullPath(
-                iniItems.routingOptions["backgroundSalinity"], self.inputDir
+                iniItems.waterQualityOptions["backgroundSalinity"], self.inputDir
             )
             # (mg/L)
             self.backgroundSalinity = vos.netcdf2PCRobjCloneWithoutTime(
@@ -549,7 +549,7 @@ class Routing:
 
             # solar radiation dependent decay: total suspended solids (Beusen et al., 2005)
             self.tss = vos.readPCRmapClone(
-                iniItems.routingOptions["TSSmap"],
+                iniItems.waterQualityOptions["TSSmap"],
                 self.inputDir,
             )
             # (m2/W; Reder et al., 2015)
@@ -563,22 +563,22 @@ class Routing:
             self.settlingvelocity_FC = pcr.scalar(1.656)
 
             # options for offline runs
-            if iniItems.routingOptions["offlineRun"] == "True":
+            if iniItems.waterQualityOptions["offlineRun"] == "True":
                 self.offlineRun = True
                 logger.info("DynQual running in offline configuration")
 
                 # baseflow, interflow and direct runoff, required for offline DynQual runs
                 self.baseflowNC = bf.getFullPath(
-                    iniItems.routingOptions["baseflowNC"], self.inputDir
+                    iniItems.waterQualityOptions["baseflowNC"], self.inputDir
                 )
                 self.interflowNC = bf.getFullPath(
-                    iniItems.routingOptions["interflowNC"], self.inputDir
+                    iniItems.waterQualityOptions["interflowNC"], self.inputDir
                 )
                 self.directRunoffNC = bf.getFullPath(
-                    iniItems.routingOptions["directRunoffNC"], self.inputDir
+                    iniItems.waterQualityOptions["directRunoffNC"], self.inputDir
                 )
 
-                if iniItems.routingOptions["calculateLoads"] == "True":
+                if iniItems.waterQualityOptions["calculateLoads"] == "True":
                     logger.info(
                         "WARNING: Cannot calculate pollutant loadings in offline configuration."
                     )
@@ -592,13 +592,13 @@ class Routing:
 
             # calculate the loadings within the model run
             if (
-                iniItems.routingOptions["calculateLoads"] == "True"
+                iniItems.waterQualityOptions["calculateLoads"] == "True"
                 and not self.offlineRun
             ):
                 self.calculateLoads = True
                 logger.info("Loadings calculated within model run.")
 
-                if iniItems.routingOptions["loadsPerSector"] == "True":
+                if iniItems.waterQualityOptions["loadsPerSector"] == "True":
                     self.loadsPerSector = True
                     logger.info("Option to report loads per sector enabled")
                 else:
@@ -616,11 +616,11 @@ class Routing:
                 # pollutant loading input data: domestic, gridded annual population at 5 arcmin (Lange & Geiger, 2020)
 
                 self.PopulationNC = bf.getFullPath(
-                    iniItems.routingOptions["PopulationNC"], self.inputDir
+                    iniItems.waterQualityOptions["PopulationNC"], self.inputDir
                 )
                 # average (regional) excretion rates
                 self.Dom_ExcrLoadNC = bf.getFullPath(
-                    iniItems.routingOptions["Dom_ExcrLoadNC"], self.inputDir
+                    iniItems.waterQualityOptions["Dom_ExcrLoadNC"], self.inputDir
                 )
                 # (g/capita/day)
                 self.DomTDS_ExcrLoad = vos.netcdf2PCRobjCloneWithoutTime(
@@ -637,7 +637,7 @@ class Routing:
 
                 # manufacturing: average (regional) effluent concentrations
                 self.Man_EfflConcNC = bf.getFullPath(
-                    iniItems.routingOptions["Man_EfflConcNC"], self.inputDir
+                    iniItems.waterQualityOptions["Man_EfflConcNC"], self.inputDir
                 )
                 # (mg/L, i.e. g/m3)
                 self.ManTDS_EfflConc = vos.netcdf2PCRobjCloneWithoutTime(
@@ -654,11 +654,11 @@ class Routing:
 
                 # urban surface runoff: urban fraction, from 0 (no urban) to 1 (all urban)
                 self.UrbanFractionNC = bf.getFullPath(
-                    iniItems.routingOptions["UrbanFractionNC"], self.inputDir
+                    iniItems.waterQualityOptions["UrbanFractionNC"], self.inputDir
                 )
                 # average (regional) effluent concentrations
                 self.USR_EfflConcNC = bf.getFullPath(
-                    iniItems.routingOptions["USR_EfflConcNC"], self.inputDir
+                    iniItems.waterQualityOptions["USR_EfflConcNC"], self.inputDir
                 )
                 # (mg/L, i.e. g/m3)
                 self.USRTDS_EfflConc = vos.netcdf2PCRobjCloneWithoutTime(
@@ -675,11 +675,11 @@ class Routing:
 
                 # livestock: gridded populations, 2010, 5 arcmin (Gilbert et al., 2018)
                 self.LivPopulationNC = bf.getFullPath(
-                    iniItems.routingOptions["LivPopulationNC"], self.inputDir
+                    iniItems.waterQualityOptions["LivPopulationNC"], self.inputDir
                 )
                 # average (regional) excretion rates
                 self.Liv_ExcrLoadNC = bf.getFullPath(
-                    iniItems.routingOptions["Liv_ExcrLoadNC"], self.inputDir
+                    iniItems.waterQualityOptions["Liv_ExcrLoadNC"], self.inputDir
                 )
                 # (g/stock/day)
                 self.Bufallo_BODload = vos.netcdf2PCRobjCloneWithoutTime(
@@ -748,7 +748,7 @@ class Routing:
 
                 # irrigation: soil concentration averaged over the topsoil and subsoil
                 self.Irr_EfflConcNC = bf.getFullPath(
-                    iniItems.routingOptions["Irr_EfflConcNC"], self.inputDir
+                    iniItems.waterQualityOptions["Irr_EfflConcNC"], self.inputDir
                 )
                 # (mg/L)
                 self.IrrTDS_EfflConc = vos.netcdf2PCRobjCloneWithoutTime(
@@ -758,13 +758,13 @@ class Routing:
             else:
                 # paths to (non-natural) TDS, BOD and FC loading inputs
                 self.TDSloadNC = bf.getFullPath(
-                    iniItems.routingOptions["TDSloadNC"], self.inputDir
+                    iniItems.waterQualityOptions["TDSloadNC"], self.inputDir
                 )
                 self.BODloadNC = bf.getFullPath(
-                    iniItems.routingOptions["BODloadNC"], self.inputDir
+                    iniItems.waterQualityOptions["BODloadNC"], self.inputDir
                 )
                 self.FCloadNC = bf.getFullPath(
-                    iniItems.routingOptions["FCloadNC"], self.inputDir
+                    iniItems.waterQualityOptions["FCloadNC"], self.inputDir
                 )
 
         else:
@@ -846,113 +846,113 @@ class Routing:
                 if self.quality:
                     # salinity pollution
                     self.salinity = vos.readPCRmapClone(
-                        iniItems.routingOptions["salinityIni"],
+                        iniItems.waterQualityOptions["salinityIni"],
                         self.inputDir,
                     )
                     # organic pollution
                     self.organic = vos.readPCRmapClone(
-                        iniItems.routingOptions["organicIni"],
+                        iniItems.waterQualityOptions["organicIni"],
                         self.inputDir,
                     )
                     # pathogen pollution
                     self.pathogen = vos.readPCRmapClone(
-                        iniItems.routingOptions["pathogenIni"],
+                        iniItems.waterQualityOptions["pathogenIni"],
                         self.inputDir,
                     )
 
             # initial conditions needed for the water quality module
             if self.quality:
                 self.waterTemp = vos.readPCRmapClone(
-                    iniItems.routingOptions["waterTemperatureIni"],
+                    iniItems.waterQualityOptions["waterTemperatureIni"],
                     self.inputDir,
                 )
                 self.iceThickness = vos.readPCRmapClone(
-                    iniItems.routingOptions["iceThicknessIni"],
+                    iniItems.waterQualityOptions["iceThicknessIni"],
                     self.inputDir,
                 )
                 # salinity pollution
                 self.routedTDS = vos.readPCRmapClone(
-                    iniItems.routingOptions["routedTDSIni"],
+                    iniItems.waterQualityOptions["routedTDSIni"],
                     self.inputDir,
                 )
                 # organic pollution
                 self.routedBOD = vos.readPCRmapClone(
-                    iniItems.routingOptions["routedBODIni"],
+                    iniItems.waterQualityOptions["routedBODIni"],
                     self.inputDir,
                 )
                 # pathogen pollution
                 self.routedFC = vos.readPCRmapClone(
-                    iniItems.routingOptions["routedFCIni"],
+                    iniItems.waterQualityOptions["routedFCIni"],
                     self.inputDir,
                 )
 
                 # initial average irrigation demand and net liquid water to the soil, for the irrigation return flows
                 if self.calculateLoads and not self.offlineRun:
                     self.avg_irrGrossDemand = vos.readPCRmapClone(
-                        iniItems.routingOptions["avg_irrGrossDemandIni"],
+                        iniItems.waterQualityOptions["avg_irrGrossDemandIni"],
                         self.inputDir,
                     )
                     self.avg_netLqWaterToSoil = vos.readPCRmapClone(
-                        iniItems.routingOptions["avg_netLqWaterToSoilIni"],
+                        iniItems.waterQualityOptions["avg_netLqWaterToSoilIni"],
                         self.inputDir,
                     )
 
                     # per water quality sector
                     if self.loadsPerSector:
                         self.routedDomTDS = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedDomTDSIni"],
+                            iniItems.waterQualityOptions["routedDomTDSIni"],
                             self.inputDir,
                         )
                         self.routedDomBOD = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedDomBODIni"],
+                            iniItems.waterQualityOptions["routedDomBODIni"],
                             self.inputDir,
                         )
                         self.routedDomFC = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedDomFCIni"],
+                            iniItems.waterQualityOptions["routedDomFCIni"],
                             self.inputDir,
                         )
                         self.routedManTDS = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedManTDSIni"],
+                            iniItems.waterQualityOptions["routedManTDSIni"],
                             self.inputDir,
                         )
                         self.routedManBOD = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedManBODIni"],
+                            iniItems.waterQualityOptions["routedManBODIni"],
                             self.inputDir,
                         )
                         self.routedManFC = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedManFCIni"],
+                            iniItems.waterQualityOptions["routedManFCIni"],
                             self.inputDir,
                         )
                         self.routedUSRTDS = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedUSRTDSIni"],
+                            iniItems.waterQualityOptions["routedUSRTDSIni"],
                             self.inputDir,
                         )
                         self.routedUSRBOD = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedUSRBODIni"],
+                            iniItems.waterQualityOptions["routedUSRBODIni"],
                             self.inputDir,
                         )
                         self.routedUSRFC = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedUSRFCIni"],
+                            iniItems.waterQualityOptions["routedUSRFCIni"],
                             self.inputDir,
                         )
                         self.routedintLivBOD = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedintLivBODIni"],
+                            iniItems.waterQualityOptions["routedintLivBODIni"],
                             self.inputDir,
                         )
                         self.routedintLivFC = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedintLivFCIni"],
+                            iniItems.waterQualityOptions["routedintLivFCIni"],
                             self.inputDir,
                         )
                         self.routedextLivBOD = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedextLivBODIni"],
+                            iniItems.waterQualityOptions["routedextLivBODIni"],
                             self.inputDir,
                         )
                         self.routedextLivFC = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedextLivFCIni"],
+                            iniItems.waterQualityOptions["routedextLivFCIni"],
                             self.inputDir,
                         )
                         self.routedIrrTDS = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedIrrTDSIni"],
+                            iniItems.waterQualityOptions["routedIrrTDSIni"],
                             self.inputDir,
                         )
 

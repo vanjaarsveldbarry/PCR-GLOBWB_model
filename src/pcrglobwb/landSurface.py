@@ -295,8 +295,8 @@ class LandSurface:
                 self.using_qualloc = True
 
         self.using_dynqual = False
-        if "quality" in iniItems.routingOptions:
-            if iniItems.routingOptions["quality"] == "True":
+        if "quality" in iniItems.waterQualityOptions:
+            if iniItems.waterQualityOptions["quality"] == "True":
                 self.using_dynqual = True
 
         # with a historical/dynamic irrigation file (changing every year), we need the fraction over the

@@ -99,6 +99,9 @@ class Configuration:
         if "is_sub_run" not in self.reportingOptions:
             self.reportingOptions["is_sub_run"] = "False"
 
+        if "waterQualityOptions" not in self.allSections:
+            self.waterQualityOptions = {}
+
         # TODO: repair key names when running a 3-layer model with 2-layer initial conditions (and vice versa)
 
         # TODO: set a specific set of configuration options for a debugging run

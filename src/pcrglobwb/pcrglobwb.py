@@ -108,6 +108,11 @@ class PCRGlobWB:
                 outputDirectory,
             )
 
+        if self.landSurface.using_qualloc:
+            self.landSurface.qualloc_model.report_initial_conditions(
+                specific_date_string
+            )
+
     # TODO: implement
 
     def report_summary(
@@ -326,6 +331,7 @@ class PCRGlobWB:
 
         # not under "landSurface": dumpState writes every entry there as a PCRaster map
         if self.landSurface.using_qualloc:
+            self.landSurface.qualloc_model.update_initial_conditions()
             result["qualloc"] = self.landSurface.qualloc_model.initial_conditions
 
         return result

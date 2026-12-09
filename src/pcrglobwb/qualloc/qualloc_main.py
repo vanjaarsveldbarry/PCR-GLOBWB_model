@@ -1093,13 +1093,7 @@ as {date: field} for the state dates.
             source_names=self.water_management.source_names
         )
 
-        # write the final states as the new initial conditions
-        logger.info(f"last day of year {model_time.year}: writing states")
-
-        self.update_initial_conditions(model_time.currTimeFull)
-        self.report_initial_conditions(model_time.currTimeFull)
-
-    def update_initial_conditions(self, date):
+    def update_initial_conditions(self):
         """
         update_initial_conditions: function that updates the initial conditions from \
         the different modules that are required to start with a warm state.
@@ -1120,9 +1114,7 @@ as {date: field} for the state dates.
             for key, value in state_info.items():
                 self.initial_conditions[module_name][key] = value
 
-        logger.info(f"Initial conditions updated for {date}")
-
-    def report_initial_conditions(self, date):
+    def report_initial_conditions(self, date_str):
         """
 report_initial_conditions: writes the states as PCRaster maps to the end-state \
 directory, named <name>_<date>.map or, for monthly states, \
@@ -1130,7 +1122,6 @@ directory, named <name>_<date>.map or, for monthly states, \
 <name>_month{month}_<date>.map.
 """
 
-        date_str = f"{date:%Y-%m-%d}"
         for module_name, states in self.initial_conditions.items():
             # constant zero when water quality is not evaluated, and not read on a restart
             if (
@@ -1151,4 +1142,4 @@ directory, named <name>_<date>.map or, for monthly states, \
                         value, f"{name}_{date_str}.map", self.statespath
                     )
 
-        logger.info(f"Reported initial conditions for {date}")
+        logger.info(f"Reported initial conditions for {date_str}")

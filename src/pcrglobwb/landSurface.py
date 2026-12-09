@@ -1181,7 +1181,6 @@ class LandSurface:
             )
 
             if currTimeStep.isLastDayOfYear():
-                # end of year: report the states so the run can be restarted
                 self.qualloc_model.finalize_year(currTimeStep)
 
             # variables passed to other modules:

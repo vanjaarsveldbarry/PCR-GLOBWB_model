@@ -47,7 +47,8 @@ class SpinUp:
             iniItems.globalOptions.get("minConvForQualloc", self.minConvForTotlSto)
         )
 
-        # QUAlloc refreshes its states on 31 December only, and a spin-up cycle ends there
+        # a spin-up cycle ends on 31 December; one starting later would never update
+        # QUAlloc's long-term states for the months before its start
         if (
             self.noSpinUps > 0
             and iniItems.waterManagementOptions.get("using_qualloc") == "True"

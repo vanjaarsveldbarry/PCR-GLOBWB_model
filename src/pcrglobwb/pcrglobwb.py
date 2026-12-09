@@ -354,8 +354,11 @@ class PCRGlobWB:
 
         # not under "landSurface": dumpState writes every entry there as a PCRaster map
         if self.landSurface.using_qualloc:
-            self.landSurface.qualloc_model.update_initial_conditions()
-            result["qualloc"] = self.landSurface.qualloc_model.initial_conditions
+            qualloc = self.landSurface.qualloc_model
+            result["qualloc"] = {
+                "water_management": qualloc.water_management.get_final_conditions(),
+                "water_quality": qualloc.water_quality.get_final_conditions(),
+            }
 
         return result
 
@@ -387,17 +390,17 @@ class PCRGlobWB:
 
         if self.landSurface.using_qualloc:
             qualloc = self.landSurface.qualloc_model
-            qualloc.update_initial_conditions()
-            # copies: QUAlloc updates its monthly state dictionaries in place. Water
-            # quality states are constant zero when not evaluated.
+            modules = {"water_management": qualloc.water_management}
+            # water quality states are constant zero when not evaluated
+            if qualloc.model_flags["water_quality_flag"]:
+                modules["water_quality"] = qualloc.water_quality
+            # copies: QUAlloc updates its monthly state dictionaries in place
             result["qualloc"] = {
-                module: {
-                    name: dict(value) if isinstance(value, dict) else value
-                    for name, value in states.items()
+                name: {
+                    variable: dict(value) if isinstance(value, dict) else value
+                    for variable, value in module.get_final_conditions().items()
                 }
-                for module, states in qualloc.initial_conditions.items()
-                if module != "water_quality"
-                or qualloc.model_flags["water_quality_flag"]
+                for name, module in modules.items()
             }
 
         return result

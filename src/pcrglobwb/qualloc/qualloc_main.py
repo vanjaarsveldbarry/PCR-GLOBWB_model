@@ -1091,24 +1091,3 @@ as {date: field} for the state dates.
         self.water_management.water_quality.update_annual_water_quality(
             source_names=self.water_management.source_names
         )
-
-    def update_initial_conditions(self):
-        """
-        update_initial_conditions: function that updates the initial conditions from \
-        the different modules that are required to start with a warm state.
-        Returns None
-        """
-
-        for module_name in self.modules:
-
-            # first get the states of the present module
-            if module_name != "water_quality":
-                state_info = getattr(self, module_name).get_final_conditions()
-            else:
-                state_info = self.water_management.water_quality.get_final_conditions()
-
-            if module_name not in self.initial_conditions:
-                self.initial_conditions[module_name] = {}
-
-            for key, value in state_info.items():
-                self.initial_conditions[module_name][key] = value

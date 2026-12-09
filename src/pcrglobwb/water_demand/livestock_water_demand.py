@@ -2,6 +2,7 @@ import logging
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,7 @@ class LivestockWaterDemand:
             logger.info("Livestock water demand is NOT included in the calculation.")
 
         if self.livestockWaterDemandOption:
-            self.livestockWaterDemandFile = vos.getFullPath(
+            self.livestockWaterDemandFile = bf.getFullPath(
                 inputPath=iniItems.waterDemandOptions["livestockWaterDemandFile"],
                 absolutePath=self.inputDir,
                 completeFileName=False,
@@ -124,7 +125,7 @@ class LivestockWaterDemand:
             self.livestockReturnFlowFraction = pcr.max(
                 0.0,
                 1.0
-                - vos.getValDivZero(
+                - bf.getValDivZero(
                     self.livestockNettoDemand, self.livestockGrossDemand
                 ),
             )

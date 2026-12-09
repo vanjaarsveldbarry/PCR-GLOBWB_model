@@ -3,7 +3,7 @@ import logging
 import os
 from configparser import ConfigParser, ExtendedInterpolation
 
-from pcrglobwb.common import virtualOS as vos
+from pcrglobwb.common import basic_functions as bf
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +45,12 @@ class Configuration:
 
     def set_output_paths(self):
         outputDir = self.globalOptions["outputDir"]
-        self.tmpDir = vos.getFullPath("tmp/", outputDir)
-        self.outNCDir = vos.getFullPath("netcdf/", outputDir)
-        self.scriptDir = vos.getFullPath("scripts/", outputDir)
-        self.logFileDir = vos.getFullPath("log/", outputDir)
-        self.endStateDir = vos.getFullPath("states/", outputDir)
-        self.mapsDir = vos.getFullPath("maps/", outputDir)
+        self.tmpDir = bf.getFullPath("tmp/", outputDir)
+        self.outNCDir = bf.getFullPath("netcdf/", outputDir)
+        self.scriptDir = bf.getFullPath("scripts/", outputDir)
+        self.logFileDir = bf.getFullPath("log/", outputDir)
+        self.endStateDir = bf.getFullPath("states/", outputDir)
+        self.mapsDir = bf.getFullPath("maps/", outputDir)
         self.starting_directory = os.path.abspath(os.path.dirname(__file__))
 
     def repair_ini_key_names(self):

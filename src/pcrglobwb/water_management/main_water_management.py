@@ -2,6 +2,7 @@ import logging
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ class WaterManagement:
         if iniItems.waterManagementOptions["pumpingCapacityNC"] != "None":
             logger.info("Limit for annual regional groundwater abstraction is used.")
             self.limitRegionalAnnualGroundwaterAbstraction = True
-            self.pumpingCapacityNC = vos.getFullPath(
+            self.pumpingCapacityNC = bf.getFullPath(
                 iniItems.waterManagementOptions["pumpingCapacityNC"],
                 self.inputDir,
                 False,
@@ -76,7 +77,7 @@ class WaterManagement:
         ]:
             logger.info("Monthly desalination water use is included.")
             self.includeDesalination = True
-            self.desalinationWaterFile = vos.getFullPath(
+            self.desalinationWaterFile = bf.getFullPath(
                 iniItems.waterManagementOptions["desalinationWater"], self.inputDir
             )
         else:
@@ -470,7 +471,7 @@ class WaterManagement:
 
         # actual abstraction volume per cell (m3)
         cellAbstraction = (
-            vos.getValDivZero(cellAvlWater, zoneAvlWater, vos.smallNumber)
+            bf.getValDivZero(cellAvlWater, zoneAvlWater, bf.smallNumber)
             * zoneAbstraction
         )
         cellAbstraction = pcr.min(cellAbstraction, cellAvlWater)
@@ -491,7 +492,7 @@ class WaterManagement:
 
         # water allocated to meet the demand (m3)
         cellAllocation = (
-            vos.getValDivZero(cellVolDemand, zoneVolDemand, vos.smallNumber)
+            bf.getValDivZero(cellVolDemand, zoneVolDemand, bf.smallNumber)
             * zoneAbstraction
         )
         cellAllocation = pcr.min(cellAllocation, cellVolDemand)
@@ -641,7 +642,7 @@ class WaterManagement:
             allocated_demand_per_sector[sector_name] = pcr.ifthenelse(
                 total_remaining_demand_volume > 0.0,
                 totalVolWaterAllocation
-                * vos.getValDivZero(
+                * bf.getValDivZero(
                     sectoral_remaining_demand_volume[sector_name],
                     total_remaining_demand_volume,
                 ),
@@ -675,7 +676,7 @@ class WaterManagement:
                 # allocation per sector over the total allocation (total zonal allocation = total zonal abstraction)
                 allocated_withdrawal_per_sector[sector_name] = (
                     totalVolCellWaterAbstraction
-                    * vos.getValDivZero(
+                    * bf.getValDivZero(
                         zonal_allocated_withdrawal_per_sector[sector_name],
                         totalVolZoneAbstraction,
                     )
@@ -1100,7 +1101,7 @@ class WaterManagement:
             # remaining pumping capacity per cell (m3), downscaled using potVolGroundwaterAbstract
             remainingPixelAnnualGroundwaterAbstractionLimit = (
                 remainingRegionalAnnualGroundwaterAbstractionLimit
-                * vos.getValDivZero(
+                * bf.getValDivZero(
                     self.potVolGroundwaterAbstract,
                     pcr.areatotal(
                         self.potVolGroundwaterAbstract,
@@ -1378,7 +1379,7 @@ class WaterManagement:
             # (to minimize unrealistic fossil groundwater abstraction): supply from the average recharge
             # (baseflow) and non-fossil groundwater allocation (m3)
             nonFossilGroundwaterSupply = pcr.max(
-                pcr.max(0.0, routing.avgBaseflow * vos.secondsPerDay()),
+                pcr.max(0.0, routing.avgBaseflow * bf.secondsPerDay()),
                 groundwater.avgNonFossilAllocationShort * self.cellArea,
                 groundwater.avgNonFossilAllocation * self.cellArea,
             )
@@ -1386,7 +1387,7 @@ class WaterManagement:
             # irrigation supply from non-fossil groundwater (m3)
             nonFossilIrrigationGroundwaterSupply = (
                 nonFossilGroundwaterSupply
-                * vos.getValDivZero(remainingIrrigationLivestock, remainingTotalDemand)
+                * bf.getValDivZero(remainingIrrigationLivestock, remainingTotalDemand)
             )
 
             # corrected irrigation and livestock demand (m3)
@@ -1575,10 +1576,10 @@ class WaterManagement:
         else:
             logger.debug("Water demand can only be satisfied by local source.")
 
-        swAbstractionFraction = vos.getValDivZero(
+        swAbstractionFraction = bf.getValDivZero(
             averageUpstreamInput,
             averageUpstreamInput + averageBaseflowInput,
-            vos.smallNumber,
+            bf.smallNumber,
         )
         swAbstractionFraction = pcr.roundup(swAbstractionFraction * 100.0) / 100.0
         swAbstractionFraction = pcr.max(0.0, swAbstractionFraction)

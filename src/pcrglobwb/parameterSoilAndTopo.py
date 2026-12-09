@@ -1,5 +1,6 @@
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 
 
@@ -36,9 +37,7 @@ class SoilAndTopoParameters:
                 if var != "slopeLength":
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
         else:
-            topoPropertiesNC = vos.getFullPath(
-                optionDict["topographyNC"], self.inputDir
-            )
+            topoPropertiesNC = bf.getFullPath(optionDict["topographyNC"], self.inputDir)
             for var in topoParams:
                 vars(self)[var] = vos.netcdf2PCRobjCloneWithoutTime(
                     topoPropertiesNC, var
@@ -121,14 +120,14 @@ class SoilAndTopoParameters:
 
                 if extrapolate:
 
-                    vars(self)[var] = vos.fillWithWindowAverage(
+                    vars(self)[var] = bf.fillWithWindowAverage(
                         vars(self)[var], [0.75] + [1.00] * 5, self.landmask
                     )
 
                 vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
 
         else:
-            soilPropertiesNC = vos.getFullPath(
+            soilPropertiesNC = bf.getFullPath(
                 optionDict["soilPropertiesNC"], self.inputDir
             )
             for var in soilParameters:
@@ -149,7 +148,7 @@ class SoilAndTopoParameters:
 
                 if extrapolate:
 
-                    vars(self)[var] = vos.fillWithWindowAverage(
+                    vars(self)[var] = bf.fillWithWindowAverage(
                         vars(self)[var], [0.75] + [1.00] * 5, self.landmask
                     )
 
@@ -221,14 +220,14 @@ class SoilAndTopoParameters:
 
                 if extrapolate:
 
-                    vars(self)[temp] = vos.fillWithWindowAverage(
+                    vars(self)[temp] = bf.fillWithWindowAverage(
                         vars(self)[temp], [0.75] + [1.05] * 5, self.landmask
                     )
 
                 vars(self)[temp] = pcr.cover(vars(self)[temp], 0.0)
 
         else:
-            soilPropertiesNC = vos.getFullPath(
+            soilPropertiesNC = bf.getFullPath(
                 optionDict["soilPropertiesNC"], self.inputDir
             )
             for var in soilStorages:
@@ -247,7 +246,7 @@ class SoilAndTopoParameters:
 
                 if extrapolate:
 
-                    vars(self)[temp] = vos.fillWithWindowAverage(
+                    vars(self)[temp] = bf.fillWithWindowAverage(
                         vars(self)[temp], [0.75] + [1.05] * 5, self.landmask
                     )
 

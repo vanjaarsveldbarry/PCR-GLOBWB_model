@@ -6,6 +6,7 @@ import pcraster as pcr
 
 from pcrglobwb import landCover as lc
 from pcrglobwb import parameterSoilAndTopo as parSoilAndTopo
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.ncConverter import PCR2netCDF
 from pcrglobwb.water_demand import main_water_demand as water_demand
@@ -318,10 +319,10 @@ class LandSurface:
             # fraction over the irrigation area
             for coverType in self.coverTypes:
                 if coverType.startswith("irr"):
-                    self.landCoverObj[coverType].irrTypeFracOverIrr = vos.getValDivZero(
+                    self.landCoverObj[coverType].irrTypeFracOverIrr = bf.getValDivZero(
                         self.landCoverObj[coverType].fracVegCover,
                         totalIrrAreaFrac,
-                        vos.smallNumber,
+                        bf.smallNumber,
                     )
 
         # initial conditions (per land cover type)
@@ -642,7 +643,7 @@ class LandSurface:
             self.dynamicIrrigationArea = True
 
         if self.dynamicIrrigationArea:
-            self.dynamicIrrigationAreaFile = vos.getFullPath(
+            self.dynamicIrrigationAreaFile = bf.getFullPath(
                 iniItems.landSurfaceOptions["historicalIrrigationArea"],
                 self.inputDir,
                 False,
@@ -748,7 +749,7 @@ class LandSurface:
         totalArea = pcr.ifthen(self.landmask, totalArea)
         totalArea = pcr.cover(totalArea, 1.0)
         check_map = totalArea - pcr.scalar(1.0)
-        a, b, c = vos.getMinMaxMean(check_map)
+        a, b, c = bf.getMinMaxMean(check_map)
         threshold = 1e-4
         if abs(a) > threshold or abs(b) > threshold:
             raise RuntimeError(
@@ -803,7 +804,7 @@ class LandSurface:
         totalArea = pcr.ifthen(self.landmask, totalArea)
         totalArea = pcr.cover(totalArea, 1.0)
         totalArea = pcr.ifthen(self.landmask, totalArea)
-        a, b, c = vos.getMinMaxMean(totalArea - pcr.scalar(1.0))
+        a, b, c = bf.getMinMaxMean(totalArea - pcr.scalar(1.0))
         threshold = 1e-4
         if abs(a) > threshold or abs(b) > threshold:
             raise RuntimeError(
@@ -1694,18 +1695,18 @@ class LandSurface:
                     old_fraction = self.landCoverObj[coverType].previousFracVegCover
                     new_fraction = self.landCoverObj[coverType].fracVegCover
 
-                    correction = moving_states * vos.getValDivZero(
+                    correction = moving_states * bf.getValDivZero(
                         pcr.max(0.0, new_fraction - old_fraction),
                         moving_fraction,
-                        vos.smallNumber,
+                        bf.smallNumber,
                     )
 
                     new_states = pcr.ifthenelse(
                         new_fraction > old_fraction,
-                        vos.getValDivZero(
+                        bf.getValDivZero(
                             old_states * old_fraction + correction,
                             new_fraction,
-                            vos.smallNumber,
+                            bf.smallNumber,
                         ),
                         old_states,
                     )
@@ -1721,7 +1722,7 @@ class LandSurface:
 
                 # make sure that previous_state == rescaled_state
                 check_map = previous_state - rescaled_state
-                a, b, c = vos.getMinMaxMean(check_map)
+                a, b, c = bf.getMinMaxMean(check_map)
                 threshold = 1e-5
                 if abs(a) > threshold or abs(b) > threshold:
                     logger.warning(

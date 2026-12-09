@@ -2,6 +2,7 @@ import logging
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,7 @@ class ThermoelectricWaterDemand:
             )
 
         if self.thermoelectricWaterDemandOption:
-            self.thermoelectricWaterDemandFile = vos.getFullPath(
+            self.thermoelectricWaterDemandFile = bf.getFullPath(
                 inputPath=iniItems.waterDemandOptions["thermoelectricWaterDemandFile"],
                 absolutePath=self.inputDir,
                 completeFileName=False,
@@ -89,7 +90,7 @@ class ThermoelectricWaterDemand:
             self.thermoelectricReturnFlowFraction = pcr.max(
                 0.0,
                 1.0
-                - vos.getValDivZero(
+                - bf.getValDivZero(
                     self.thermoelectricNettoDemand, self.thermoelectricGrossDemand
                 ),
             )
@@ -348,7 +349,7 @@ class ThermoelectricWaterDemand:
         self.thermoelectricReturnFlowFraction = pcr.max(
             0.0,
             1.0
-            - vos.getValDivZero(
+            - bf.getValDivZero(
                 self.thermoelectricNettoDemand, self.thermoelectricGrossDemand
             ),
         )

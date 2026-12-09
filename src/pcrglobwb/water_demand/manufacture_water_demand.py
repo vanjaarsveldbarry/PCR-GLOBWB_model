@@ -2,6 +2,7 @@ import logging
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,7 @@ class ManufactureWaterDemand:
             logger.info("Manufacture water demand is NOT included in the calculation.")
 
         if self.manufactureWaterDemandOption:
-            self.manufactureWaterDemandFile = vos.getFullPath(
+            self.manufactureWaterDemandFile = bf.getFullPath(
                 inputPath=iniItems.waterDemandOptions["manufactureWaterDemandFile"],
                 absolutePath=self.inputDir,
                 completeFileName=False,
@@ -84,7 +85,7 @@ class ManufactureWaterDemand:
             self.manufactureReturnFlowFraction = pcr.max(
                 0.0,
                 1.0
-                - vos.getValDivZero(
+                - bf.getValDivZero(
                     self.manufactureNettoDemand, self.manufactureGrossDemand
                 ),
             )

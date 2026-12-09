@@ -3,6 +3,7 @@ import logging
 import pcraster as pcr
 
 from pcrglobwb import groundwater, landSurface, meteo, routing
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 
 logger = logging.getLogger(__name__)
@@ -15,7 +16,7 @@ class PCRGlobWB:
         self._modelTime = currTimeStep
 
         vos.set_clone(
-            vos.getFullPath(
+            bf.getFullPath(
                 configuration.globalOptions["cloneMap"],
                 configuration.globalOptions["inputDir"],
             )
@@ -235,12 +236,12 @@ class PCRGlobWB:
             # TODO: improve these water balance checks
             logger.info("Summary excludes lake, reservoir and channel storage")
 
-            totalCellArea = vos.getMapTotal(
+            totalCellArea = bf.getMapTotal(
                 pcr.ifthen(self.landmask, self.routing.cellArea)
             )
             logger.info(f"Total area = {totalCellArea / 1000000.0:e} km2")
 
-            deltaStorageOneYear = vos.getMapVolume(
+            deltaStorageOneYear = bf.getMapVolume(
                 pcr.ifthen(self.landmask, landWaterStoresAtBeginning)
                 - pcr.ifthen(self.landmask, self.storageAtFirstDay),
                 self.routing.cellArea,
@@ -262,7 +263,7 @@ class PCRGlobWB:
             variableList += ["waterBalance", "absWaterBalance", "nonIrrigationWaterUse"]
 
             for var in variableList:
-                volume = vos.getMapVolume(
+                volume = bf.getMapVolume(
                     self.__getattribute__(f"{var}Acc"), self.routing.cellArea
                 )
 
@@ -275,7 +276,7 @@ class PCRGlobWB:
             logger.info("")
             logger.info("The following summary is for surface water bodies.")
 
-            deltaChannelStorageOneYear = vos.getMapTotal(
+            deltaChannelStorageOneYear = bf.getMapTotal(
                 pcr.ifthen(self.landmask, surfaceWaterStoresAtEnd)
                 - pcr.ifthen(self.landmask, self.channelVolumeAtFirstDay)
             )
@@ -286,7 +287,7 @@ class PCRGlobWB:
 
             variableList = ["waterBodyEvaporation"]
             for var in variableList:
-                volume = vos.getMapVolume(
+                volume = bf.getMapVolume(
                     self.__getattribute__(f"{var}Acc"), self.routing.cellArea
                 )
                 logger.info(
@@ -294,13 +295,13 @@ class PCRGlobWB:
                     f"= {volume / 1e9:e} km3 = {volume * 1000 / totalCellArea:e} mm"
                 )
 
-            surfaceWaterInputTotal = vos.getMapTotal(self.surfaceWaterInputAcc)
+            surfaceWaterInputTotal = bf.getMapTotal(self.surfaceWaterInputAcc)
             logger.info(
                 f"Accumulated surfaceWaterInput days 1 to {int(self._modelTime.doy)} in {int(self._modelTime.year)} "
                 f"= {surfaceWaterInputTotal / 1e9:e} km3 = {surfaceWaterInputTotal * 1000 / totalCellArea:e} mm"
             )
 
-            dischargeAtPitTotal = vos.getMapTotal(self.dischargeAtPitAcc)
+            dischargeAtPitTotal = bf.getMapTotal(self.dischargeAtPitAcc)
             logger.info(
                 f"Accumulated dischargeAtPitTotal days 1 to {int(self._modelTime.doy)} in {int(self._modelTime.year)} "
                 f"= {dischargeAtPitTotal / 1e9:e} km3 = {dischargeAtPitTotal * 1000 / totalCellArea:e} mm"

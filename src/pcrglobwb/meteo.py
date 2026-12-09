@@ -7,6 +7,7 @@ import os
 import numpy as np
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.evaporation import hamonETPFunctions as hamon_et0
 from pcrglobwb.evaporation import ref_pot_et_penman_monteith as penman_monteith
@@ -141,10 +142,10 @@ class Meteo:
             self.ignore_snow = True
 
         # only netCDF input files are supported (since 19 Feb 2014)
-        self.preFileNC = vos.getFullPath(
+        self.preFileNC = bf.getFullPath(
             iniItems.meteoOptions["precipitationNC"], self.inputDir
         )
-        self.tmpFileNC = vos.getFullPath(
+        self.tmpFileNC = bf.getFullPath(
             iniItems.meteoOptions["temperatureNC"], self.inputDir
         )
 
@@ -158,7 +159,7 @@ class Meteo:
             # TODO: make windHeight flexible
 
         if self.refETPotMethod == "Input":
-            self.etpFileNC = vos.getFullPath(
+            self.etpFileNC = bf.getFullPath(
                 iniItems.meteoOptions["refETPotFileNC"], self.inputDir
             )
 
@@ -195,7 +196,7 @@ class Meteo:
 
         # latitudes, required to calculate referenceETPot with the Hamon and Penman-Monteith methods
         self.latitudes = pcr.ycoordinate(pcr.boolean(1.0))
-        self.latitudes_in_radian = vos.deg2rad(self.latitudes)
+        self.latitudes_in_radian = bf.deg2rad(self.latitudes)
 
         self.lon = pcr.pcr2numpy(pcr.xcoordinate(pcr.boolean(1.0)), np.nan)[0, :]
         self.lat = pcr.pcr2numpy(pcr.ycoordinate(pcr.boolean(1.0)), np.nan)[0, :]
@@ -248,18 +249,18 @@ class Meteo:
             == "True"
         ):
             self.using_daily_factor_for_downscaling = True
-            self.precip_downscaling_factor_file = vos.getFullPath(
+            self.precip_downscaling_factor_file = bf.getFullPath(
                 iniItems.meteoDownscalingOptions["precip_downscaling_factor_file"],
                 self.inputDir,
             )
-            self.precip_drydays_file = vos.getFullPath(
+            self.precip_drydays_file = bf.getFullPath(
                 iniItems.meteoDownscalingOptions["precip_drydays_file"], self.inputDir
             )
-            self.temp_downscaling_factor_file = vos.getFullPath(
+            self.temp_downscaling_factor_file = bf.getFullPath(
                 iniItems.meteoDownscalingOptions["temp_downscaling_factor_file"],
                 self.inputDir,
             )
-            self.evap_downscaling_factor_file = vos.getFullPath(
+            self.evap_downscaling_factor_file = bf.getFullPath(
                 iniItems.meteoDownscalingOptions["evap_downscaling_factor_file"],
                 self.inputDir,
             )
@@ -513,20 +514,20 @@ class Meteo:
             self.anomalyDEM = highResolutionDEM - loweResolutionDEM
 
             # temperature lapse rate (netCDF) file
-            self.temperLapseRateNC = vos.getFullPath(
+            self.temperLapseRateNC = bf.getFullPath(
                 iniItems.meteoDownscalingOptions["temperLapseRateNC"], self.inputDir
             )
             # TODO: remove this criterion
-            self.temperatCorrelNC = vos.getFullPath(
+            self.temperatCorrelNC = bf.getFullPath(
                 iniItems.meteoDownscalingOptions["temperatCorrelNC"], self.inputDir
             )
 
             # precipitation lapse rate (netCDF) file
-            self.precipLapseRateNC = vos.getFullPath(
+            self.precipLapseRateNC = bf.getFullPath(
                 iniItems.meteoDownscalingOptions["precipLapseRateNC"], self.inputDir
             )
             # TODO: remove this criterion
-            self.precipitCorrelNC = vos.getFullPath(
+            self.precipitCorrelNC = bf.getFullPath(
                 iniItems.meteoDownscalingOptions["precipitCorrelNC"], self.inputDir
             )
 
@@ -1432,7 +1433,7 @@ class Meteo:
 
                 method_for_time_index = None
                 method_for_time_index = "daily"
-                netcdf_file_name = vos.getFullPath(
+                netcdf_file_name = bf.getFullPath(
                     self.iniItems.meteoOptions[meteo_var_name], self.inputDir
                 )
                 vars(self)[meteo_var_name] = vos.netcdf2PCRobjClone(

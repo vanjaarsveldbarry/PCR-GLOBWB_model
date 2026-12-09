@@ -3,6 +3,7 @@ import logging
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.ncConverter import PCR2netCDF
 
@@ -240,16 +241,16 @@ class LandCover:
             )
 
         # crop coefficient files
-        self.cropCoefficientNC = vos.getFullPath(
+        self.cropCoefficientNC = bf.getFullPath(
             self.iniItemsLC["cropCoefficientNC"], self.inputDir
         )
 
         # interception capacity and cover fraction files
         if "interceptCapNC" in self.iniItemsLC and "coverFractionNC" in self.iniItemsLC:
-            self.interceptCapNC = vos.getFullPath(
+            self.interceptCapNC = bf.getFullPath(
                 self.iniItemsLC["interceptCapNC"], self.inputDir
             )
-            self.coverFractionNC = vos.getFullPath(
+            self.coverFractionNC = bf.getFullPath(
                 self.iniItemsLC["coverFractionNC"], self.inputDir
             )
         else:
@@ -395,7 +396,7 @@ class LandCover:
                         lc_parameters[var] = pcr.cover(lc_parameters[var], 0.0)
             else:
                 # netCDF file
-                landCoverPropertiesNC = vos.getFullPath(
+                landCoverPropertiesNC = bf.getFullPath(
                     self.iniItemsLC["landCoverMapsNC"], self.inputDir
                 )
                 for var in landCovParams:
@@ -474,7 +475,7 @@ class LandCover:
                 ini_option = self.iniItemsLC[f"{var}NC"]
 
                 if ini_option.endswith(vos.netcdf_suffixes):
-                    netcdf_file = vos.getFullPath(ini_option, self.inputDir)
+                    netcdf_file = bf.getFullPath(ini_option, self.inputDir)
                     lc_parameters[var] = pcr.cover(
                         vos.netcdf2PCRobjClone(
                             netcdf_file,
@@ -650,9 +651,9 @@ class LandCover:
             rootFracUpp = (0.30 / 0.30) * rootFraction1
             rootFracLow = (1.20 / 1.20) * rootFraction2
             # Rens: RFW1[TYPE]= RFRAC1[TYPE]/(RFRAC1[TYPE]+RFRAC2[TYPE])
-            adjRootFrUpp = vos.getValDivZero(rootFracUpp, rootFracUpp + rootFracLow)
+            adjRootFrUpp = bf.getValDivZero(rootFracUpp, rootFracUpp + rootFracLow)
             # Rens: RFW2[TYPE]= RFRAC2[TYPE]/(RFRAC1[TYPE]+RFRAC2[TYPE])
-            adjRootFrLow = vos.getValDivZero(rootFracLow, rootFracUpp + rootFracLow)
+            adjRootFrLow = bf.getValDivZero(rootFracLow, rootFracUpp + rootFracLow)
             # if not defined, put everything in the first layer
             if not self.usingOriginalOldCalcRootTranspirationPartitioningMethod:
                 adjRootFrUpp = pcr.max(0.0, pcr.min(1.0, pcr.cover(adjRootFrUpp, 1.0)))
@@ -665,15 +666,15 @@ class LandCover:
             rootFracUpp000005 = 0.05 / 0.30 * rootFraction1
             rootFracUpp005030 = 0.25 / 0.30 * rootFraction1
             rootFracLow030150 = 1.20 / 1.20 * rootFraction2
-            adjRootFrUpp000005 = vos.getValDivZero(
+            adjRootFrUpp000005 = bf.getValDivZero(
                 rootFracUpp000005,
                 rootFracUpp000005 + rootFracUpp005030 + rootFracLow030150,
             )
-            adjRootFrUpp005030 = vos.getValDivZero(
+            adjRootFrUpp005030 = bf.getValDivZero(
                 rootFracUpp005030,
                 rootFracUpp000005 + rootFracUpp005030 + rootFracLow030150,
             )
-            adjRootFrLow030150 = vos.getValDivZero(
+            adjRootFrLow030150 = bf.getValDivZero(
                 rootFracLow030150,
                 rootFracUpp000005 + rootFracUpp005030 + rootFracLow030150,
             )
@@ -1004,12 +1005,12 @@ class LandCover:
 
         # degrees of saturation (only needed for reporting)
         if self.numberOfSoilLayers == 2:
-            self.satDegUpp = vos.getValDivZero(
-                self.storUpp, self.parameters.storCapUpp, vos.smallNumber, 0.0
+            self.satDegUpp = bf.getValDivZero(
+                self.storUpp, self.parameters.storCapUpp, bf.smallNumber, 0.0
             )
             self.satDegUpp = pcr.ifthen(self.landmask, self.satDegUpp)
-            self.satDegLow = vos.getValDivZero(
-                self.storLow, self.parameters.storCapLow, vos.smallNumber, 0.0
+            self.satDegLow = bf.getValDivZero(
+                self.storLow, self.parameters.storCapLow, bf.smallNumber, 0.0
             )
             self.satDegLow = pcr.ifthen(self.landmask, self.satDegLow)
 
@@ -1018,41 +1019,41 @@ class LandCover:
 
             self.satDegTotal = pcr.ifthen(
                 self.landmask,
-                vos.getValDivZero(
+                bf.getValDivZero(
                     self.storUpp + self.storLow,
                     self.parameters.storCapUpp + self.parameters.storCapLow,
-                    vos.smallNumber,
+                    bf.smallNumber,
                     0.0,
                 ),
             )
 
         if self.numberOfSoilLayers == 3:
-            self.satDegUpp000005 = vos.getValDivZero(
+            self.satDegUpp000005 = bf.getValDivZero(
                 self.storUpp000005,
                 self.parameters.storCapUpp000005,
-                vos.smallNumber,
+                bf.smallNumber,
                 0.0,
             )
             self.satDegUpp000005 = pcr.ifthen(self.landmask, self.satDegUpp000005)
-            self.satDegUpp005030 = vos.getValDivZero(
+            self.satDegUpp005030 = bf.getValDivZero(
                 self.storUpp005030,
                 self.parameters.storCapUpp005030,
-                vos.smallNumber,
+                bf.smallNumber,
                 0.0,
             )
             self.satDegUpp005030 = pcr.ifthen(self.landmask, self.satDegUpp005030)
-            self.satDegLow030150 = vos.getValDivZero(
+            self.satDegLow030150 = bf.getValDivZero(
                 self.storLow030150,
                 self.parameters.storCapLow030150,
-                vos.smallNumber,
+                bf.smallNumber,
                 0.0,
             )
             self.satDegLow030150 = pcr.ifthen(self.landmask, self.satDegLow030150)
 
-            self.satDegUppTotal = vos.getValDivZero(
+            self.satDegUppTotal = bf.getValDivZero(
                 self.storUpp000005 + self.storUpp005030,
                 self.parameters.storCapUpp000005 + self.parameters.storCapUpp005030,
-                vos.smallNumber,
+                bf.smallNumber,
                 0.0,
             )
             self.satDegUppTotal = pcr.ifthen(self.landmask, self.satDegUppTotal)
@@ -1060,12 +1061,12 @@ class LandCover:
 
             self.satDegTotal = pcr.ifthen(
                 self.landmask,
-                vos.getValDivZero(
+                bf.getValDivZero(
                     self.storUpp000005 + self.storUpp005030 + self.satDegLow030150,
                     self.parameters.storCapUpp000005
                     + self.parameters.storCapUpp005030
                     + self.parameters.storCapLow030150,
-                    vos.smallNumber,
+                    bf.smallNumber,
                     0.0,
                 ),
             )
@@ -1221,8 +1222,8 @@ class LandCover:
             meteo.temperature < self.freezingT, meteo.precipitation, 0.0
         )
         # snowfall (m/day); Rens: SNOW = SNOW*if(PRPTOT>0,PRP/PRPTOT,0)
-        self.snowfall = estimSnowfall * vos.getValDivZero(
-            self.throughfall, meteo.precipitation, vos.smallNumber
+        self.snowfall = estimSnowfall * bf.getValDivZero(
+            self.throughfall, meteo.precipitation, bf.smallNumber
         )
         # liquid precipitation (m/day); Rens: PRP = PRP-SNOW
         self.liquidPrecip = pcr.max(0.0, self.throughfall - self.snowfall)
@@ -1241,8 +1242,8 @@ class LandCover:
             self.interceptStor,
             self.potInterceptionFlux
             * (
-                vos.getValDivZero(
-                    self.interceptStor, self.interceptCap, vos.smallNumber, 0.0
+                bf.getValDivZero(
+                    self.interceptStor, self.interceptCap, bf.smallNumber, 0.0
                 )
                 ** (2.00 / 3.00)
             ),
@@ -1258,10 +1259,10 @@ class LandCover:
                 0.0,
                 pcr.min(
                     1.0,
-                    vos.getValDivZero(
+                    bf.getValDivZero(
                         self.potBareSoilEvap,
                         self.potBareSoilEvap + self.potTranspiration,
-                        vos.smallNumber,
+                        bf.smallNumber,
                     ),
                 ),
             )
@@ -1433,7 +1434,7 @@ class LandCover:
         # fraction to transport
         self.transportVolSnow = (
             self.transportVolSnow
-            * vos.rad2deg(self.parameters.tanslope)
+            * bf.rad2deg(self.parameters.tanslope)
             / 90
             * self.frho
         )
@@ -1463,8 +1464,8 @@ class LandCover:
             self.soilWaterStorage = pcr.max(0.0, self.storUpp + self.storLow)
 
             # effective degree of saturation (-); zero for zero storage capacities (not covered with 1)
-            self.effSatUpp = vos.getValDivZero(self.storUpp, self.parameters.storCapUpp)
-            self.effSatLow = vos.getValDivZero(self.storLow, self.parameters.storCapLow)
+            self.effSatUpp = bf.getValDivZero(self.storUpp, self.parameters.storCapUpp)
+            self.effSatLow = bf.getValDivZero(self.storLow, self.parameters.storCapLow)
             self.effSatUpp = pcr.min(1.0, self.effSatUpp)
             self.effSatLow = pcr.min(1.0, self.effSatLow)
 
@@ -1542,13 +1543,13 @@ class LandCover:
             )
 
             # effective degree of saturation (-)
-            self.effSatUpp000005 = vos.getValDivZero(
+            self.effSatUpp000005 = bf.getValDivZero(
                 self.storUpp000005, self.parameters.storCapUpp000005
             )
-            self.effSatUpp005030 = vos.getValDivZero(
+            self.effSatUpp005030 = bf.getValDivZero(
                 self.storUpp005030, self.parameters.storCapUpp005030
             )
-            self.effSatLow030150 = vos.getValDivZero(
+            self.effSatLow030150 = bf.getValDivZero(
                 self.storLow030150, self.parameters.storCapLow030150
             )
             self.effSatUpp000005 = pcr.min(1.0, self.effSatUpp000005)
@@ -1784,7 +1785,7 @@ class LandCover:
             # saturation, to maintain saturation
             saturation_treshold = 0.999
             directRunoffReduction = pcr.ifthenelse(
-                vos.getValDivZero(
+                bf.getValDivZero(
                     soilWaterStorage, self.parameters.rootZoneWaterStorageCap
                 )
                 > saturation_treshold,
@@ -1846,7 +1847,7 @@ class LandCover:
             pcr.max(
                 0.0,
                 self.potBareSoilEvap
-                - vos.getValDivZero(self.potBareSoilEvap, remainingPotETP)
+                - bf.getValDivZero(self.potBareSoilEvap, remainingPotETP)
                 * self.openWaterEvap,
             ),
             0.0,
@@ -1855,7 +1856,7 @@ class LandCover:
             pcr.max(
                 0.0,
                 self.potTranspiration
-                - vos.getValDivZero(self.potTranspiration, remainingPotETP)
+                - bf.getValDivZero(self.potTranspiration, remainingPotETP)
                 * self.openWaterEvap,
             ),
             0.0,

@@ -43,11 +43,11 @@ demand_forcing_variables = (
 
 def ncvariable_name(section, key, default=None):
     """
-ncvariable_name: returns the name of the netCDF variable that holds the entry \
-of key in the given configuration section. This is the key itself, or default \
-where given, unless the section provides an explicit <key>_ncvariable override; \
-PCRaster input ignores the name and is unaffected.
-"""
+    ncvariable_name: returns the name of the netCDF variable that holds the entry
+    of key in the given configuration section. This is the key itself, or default
+    where given, unless the section provides an explicit <key>_ncvariable override;
+    PCRaster input ignores the name and is unaffected.
+    """
 
     if isinstance(default, NoneType):
         default = key
@@ -57,11 +57,11 @@ PCRaster input ignores the name and is unaffected.
 
 def read_monthly_state(entry, dates, input_dir):
     """
-read_monthly_state: reads a <name>_ini entry as {date: field} for the given \
-dates. The entry is a value or map used for every month, or a path in which \
-{month} is replaced by the two-digit month of each date. Cells equal to the \
-water management missing value, and every cell if the entry is None, are missing.
-"""
+    read_monthly_state: reads a <name>_ini entry as {date: field} for the given
+    dates. The entry is a value or map used for every month, or a path in which
+    {month} is replaced by the two-digit month of each date. Cells equal to the
+    water management missing value, and every cell if the entry is None, are missing.
+    """
 
     per_month = "{month}" in entry
     fields = {}
@@ -162,11 +162,11 @@ class qualloc_model:
 
     def initial_state(self, module, name, monthly=True, default=None):
         """
-initial_state: returns the state handed over as initial condition if there is \
-one, otherwise reads the <name>_ini entry of the module's configuration section, \
-falling back on default if the entry is absent; monthly states are returned \
-as {date: field} for the state dates.
-"""
+        initial_state: returns the state handed over as initial condition if there is
+        one, otherwise reads the <name>_ini entry of the module's configuration section,
+        falling back on default if the entry is absent; monthly states are returned
+        as {date: field} for the state dates.
+        """
 
         states = self.initial_conditions[module]
         if name not in states:

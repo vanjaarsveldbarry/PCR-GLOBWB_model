@@ -174,10 +174,8 @@ def get_julian_daynumber(date):
 
 def match_date_by_julian_number(date, dates, within_same_month=True):
     """
-    Output:
-    =======
-match_date_by_julian_number: function that allows for date substitution in the water management \
-module.
+    match_date_by_julian_number: function that allows for date substitution
+    in the water management module.
 
     Input:
     ======
@@ -196,7 +194,7 @@ module.
     message_str:            message string on the date selction for subsequent
                             logging.
 
-"""
+    """
 
     message_str = ""
 
@@ -265,10 +263,10 @@ def is_last_day_month(date):
 def convert_string_to_list(s, separators=[",", ";"]):
     """
 
-convert_string_to_list: function that converts a string with separators into \
-a (nested) list.
+    convert_string_to_list: function that converts a string with separators into
+    a (nested) list.
 
-"""
+    """
 
     if not isinstance(s, str):
 
@@ -346,10 +344,10 @@ def convert_string_to_input(val_str, ftype, **kwargs):
 
 def max_dicts(dict_in):
     """
-max_dicts: generic function that returns the maximum pcr map from a collection \
-of arrays contained in a dictionary.
+    max_dicts: generic function that returns the maximum pcr map from a collection
+    of arrays contained in a dictionary.
 
-"""
+    """
     map_maximum = None
 
     # maximum, comparing maps in pairs
@@ -365,13 +363,13 @@ of arrays contained in a dictionary.
 
 def pcr_get_statistics(pcrfield, np_stat_funcs=[np.average, np.min, np.max], mv=-999.9):
     """
-pcr_get_statistics: returns the statistics of all values in a PCRaster field \
-as specified by numpy functions in the np_stat_funcs list with the missing values \
-masked out.
+    pcr_get_statistics: returns the statistics of all values in a PCRaster field
+    as specified by numpy functions in the np_stat_funcs list with the missing values
+    masked out.
 
-Returns a dictionary with the name of the numpy functions as keys and the count
+    Returns a dictionary with the name of the numpy functions as keys and the count
 
-"""
+    """
     a = pcr.pcr2numpy(pcr.scalar(pcrfield), mv).astype(np.float32)
     a = a[a != mv]
 
@@ -386,14 +384,14 @@ Returns a dictionary with the name of the numpy functions as keys and the count
 
 def pcr_return_val_div_zero(x, y, y_lim, z_def=0.00, test_absolute=False):
     """
-pcr_return_val_div_zero: function that tests the denominator in a division of \
-PCRaster fields on the occurrence of (small) values and returns a default \
-answer where this condition is met:
+    pcr_return_val_div_zero: function that tests the denominator in a division of
+    PCRaster fields on the occurrence of (small) values and returns a default
+    answer where this condition is met:
 
     z = x / y           if y > y_lim
     z = z_def           if y <= y_lim
 
-This function is typically intended to avoid errors when dividing by zero.
+    This function is typically intended to avoid errors when dividing by zero.
 
     Input:
     ======
@@ -410,7 +408,7 @@ This function is typically intended to avoid errors when dividing by zero.
     =======
     z:                  result of the fraction x / y.
 
-"""
+    """
 
     if test_absolute:
         # test the positive values of x and y against their original functions

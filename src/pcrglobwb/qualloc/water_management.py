@@ -195,79 +195,79 @@ and the base flow.
 
 class water_management:
     """
-water management module: class that holds the water management module of \
-the QUAlloc model and manages water use through allocation and withdrawal.
+    water management module: class that holds the water management module of
+    the QUAlloc model and manages water use through allocation and withdrawal.
 
-Currently, only surface water and groundwater are considered but this can be \
-expanded to include desalinated water too.
-Also, it assumed that each cell receives water from a predined set of points \
-for one resource only, i.e., zones are mutually exclusive per resource.
-At the moment, all withdrawal points are fixed in time and the withdrawal \
-capacity is not considered.
-time_increment                    : time increment to be used;
-                                    currently only monthly and yearly allowed
-                                    and this refers to the update of the with-
-                                    drawals given the long-term availability;
-desalwater_allocation_zones,
-surfacewater_allocation_zones,
-groundwater_allocation_zones      : nominal map with the ID of the allocation
-                                    zone per resource identified by non-zero
-                                    values;
-desalwater_withdrawal_points,
-surfacewater_withdrawal_points,
-groundwater_withdrawal_points     : map with the withdrawal points falling
-                                    in a zone; this should be an ordinal map
-                                    that gives each point a unique ID and
-                                    that can be used to track local with-
-                                    drawals and assign the withdrawal capac-
-                                    ity.
-surfacewater_withdrawal_capacity,
-groundwater_withdrawal_capacity   : the capacity [m^3/day] to withdraw water
-                                    from the resource specified. Currently,
-                                    this can only be None, in which case the
-                                    abstraction is unlimited or set to a pre-
-                                    defined rate at the location. If with-
-                                    drawal points were to become dynamic,
-                                    this could be linked to the allocated
-                                    demand and capped by a pre-defined capac-
-                                    ity per region, as currenly is done in
-                                    PCR-GLOBWB 2 with the groundwater pumping
-                                    capacity.
-surfacewater_update_weight,
-groundwater_update_weight         : weight, defined as 1/N years, by which
-                                    the long-term average water availability,
-                                    abstractions and return flows are updat-
-                                    ed with the current conditions [year^-1],
-                                    weight should be greater than 0 and less
-                                    than 1;
-prioritization                    : priority for the allocation of the total
-                                    demand to the available withdrawals, dimen-
-                                    sionless, as a dictionary with the sector
-                                    names as keys and scalar PCRaster fields
-                                    as values; default value is None, in which
-                                    case all sectors are given equal weight;
-                                    priorities are given in ascending order,
-                                    the lowest value having the highest prior-
-                                    ity; priorities can be defined locally as
-                                    maps but are spatially compared; currently,
-                                    a single prioritization is provided but
-                                    internally the sources surface water and
-                                    groundwater are already distinguished.
+    Currently, only surface water and groundwater are considered but this can be
+    expanded to include desalinated water too.
+    Also, it assumed that each cell receives water from a predined set of points
+    for one resource only, i.e., zones are mutually exclusive per resource.
+    At the moment, all withdrawal points are fixed in time and the withdrawal
+    capacity is not considered.
+    time_increment                    : time increment to be used;
+                                        currently only monthly and yearly allowed
+                                        and this refers to the update of the with-
+                                        drawals given the long-term availability;
+    desalwater_allocation_zones,
+    surfacewater_allocation_zones,
+    groundwater_allocation_zones      : nominal map with the ID of the allocation
+                                        zone per resource identified by non-zero
+                                        values;
+    desalwater_withdrawal_points,
+    surfacewater_withdrawal_points,
+    groundwater_withdrawal_points     : map with the withdrawal points falling
+                                        in a zone; this should be an ordinal map
+                                        that gives each point a unique ID and
+                                        that can be used to track local with-
+                                        drawals and assign the withdrawal capac-
+                                        ity.
+    surfacewater_withdrawal_capacity,
+    groundwater_withdrawal_capacity   : the capacity [m^3/day] to withdraw water
+                                        from the resource specified. Currently,
+                                        this can only be None, in which case the
+                                        abstraction is unlimited or set to a pre-
+                                        defined rate at the location. If with-
+                                        drawal points were to become dynamic,
+                                        this could be linked to the allocated
+                                        demand and capped by a pre-defined capac-
+                                        ity per region, as currenly is done in
+                                        PCR-GLOBWB 2 with the groundwater pumping
+                                        capacity.
+    surfacewater_update_weight,
+    groundwater_update_weight         : weight, defined as 1/N years, by which
+                                        the long-term average water availability,
+                                        abstractions and return flows are updat-
+                                        ed with the current conditions [year^-1],
+                                        weight should be greater than 0 and less
+                                        than 1;
+    prioritization                    : priority for the allocation of the total
+                                        demand to the available withdrawals, dimen-
+                                        sionless, as a dictionary with the sector
+                                        names as keys and scalar PCRaster fields
+                                        as values; default value is None, in which
+                                        case all sectors are given equal weight;
+                                        priorities are given in ascending order,
+                                        the lowest value having the highest prior-
+                                        ity; priorities can be defined locally as
+                                        maps but are spatially compared; currently,
+                                        a single prioritization is provided but
+                                        internally the sources surface water and
+                                        groundwater are already distinguished.
 
-Long-term averages per month need to be provided for the following variables
-as monthly netCDFs:
-surfacewater_longterm_dischage_ini        : long-term average monthly surface
-                                            water discharge [m3/s]
-surfacewater_longterm_runoff_ini           : long-term average monthly surface
-                                            water runoff [m/day]
-groundwater_longterm_storage_ini          : long-term average monthly groundwater
-                                            storage [m per day]
+    Long-term averages per month need to be provided for the following variables
+    as monthly netCDFs:
+    surfacewater_longterm_dischage_ini        : long-term average monthly surface
+                                                water discharge [m3/s]
+    surfacewater_longterm_runoff_ini           : long-term average monthly surface
+                                                water runoff [m/day]
+    groundwater_longterm_storage_ini          : long-term average monthly groundwater
+                                                storage [m per day]
 
-# and the total return flow needs to be initialized, default is None,
-# in which case it is set to zero
-total_return_flow_ini                      : total return flow [m3/day]
+    # and the total return flow needs to be initialized, default is None,
+    # in which case it is set to zero
+    total_return_flow_ini                      : total return flow [m3/day]
 
-"""
+    """
 
     def __init__(
         self,

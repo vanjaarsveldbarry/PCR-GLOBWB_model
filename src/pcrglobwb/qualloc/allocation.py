@@ -35,8 +35,8 @@ def get_key(str_list):
 
 def get_zonal_total(local_values: pcr.Field, zones: pcr.Field | None) -> pcr.Field:
     """
-get_zonal_total: function that computes the total of the local values per zone \
-and assigns it to every cell in the zone.
+    get_zonal_total: function that computes the total of the local values per zone
+    and assigns it to every cell in the zone.
 
     Input:
     ======
@@ -50,7 +50,7 @@ and assigns it to every cell in the zone.
     totals:                  totals over the zones per cell as a scalar
                              PCRaster field.
 
-"""
+    """
     # without zones, every cell is its own zone
     if zones is None:
         return local_values
@@ -59,8 +59,8 @@ and assigns it to every cell in the zone.
 
 def get_zonal_minimum(local_values: pcr.Field, zones: pcr.Field | None) -> pcr.Field:
     """
-get_zonal_minimum: function that computes the minimum of the local values per zone \
-and assigns it to every cell in the zone.
+    get_zonal_minimum: function that computes the minimum of the local values per zone
+    and assigns it to every cell in the zone.
 
     Input:
     ======
@@ -74,7 +74,7 @@ and assigns it to every cell in the zone.
     minimums:                minimum values over the zones per cell as a scalar
                              PCRaster field.
 
-"""
+    """
     # without zones, every cell is its own zone
     if zones is None:
         return local_values

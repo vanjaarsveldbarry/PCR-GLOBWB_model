@@ -44,10 +44,10 @@ def get_julian_day_number(date):
 def get_patm_cor(z):
     """
 
-get_patm_cor: function that returns the correction for the atmospheric pressure \
-as a function of the surface elevation, z [m]. Returns atm_corr [-].
+    get_patm_cor: function that returns the correction for the atmospheric pressure
+    as a function of the surface elevation, z [m]. Returns atm_corr [-].
 
-"""
+    """
 
     return (1.0 - 2.2569e-5 * z) ** 5.2553
 
@@ -55,9 +55,9 @@ as a function of the surface elevation, z [m]. Returns atm_corr [-].
 def get_tau_o(latitude, tau_o_min=0.774):
     """
 
-get_tau_o: function that returns the transmittance of clean, dry air \
-as a function of the latitude, using the approximation proposed by Winslow et \
-al. (2001) on the basis of the data by List (1971).
+    get_tau_o: function that returns the transmittance of clean, dry air
+    as a function of the latitude, using the approximation proposed by Winslow et
+    al. (2001) on the basis of the data by List (1971).
 
     Input:
     ======
@@ -71,7 +71,7 @@ al. (2001) on the basis of the data by List (1971).
     =======
     tau_o:              transmittance of clean, dry air [-].
 
-"""
+    """
 
     # constants of tau_o = a - c * phi ** b
     a = 0.947
@@ -124,37 +124,37 @@ def get_tau_v(temp_annual):
 def compute_beta(temp_annual, delta_temp_mean):
     """
 
-compute_beta: parameter of the Bristow-Campbell relation that scales the \
-extraterrestrial shortwave radiation to the shortwave radiation at the surface \
-as a function of the relative humidity (as estimated between the saturated \
-vapour pressure at the minimum temperature as an approximation of the dew point \
- and that at the maximum temperature).
+    compute_beta: parameter of the Bristow-Campbell relation that scales the
+    extraterrestrial shortwave radiation to the shortwave radiation at the surface
+    as a function of the relative humidity (as estimated between the saturated
+    vapour pressure at the minimum temperature as an approximation of the dew point
+    and that at the maximum temperature).
 
-The value of the parameter beta was determined empirically by Winslow et al. \
-(2001) and fitted to have a lower value of 1.041 (assuming the relative \
-humidity is always less than 0.96 x 100%):
+    The value of the parameter beta was determined empirically by Winslow et al.
+    (2001) and fitted to have a lower value of 1.041 (assuming the relative
+    humidity is always less than 0.96 x 100%):
 
-    beta = max(1.041, 23.753 * delta_temp_mean / (temp_mean + 273.15))
+       beta = max(1.041, 23.753 * delta_temp_mean / (temp_mean + 273.15))
 
 
-    Input:
-    ======
-    temp_annual:        long-term annual mean temperature.
-    delta_temp_mean:    long-term annual mean value of the diurnal difference
-                        between Tmax and Tmin;
-                        Both temperature fields are supposed to be scalar
-                        PCRaster maps.
+       Input:
+       ======
+       temp_annual:        long-term annual mean temperature.
+       delta_temp_mean:    long-term annual mean value of the diurnal difference
+                           between Tmax and Tmin;
+                           Both temperature fields are supposed to be scalar
+                           PCRaster maps.
 
-    Output:
-    =======
-    beta:               parameter that scales the influence of the relative
-                        humidity on the shortwave radiation that reaches the
-                        surface [-].
+       Output:
+       =======
+       beta:               parameter that scales the influence of the relative
+                           humidity on the shortwave radiation that reaches the
+                           surface [-].
 
-beta increases linearly with the temperature difference but the limit of 1.041 \
-is exceeded earlier for colder mean temperatures and the increase is steeper.
+    beta increases linearly with the temperature difference but the limit of 1.041
+    is exceeded earlier for colder mean temperatures and the increase is steeper.
 
-"""
+    """
 
     return pcr.max(1.041, 23.753 * delta_temp_mean / (temp_annual + 273.15))
 
@@ -162,29 +162,29 @@ is exceeded earlier for colder mean temperatures and the increase is steeper.
 def compute_day_length_correction(day_length):
     """
 
-compute_day_length_correction: function that compute the correction for shift \
-between the incoming shortwave radiation during the daylight period (equal to \
-the day length, over which Rs is accumulated) and the moment the relative \
-humidity is at its lowest or the temperature is at its maximum (R@Tmax).
-The correction is adopted and modified after Winslow et al. (2001).
+    compute_day_length_correction: function that compute the correction for shift
+    between the incoming shortwave radiation during the daylight period (equal to
+    the day length, over which Rs is accumulated) and the moment the relative
+    humidity is at its lowest or the temperature is at its maximum (R@Tmax).
+    The correction is adopted and modified after Winslow et al. (2001).
 
-The day length is entered in hours and converted internally to 2 * pi for \
-a duration of 24 hours. The radiation distribution over the day is linearized \
-and centred on 12 AM (noon), when the radiation is the maximum
-The function assumes that the maximum temperature is \
-reached at 3 PM (day length of 0.5 * pi). If the day length is equal to shorter \
-than 6 hours (Rs occurring before or at 3 PM), the correction is limited to 1, \
-if this falls later, more incoming shortwave radiation is received as the \
-duration over the radiation comes in through an atmosphere with less relative \
-humidity and thus can reach the surface more uninterrupted, increases.
+    The day length is entered in hours and converted internally to 2 * pi for
+    a duration of 24 hours. The radiation distribution over the day is linearized
+    and centred on 12 AM (noon), when the radiation is the maximum
+    The function assumes that the maximum temperature is
+    reached at 3 PM (day length of 0.5 * pi). If the day length is equal to shorter
+    than 6 hours (Rs occurring before or at 3 PM), the correction is limited to 1,
+    if this falls later, more incoming shortwave radiation is received as the
+    duration over the radiation comes in through an atmosphere with less relative
+    humidity and thus can reach the surface more uninterrupted, increases.
 
 
-The correction factor rs_rtmax_cor then is computed from:
+    The correction factor rs_rtmax_cor then is computed from:
 
     Rs/R@Tmax = (1 - 0.25 * (D - 0.5 * pi) ** 2 / D ** 2) ** -1
 
-where D is the day length scaled to 2 * pi radians for 24 hours and D cannot \
-be smaller than 0.5 * pi (equivalent to Tmax at 3 PM, so Rs/R@Tmax = 1).
+    where D is the day length scaled to 2 * pi radians for 24 hours and D cannot
+    be smaller than 0.5 * pi (equivalent to Tmax at 3 PM, so Rs/R@Tmax = 1).
 
     Input:
     ======
@@ -197,7 +197,7 @@ be smaller than 0.5 * pi (equivalent to Tmax at 3 PM, so Rs/R@Tmax = 1).
                         which cannot be smaller than unity or larger than 1.164
                         if day_length = 24 hours.
 
-"""
+    """
 
     # convert the day length to radians; cast as a scalar map to always return a map
     dl_rad = pcr.max(6.0, pcr.scalar(day_length)) * 2 * pi / 24
@@ -209,8 +209,8 @@ be smaller than 0.5 * pi (equivalent to Tmax at 3 PM, so Rs/R@Tmax = 1).
 
 def compute_sat_pressure(air_temp):
     """
-compute_sat_pressure: function to compute the saturated vapour pressure from \
-the air temperature.
+    compute_sat_pressure: function to compute the saturated vapour pressure from
+    the air temperature.
 
     Input:
     ======
@@ -220,10 +220,10 @@ the air temperature.
     =======
     esat                :   saturated vapour pressur in [Pa].
 
-The solution is based on Tetens' (1930) relation and distinguishes between \
-air temperatures below and above freezing using the relation by Murray (1967).
+    The solution is based on Tetens' (1930) relation and distinguishes between
+    air temperatures below and above freezing using the relation by Murray (1967).
 
-"""
+    """
     # references:
     # Tetens, O. 1930. Über einige meteorologische Begriffe. Z. Geophys 6: 207-309.
     # Murray, F.W. 1967. On the computation of saturation vapour pressure. J. Applied Meteorology 6: 203-204.
@@ -255,10 +255,10 @@ air temperatures below and above freezing using the relation by Murray (1967).
 def estimate_relative_humidity(t, tdew):
     """
 
-estimate_relative_humidity: function that approximates the relative humidity \
-on a day or at a particular time as the ratio between the saturated vapour \
-pressure at the dewpoint temperature and the temperature at a later moment in \
-time or over the day.
+    estimate_relative_humidity: function that approximates the relative humidity
+    on a day or at a particular time as the ratio between the saturated vapour
+    pressure at the dewpoint temperature and the temperature at a later moment in
+    time or over the day.
 
     Input:
     ======
@@ -275,7 +275,7 @@ time or over the day.
     =======
     relhum:             relative humidity [-]; ratio of esat(tdew) / esat(t).
 
-"""
+    """
 
     return pcr.min(
         1.0,
@@ -287,19 +287,19 @@ time or over the day.
 def compute_solar_declination(day_angle):
     """
 
-compute_solar_declination: function that computes the solar declination \
-as a function of the day angle in radians.
+    compute_solar_declination: function that computes the solar declination
+    as a function of the day angle in radians.
 
-    Input:
-    ======
-    day_angle:          day angle [radians] that expresses the position of the
-                        julian day within the year.
+       Input:
+       ======
+       day_angle:          day angle [radians] that expresses the position of the
+                           julian day within the year.
 
-    Output:
-    =======
-    solar_declination:  solar declination relative to the equator [radians].
+       Output:
+       =======
+       solar_declination:  solar declination relative to the equator [radians].
 
- """
+    """
 
     # solar declination (rad)
     solar_declination = (
@@ -318,19 +318,19 @@ as a function of the day angle in radians.
 def compute_eccentricity(day_angle):
     """
 
-compute_eccentricty: function that computes the eccentricity of the earth's \
-orbit around the sun as a function of the day angle in radians.
+    compute_eccentricty: function that computes the eccentricity of the earth's
+    orbit around the sun as a function of the day angle in radians.
 
-    Input:
-    ======
-    day_angle:          day angle [radians] that expresses the position of the
-                        julian day within the year.
+       Input:
+       ======
+       day_angle:          day angle [radians] that expresses the position of the
+                           julian day within the year.
 
-    Output:
-    =======
-    eccentricity:       eccentricity (ro / r) ** 2 [-].
+       Output:
+       =======
+       eccentricity:       eccentricity (ro / r) ** 2 [-].
 
- """
+    """
 
     # eccentricity (-)
     eccentricity = (
@@ -377,22 +377,22 @@ def compute_day_length(latitude, solar_declination):
 def compute_solar_geometry(latitude, day_angle):
     """
 
-compute_solar_geometry: function that computes the solar declination and the \
-eccentricity as a function of the latitude and day angle in radians.
+    compute_solar_geometry: function that computes the solar declination and the
+    eccentricity as a function of the latitude and day angle in radians.
 
-    Input:
-    ======
-    latitude:           PCRaster field of the latitude of all cells in
-                        radians;
-    day_angle:          day angle [radians] that expresses the position of the
-                        julian day within the year.
+       Input:
+       ======
+       latitude:           PCRaster field of the latitude of all cells in
+                           radians;
+       day_angle:          day angle [radians] that expresses the position of the
+                           julian day within the year.
 
-    Output:
-    =======
-    solar_declination:  solar declination relative to the equator [radians];
-    eccentricity:       eccentricity (ro / r) ** 2 [-].
+       Output:
+       =======
+       solar_declination:  solar declination relative to the equator [radians];
+       eccentricity:       eccentricity (ro / r) ** 2 [-].
 
- """
+    """
 
     solar_declination = compute_solar_declination(day_angle)
 
@@ -406,28 +406,28 @@ def compute_radsw_ext(
 ):
     """
 
-compute_radsw_ext: function that computes the extraterrestrial radiation \
-as a function of the latitude and day angle in radians, in the units of the \
-solar_constant specified.
+    compute_radsw_ext: function that computes the extraterrestrial radiation
+    as a function of the latitude and day angle in radians, in the units of the
+    solar_constant specified.
 
-    Input:
-    ======
-    latitude:           PCRaster field of the latitude of all cells in
-                        radians;
-    solar_declination:  solar declination relative to the equator [radians];
-    eccentricity:       eccentricity (ro / r) ** 2 [-];
-    day_length:         day length [hours];
-    solar_constant:     incoming shortwave radiation from solar radiation,
-                        projected perpendicularly to surface if the earth,
-                        optional input, default value is 118.1 (MJ/m2/day;
-                        equivalent to 341 W/m2).
+      Input:
+      ======
+      latitude:           PCRaster field of the latitude of all cells in
+                          radians;
+      solar_declination:  solar declination relative to the equator [radians];
+      eccentricity:       eccentricity (ro / r) ** 2 [-];
+      day_length:         day length [hours];
+      solar_constant:     incoming shortwave radiation from solar radiation,
+                          projected perpendicularly to surface if the earth,
+                          optional input, default value is 118.1 (MJ/m2/day;
+                          equivalent to 341 W/m2).
 
-    Output:
-    =======
-    radsw_ext:         extraterrestrial shortwave radiation in units of the
-                        solar constant specified.
+      Output:
+      =======
+      radsw_ext:         extraterrestrial shortwave radiation in units of the
+                          solar constant specified.
 
-  """
+    """
 
     radsw_ext = (
         2.0
@@ -449,31 +449,31 @@ solar_constant specified.
 class ShortwaveRadiation:
     """
 
-shortwave_radiation: class that updates on a daily timestep the incoming \
-shortwave radiation in the form of spatial PCRaster maps holding the following \
-variables:
+    shortwave_radiation: class that updates on a daily timestep the incoming
+    shortwave radiation in the form of spatial PCRaster maps holding the following
+    variables:
     - extraterrestrial radiation;
     - actual radiation at the earth's surface.
 
-These quantities are computed on the basis of the following information:
+    These quantities are computed on the basis of the following information:
     - latitude;
     - surface elevation.
     - julian day number within the year;
     - climate variables: precipitation and maximum and minimum temperature on
       a daily basis and mean annual temperature.
 
-The modification from extraterrestrial radiation to cloud-free shortwave \
-radiation and to the actual shortwave radiation contains in total three static \
-transmissivity components for cloud-free skies and two conceptualized factors \
-to represent the course in humidity over the day, that are all available in \
-the class.
+    The modification from extraterrestrial radiation to cloud-free shortwave
+    radiation and to the actual shortwave radiation contains in total three static
+    transmissivity components for cloud-free skies and two conceptualized factors
+    to represent the course in humidity over the day, that are all available in
+    the class.
 
-Units of the output depend on the units of the solar constant, which by default \
-is defined in [MJ/m2/day].
+    Units of the output depend on the units of the solar constant, which by default
+    is defined in [MJ/m2/day].
 
-The computation of the extraterrestrial radiation is based on Dingman's \
-Physical Geography (2015), the conversion to surface shortwave radiation \
-on the VP-RAD model by Winslow et al. (2001):
+    The computation of the extraterrestrial radiation is based on Dingman's
+    Physical Geography (2015), the conversion to surface shortwave radiation
+    on the VP-RAD model by Winslow et al. (2001):
 
     Dingman, S. L. (2015). Physical hydrology. Waveland press.
 
@@ -482,40 +482,40 @@ on the VP-RAD model by Winslow et al. (2001):
     temperature and precipitation data. Ecological Modelling, 143(3), 227-243.
     doi.org/10.1016/S0304-3800(01)00341-6
 
-"""
+    """
 
     def __init__(
         self, latitude, elevation, temp_annual, delta_temp_mean, solar_constant=118.1
     ):
         """
 
-shortwave_radiation.__init__(): function to inintialize this instance of the \
-class shortwave radiation.
+        shortwave_radiation.__init__(): function to inintialize this instance of the
+        class shortwave radiation.
 
-    Input:
-    ======
-    latitude:           PCRaster field of the latitude of all cells in
-                        radians;
-    elevation:          PCRaster field of the surface elevation (DEM)
-                        in metres;
-    temp_annual:        long-term annual mean temperature.
-    delta_temp_mean:    long-term annual mean value of the diurnal difference
-                        between Tmax and Tmin;
-                        Temperature fields are supposed to be scalar
-                        PCRaster maps;
-    solar_constant:     incoming shortwave radiation from solar radiation,
-                        projected perpendicularly to surface if the earth,
-                        optional input, default value is 118.1 (MJ/m2/day;
-                        equivalent to 341 W/m2).
+        Input:
+        ======
+        latitude:           PCRaster field of the latitude of all cells in
+                            radians;
+        elevation:          PCRaster field of the surface elevation (DEM)
+                            in metres;
+        temp_annual:        long-term annual mean temperature.
+        delta_temp_mean:    long-term annual mean value of the diurnal difference
+                            between Tmax and Tmin;
+                            Temperature fields are supposed to be scalar
+                            PCRaster maps;
+        solar_constant:     incoming shortwave radiation from solar radiation,
+                            projected perpendicularly to surface if the earth,
+                            optional input, default value is 118.1 (MJ/m2/day;
+                            equivalent to 341 W/m2).
 
-    Output:
-    =======
-    None:               returns None.
+        Output:
+        =======
+        None:               returns None.
 
-Shortwave radiation computed in this class has the same unit as the solar
-constant (default MJ/m2/day).
+        Shortwave radiation computed in this class has the same unit as the solar
+        constant (default MJ/m2/day).
 
-"""
+        """
 
         # reduction of the transmittance (-) by water vapour in the atmospheric column on a
         # wet day (Winslow et al., 2001), i.e. with precipitation above the threshold
@@ -555,34 +555,34 @@ constant (default MJ/m2/day).
     ):
         """
 
-parameter_initialization: function that sets internally the parameters \
-required to compute the shortwave radiation at the earth surface.
+        parameter_initialization: function that sets internally the parameters
+        required to compute the shortwave radiation at the earth surface.
 
-    Input:
-    ======
-    elevation:          PCRaster field of the surface elevation (DEM)
-                        in metres;
-    temp_annual:        average annual temperature in degC.
+        Input:
+        ======
+        elevation:          PCRaster field of the surface elevation (DEM)
+                            in metres;
+        temp_annual:        average annual temperature in degC.
 
-    Output:
-    =======
-    tau_o,
-    tau_a,
-    tau_v:              transmittance [-] of the air column for
-                        clean, dry air, as affected by atmospheric
-                        aerosols and ozone, and as affected by atmospheric
-                        water vapour;
-                        where P/Po is the correction for atmospheric pressure [-];
-    patm_cor:           correction for atmospheric pressure [-],
-                        relative to the reference value at sea-level and
-                        based on the elevation, z [m];
-    beta:               parameter that scales the influence of the relative
-                        humidity on the shortwave radiation that reaches the
-                        surface [-].
+        Output:
+        =======
+        tau_o,
+        tau_a,
+        tau_v:              transmittance [-] of the air column for
+                            clean, dry air, as affected by atmospheric
+                            aerosols and ozone, and as affected by atmospheric
+                            water vapour;
+                            where P/Po is the correction for atmospheric pressure [-];
+        patm_cor:           correction for atmospheric pressure [-],
+                            relative to the reference value at sea-level and
+                            based on the elevation, z [m];
+        beta:               parameter that scales the influence of the relative
+                            humidity on the shortwave radiation that reaches the
+                            surface [-].
 
-All variables are also set internally
+        All variables are also set internally
 
-"""
+        """
 
         # TODO: make temp_annual dynamic, based on the last 365 days
 
@@ -613,39 +613,39 @@ All variables are also set internally
     ):
         """
 
-update: function that updates the extraterrestrial radiation and the actual \
-shortwave radiation at the earth's surface on a particular day given the \
-precipitation, minimum and maximum daily temperature.
+        update: function that updates the extraterrestrial radiation and the actual
+        shortwave radiation at the earth's surface on a particular day given the
+        precipitation, minimum and maximum daily temperature.
 
-    Input:
-    ======
-    date:                 date of the year, in datetime date or datetime format;
+        Input:
+        ======
+        date:                 date of the year, in datetime date or datetime format;
 
-    prec_daily:           daily precipitation [m waterslice per day];
+        prec_daily:           daily precipitation [m waterslice per day];
 
-    temp_min_daily:       daily minimum temperature [degC];
-    temp_max_daily:       daily maximum temperature [degC];
+        temp_min_daily:       daily minimum temperature [degC];
+        temp_max_daily:       daily maximum temperature [degC];
 
-    temp_avg_daily        daily average temperature [degC];
-                          if None, temp_max_daily will be used as temp_avg_daily
+        temp_avg_daily        daily average temperature [degC];
+                              if None, temp_max_daily will be used as temp_avg_daily
 
-    dew_temperature       daily average dew temperature [degC];
-                          if None, temp_min_daily will be used as dew_temperature
+        dew_temperature       daily average dew temperature [degC];
+                              if None, temp_min_daily will be used as dew_temperature
 
-    extraterrestrial_rad  extraterrestrial shortwave radiation, in the unit of the
-                          solar constant specified, e.g default value of solar constant
-                          is 118.1 MJ/m2/day, equivalent to 341 W/m2;
+        extraterrestrial_rad  extraterrestrial shortwave radiation, in the unit of the
+                              solar constant specified, e.g default value of solar constant
+                              is 118.1 MJ/m2/day, equivalent to 341 W/m2;
 
-    relative_humidity     [1]
+        relative_humidity     [1]
 
-                          all precipitation, temperature and radiation fields supposed
-                          to be spatial scalar PCRaster fields or compatible with this.
+                              all precipitation, temperature and radiation fields supposed
+                              to be spatial scalar PCRaster fields or compatible with this.
 
-    Output:
-    =======
-    None:                 returns None.
+        Output:
+        =======
+        None:                 returns None.
 
-"""
+        """
 
         julian_day = get_julian_day_number(date)
         number_days = 365

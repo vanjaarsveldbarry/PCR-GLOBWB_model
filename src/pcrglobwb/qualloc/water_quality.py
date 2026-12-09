@@ -3,13 +3,9 @@ import logging
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.qualloc.allocation import get_zonal_total
 from pcrglobwb.qualloc.basic_functions import max_dicts, pcr_return_val_div_zero
-from pcrglobwb.qualloc.model_time import (
-    get_weights_from_dates,
-    is_last_day_month,
-    match_date_by_julian_number,
-)
 
 # water quality constituents: variable name in the configuration file as key and
 # variable name in the netCDF file as value; groundwater variables are None as
@@ -118,7 +114,7 @@ class water_quality:
 
                 # dates (months) and their weights
                 dates = getattr(self, f"{var_in}_dates")
-                weights = get_weights_from_dates(dates)
+                weights = bf.get_weights_from_dates(dates)
 
                 # update the long-term total per constituent and source
                 longterm_constituent_quality = getattr(self, var_in)
@@ -163,7 +159,7 @@ class water_quality:
 
                         dates = getattr(self, f"{var_str}_dates")
                         date_index, matched_date, sub_message_str = (
-                            match_date_by_julian_number(date, dates)
+                            bf.match_date_by_julian_number(date, dates)
                         )
 
                         longterm_constituent_quality = getattr(self, var_str)
@@ -207,7 +203,7 @@ class water_quality:
                 setattr(self, key, average)
 
         # update the long-term water quality on the last day of the month
-        if is_last_day_month(date):
+        if bf.is_last_day_month(date):
 
             # number of days in the month
             steps = date.day
@@ -223,8 +219,8 @@ class water_quality:
                     # time step to update the long-term quality (monthly)
                     update_date = datetime.datetime(date.year, date.month, 1)
                     var_dates = getattr(self, f"{var}_dates")
-                    date_index, matched_date, message_str = match_date_by_julian_number(
-                        update_date, var_dates
+                    date_index, matched_date, message_str = (
+                        bf.match_date_by_julian_number(update_date, var_dates)
                     )
 
                     # replace the value of the matched date by the weighted update; if the long-term

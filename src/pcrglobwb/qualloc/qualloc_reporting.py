@@ -278,7 +278,13 @@ class qualloc_reporting:
                 pass
 
         # update the other variables
-        if model_time.report_flags["monthly"]:
+        report_flags = {
+            "daily": True,
+            "monthly": model_time.isLastDayOfMonth(),
+            "yearly": model_time.isLastDayOfYear(),
+        }
+
+        if report_flags["monthly"]:
             for key in self.process_variables:
                 if "daily" not in key and "weekly" not in key and "monthly" not in key:
 
@@ -309,11 +315,13 @@ class qualloc_reporting:
                         )
 
         # report the intervals
-        for time_flag in model_time.report_flags:
+        for time_flag in report_flags:
 
-            if model_time.report_flags[time_flag]:
+            if report_flags[time_flag]:
 
-                logger.info(f"reporting any {time_flag} output for {model_time.date}")
+                logger.info(
+                    f"reporting any {time_flag} output for {model_time.currTimeFull}"
+                )
 
                 for report_interval in self.report_intervals:
                     if time_flag in report_interval:
@@ -386,7 +394,7 @@ class qualloc_reporting:
                             # dates of timed variables
                             if variable_attr.netcdf_is_timed[variablename]:
                                 is_timed = True
-                                dates = [model_time.date]
+                                dates = [model_time.currTimeFull]
                             else:
                                 is_timed = False
                                 dates = None
@@ -402,7 +410,7 @@ class qualloc_reporting:
                             )
 
         # reset the variables
-        for time_flag, time_flag_condition in model_time.report_flags.items():
+        for time_flag, time_flag_condition in report_flags.items():
 
             if time_flag_condition:
                 self.reset_values_at_time(time_flag, time_flag_condition)

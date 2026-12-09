@@ -78,6 +78,10 @@ class ModelTime:
     def fulldate(self):
         return self._fulldate
 
+    @property
+    def currTimeFull(self):
+        return self._currTimeFull
+
     def update(self, timeStepPCR):
         self._timeStepPCR = timeStepPCR
         self._currTime = self._startTime + datetime.timedelta(

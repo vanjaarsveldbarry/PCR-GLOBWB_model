@@ -4,6 +4,7 @@ from copy import deepcopy
 
 import pcraster as pcr
 
+from pcrglobwb.common import basic_functions as bf
 from pcrglobwb.qualloc.allocation import (
     allocate_demand_to_availability_with_options,
     allocate_withdrawals_to_demand_with_options,
@@ -16,11 +17,6 @@ from pcrglobwb.qualloc.basic_functions import (
     max_dicts,
     pcr_get_statistics,
     pcr_return_val_div_zero,
-)
-from pcrglobwb.qualloc.model_time import (
-    get_weights_from_dates,
-    is_last_day_month,
-    match_date_by_julian_number,
 )
 
 logger = logging.getLogger(__name__)
@@ -702,21 +698,21 @@ total_return_flow_ini                      : total return flow [m3/day]
         # annual weighted averages, with the dates as keys
 
         # long-term total groundwater availability (storage, m at the end of the time step)
-        weights = get_weights_from_dates(self.groundwater_longterm_storage_dates)
+        weights = bf.get_weights_from_dates(self.groundwater_longterm_storage_dates)
         self.groundwater_total_storage = sum(
             weights[date] * self.groundwater_longterm_storage[date]
             for date in self.groundwater_longterm_storage_dates
         )
 
         # long-term total surface water availability (discharge, m3/s)
-        weights = get_weights_from_dates(self.surfacewater_longterm_discharge_dates)
+        weights = bf.get_weights_from_dates(self.surfacewater_longterm_discharge_dates)
         self.surfacewater_total_discharge = sum(
             weights[date] * self.surfacewater_longterm_discharge[date]
             for date in self.surfacewater_longterm_discharge_dates
         )
 
         # long-term total surface water availability (runoff, m/day)
-        weights = get_weights_from_dates(self.surfacewater_longterm_runoff_dates)
+        weights = bf.get_weights_from_dates(self.surfacewater_longterm_runoff_dates)
         self.surfacewater_total_runoff = sum(
             weights[date] * self.surfacewater_longterm_runoff[date]
             for date in self.surfacewater_longterm_runoff_dates
@@ -733,7 +729,7 @@ total_return_flow_ini                      : total return flow [m3/day]
         for sector_name in self.sector_names:
             var_value = getattr(self, f"gross_demand_longterm_{sector_name}")
             var_dates = getattr(self, f"gross_demand_longterm_{sector_name}_dates")
-            weights = get_weights_from_dates(var_dates)
+            weights = bf.get_weights_from_dates(var_dates)
             setattr(
                 self,
                 f"gross_demand_total_{sector_name}",
@@ -857,7 +853,7 @@ total_return_flow_ini                      : total return flow [m3/day]
             # groundwater and surface water availability for the matching date
 
             # groundwater storage (m per day)
-            date_index, matched_date, sub_message_str = match_date_by_julian_number(
+            date_index, matched_date, sub_message_str = bf.match_date_by_julian_number(
                 date, self.groundwater_longterm_storage_dates
             )
             groundwater_storage = self.groundwater_longterm_storage[matched_date]
@@ -865,12 +861,12 @@ total_return_flow_ini                      : total return flow [m3/day]
             message_str = f"{message_str}\n{sub_message_str}"
 
             # surface water discharge (m3/s) and runoff (m/day)
-            date_index, matched_date, sub_message_str = match_date_by_julian_number(
+            date_index, matched_date, sub_message_str = bf.match_date_by_julian_number(
                 date, self.surfacewater_longterm_discharge_dates
             )
             surfacewater_discharge = self.surfacewater_longterm_discharge[matched_date]
 
-            date_index, matched_date, sub_message_str = match_date_by_julian_number(
+            date_index, matched_date, sub_message_str = bf.match_date_by_julian_number(
                 date, self.surfacewater_longterm_runoff_dates
             )
             surfacewater_runoff = self.surfacewater_longterm_runoff[matched_date]
@@ -1025,8 +1021,8 @@ total_return_flow_ini                      : total return flow [m3/day]
                 var_value = getattr(self, f"gross_demand_longterm_{sector_name}")
                 var_dates = getattr(self, f"gross_demand_longterm_{sector_name}_dates")
 
-                date_index, matched_date, sub_message_str = match_date_by_julian_number(
-                    date, var_dates
+                date_index, matched_date, sub_message_str = (
+                    bf.match_date_by_julian_number(date, var_dates)
                 )
                 gross_demand_per_sector[sector_name] += var_value[matched_date]
 
@@ -2779,7 +2775,7 @@ total_return_flow_ini                      : total return flow [m3/day]
         self.average_surfacewater_runoff += surfacewater_runoff
 
         # update the long-term variables on the last day of the month
-        if is_last_day_month(date):
+        if bf.is_last_day_month(date):
 
             # number of days in the month
             steps = date.day
@@ -2792,7 +2788,7 @@ total_return_flow_ini                      : total return flow [m3/day]
             self.average_surfacewater_runoff /= steps
 
             # groundwater storage
-            date_index, matched_date, message_str = match_date_by_julian_number(
+            date_index, matched_date, message_str = bf.match_date_by_julian_number(
                 update_date, self.groundwater_longterm_storage_dates
             )
 
@@ -2820,7 +2816,7 @@ total_return_flow_ini                      : total return flow [m3/day]
             )
 
             # surface water discharge (monthly)
-            date_index, matched_date, message_str = match_date_by_julian_number(
+            date_index, matched_date, message_str = bf.match_date_by_julian_number(
                 update_date, self.surfacewater_longterm_discharge_dates
             )
 
@@ -2849,7 +2845,7 @@ total_return_flow_ini                      : total return flow [m3/day]
             )
 
             # surface water runoff (monthly)
-            date_index, matched_date, message_str = match_date_by_julian_number(
+            date_index, matched_date, message_str = bf.match_date_by_julian_number(
                 update_date, self.surfacewater_longterm_runoff_dates
             )
 
@@ -2894,7 +2890,7 @@ total_return_flow_ini                      : total return flow [m3/day]
             )
 
         # update the long-term variables on the last day of the month
-        if is_last_day_month(date):
+        if bf.is_last_day_month(date):
 
             # number of days in the month
             steps = date.day
@@ -2908,7 +2904,7 @@ total_return_flow_ini                      : total return flow [m3/day]
                 var_weight = getattr(self, f"{sector_name}_update_weight")
 
                 update_date = datetime.datetime(date.year, date.month, 1)
-                date_index, matched_date, message_str = match_date_by_julian_number(
+                date_index, matched_date, message_str = bf.match_date_by_julian_number(
                     update_date, var_dates
                 )
 
@@ -2949,7 +2945,7 @@ total_return_flow_ini                      : total return flow [m3/day]
         """
 
         # update the long-term variables on the last day of the month
-        if is_last_day_month(date):
+        if bf.is_last_day_month(date):
 
             # groundwater
             if self.pumping_capacity_flag["groundwater"]:
@@ -2961,7 +2957,7 @@ total_return_flow_ini                      : total return flow [m3/day]
                 # time step to update the groundwater potential withdrawal (monthly), matching
                 # groundwater_longterm_avail_dates
                 update_date = datetime.datetime(date.year, date.month, 1)
-                date_index, matched_date, message_str = match_date_by_julian_number(
+                date_index, matched_date, message_str = bf.match_date_by_julian_number(
                     update_date, self.groundwater_longterm_pot_withdrawal_dates
                 )
 
@@ -3000,7 +2996,7 @@ total_return_flow_ini                      : total return flow [m3/day]
                 # time step to update the surface water potential withdrawal (monthly), matching
                 # groundwater_longterm_avail_dates
                 update_date = datetime.datetime(date.year, date.month, 1)
-                date_index, matched_date, message_str = match_date_by_julian_number(
+                date_index, matched_date, message_str = bf.match_date_by_julian_number(
                     update_date, self.surfacewater_longterm_pot_withdrawal_dates
                 )
 

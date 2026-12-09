@@ -1,5 +1,4 @@
 import argparse
-import glob
 import logging
 import logging.handlers
 import os
@@ -107,6 +106,20 @@ def start_file_logging(config, buffer, debug):
     logger.info(f"The system arguments for this run: {sys.argv}")
 
 
+def backup_scripts(source_dir, target_dir):
+    def ignore(directory, names):
+        return [
+            name
+            for name in names
+            if name == "__pycache__"
+            or not (
+                name.endswith(".py") or os.path.isdir(os.path.join(directory, name))
+            )
+        ]
+
+    shutil.copytree(source_dir, target_dir, ignore=ignore, dirs_exist_ok=True)
+
+
 def main():
 
     args = parse_args()
@@ -130,11 +143,7 @@ def main():
                 shutil.rmtree(path)
             os.makedirs(path)
 
-        # TODO: subfolders are not copied
-        for filename in glob.glob(
-            os.path.join(configuration.starting_directory, "*.py")
-        ):
-            shutil.copy(filename, configuration.scriptDir)
+        backup_scripts(configuration.starting_directory, configuration.scriptDir)
 
     # all pcr.report files are written to the working directory
     os.chdir(configuration.mapsDir)

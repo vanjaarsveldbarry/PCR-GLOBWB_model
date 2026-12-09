@@ -108,6 +108,34 @@ class PCRGlobWB:
                 outputDirectory,
             )
 
+        if self.landSurface.using_qualloc:
+            qualloc = self.landSurface.qualloc_model
+            for module, states in state["qualloc"].items():
+                # constant zero when water quality is not evaluated, and not read on a
+                # restart
+                if (
+                    module == "water_quality"
+                    and not qualloc.model_flags["water_quality_flag"]
+                ):
+                    continue
+                for variable, value in states.items():
+                    # monthly states as <name>_month<MM>_<date>.map, so that <name>_ini
+                    # can point at <name>_month{month}_<date>.map
+                    if isinstance(value, dict):
+                        for state_date, map in value.items():
+                            vos.writePCRmapToDir(
+                                map,
+                                f"{variable}_month{state_date.month:02d}_"
+                                f"{specific_date_string}.map",
+                                outputDirectory,
+                            )
+                    else:
+                        vos.writePCRmapToDir(
+                            value,
+                            f"{variable}_{specific_date_string}.map",
+                            outputDirectory,
+                        )
+
     # TODO: implement
 
     def report_summary(
@@ -324,6 +352,14 @@ class PCRGlobWB:
         result["groundwater"] = self.groundwater.getState()
         result["routing"] = self.routing.getState()
 
+        # not under "landSurface": dumpState writes every entry there as a PCRaster map
+        if self.landSurface.using_qualloc:
+            qualloc = self.landSurface.qualloc_model
+            result["qualloc"] = {
+                "water_management": qualloc.water_management.get_final_conditions(),
+                "water_quality": qualloc.water_quality.get_final_conditions(),
+            }
+
         return result
 
     def getPseudoState(self):
@@ -351,6 +387,21 @@ class PCRGlobWB:
 
         result["routing"] = self.routing.getState()
         result["routing"].update(self.routing.getPseudoState())
+
+        if self.landSurface.using_qualloc:
+            qualloc = self.landSurface.qualloc_model
+            modules = {"water_management": qualloc.water_management}
+            # water quality states are constant zero when not evaluated
+            if qualloc.model_flags["water_quality_flag"]:
+                modules["water_quality"] = qualloc.water_quality
+            # copies: QUAlloc updates its monthly state dictionaries in place
+            result["qualloc"] = {
+                name: {
+                    variable: dict(value) if isinstance(value, dict) else value
+                    for variable, value in module.get_final_conditions().items()
+                }
+                for name, module in modules.items()
+            }
 
         return result
 

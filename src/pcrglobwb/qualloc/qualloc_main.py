@@ -97,7 +97,6 @@ class qualloc_model:
         self.wm_options = iniItems.waterManagementOptions
         self.wq_options = iniItems.waterQualityOptions
         self.inputpath = iniItems.globalOptions["inputDir"]
-        self.statespath = iniItems.endStateDir
         self.landmask = landmask
         self.cellarea = cellarea
 
@@ -199,6 +198,15 @@ as {date: field} for the state dates.
         self.state_dates = [
             datetime.datetime(self.start_date.year, month, 1) for month in range(1, 13)
         ]
+
+        # states handed over by a previous spin-up cycle are keyed by that cycle's dates
+        for states in self.initial_conditions.values():
+            for name, value in states.items():
+                if isinstance(value, dict):
+                    by_month = {date.month: field for date, field in value.items()}
+                    states[name] = {
+                        date: by_month[date.month] for date in self.state_dates
+                    }
 
         # surface water channel properties for the long-term availability; these differ from PCR-GLOBWB
         # clamps and derives the channel length differently
@@ -1083,63 +1091,3 @@ as {date: field} for the state dates.
         self.water_management.water_quality.update_annual_water_quality(
             source_names=self.water_management.source_names
         )
-
-        # write the final states as the new initial conditions
-        logger.info(f"last day of year {model_time.year}: writing states")
-
-        self.update_initial_conditions(model_time.currTimeFull)
-        self.report_initial_conditions(model_time.currTimeFull)
-
-    def update_initial_conditions(self, date):
-        """
-        update_initial_conditions: function that updates the initial conditions from \
-        the different modules that are required to start with a warm state.
-        Returns None
-        """
-
-        for module_name in self.modules:
-
-            # first get the states of the present module
-            if module_name != "water_quality":
-                state_info = getattr(self, module_name).get_final_conditions()
-            else:
-                state_info = self.water_management.water_quality.get_final_conditions()
-
-            if module_name not in self.initial_conditions:
-                self.initial_conditions[module_name] = {}
-
-            for key, value in state_info.items():
-                self.initial_conditions[module_name][key] = value
-
-        logger.info(f"Initial conditions updated for {date}")
-
-    def report_initial_conditions(self, date):
-        """
-report_initial_conditions: writes the states as PCRaster maps to the end-state \
-directory, named <name>_<date>.map or, for monthly states, \
-<name>_month<MM>_<date>.map so that <name>_ini can point at \
-<name>_month{month}_<date>.map.
-"""
-
-        date_str = f"{date:%Y-%m-%d}"
-        for module_name, states in self.initial_conditions.items():
-            # constant zero when water quality is not evaluated, and not read on a restart
-            if (
-                module_name == "water_quality"
-                and not self.model_flags["water_quality_flag"]
-            ):
-                continue
-            for name, value in states.items():
-                if isinstance(value, dict):
-                    for state_date, field in value.items():
-                        vos.writePCRmapToDir(
-                            field,
-                            f"{name}_month{state_date.month:02d}_{date_str}.map",
-                            self.statespath,
-                        )
-                else:
-                    vos.writePCRmapToDir(
-                        value, f"{name}_{date_str}.map", self.statespath
-                    )
-
-        logger.info(f"Reported initial conditions for {date}")

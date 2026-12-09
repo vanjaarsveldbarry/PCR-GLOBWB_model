@@ -696,10 +696,10 @@ class WaterManagement:
                 desalinationWaterUse = pcr.ifthen(
                     self.landmask,
                     pcr.cover(
-                        vos.netcdf2PCRobjClone(
+                        vos.readPCRmapClone(
                             self.desalinationWaterFile,
-                            "automatic",
-                            currTimeStep.fulldate,
+                            varName="automatic",
+                            dateInput=currTimeStep.fulldate,
                             useDoy="monthly",
                         ),
                         0.0,
@@ -993,10 +993,10 @@ class WaterManagement:
             logger.debug("Total groundwater abstraction capped by pumping capacity")
             if currTimeStep.doy == 1 or currTimeStep.timeStepPCR == 1:
 
-                self.groundwater_pumping_region_ids = vos.netcdf2PCRobjClone(
+                self.groundwater_pumping_region_ids = vos.readPCRmapClone(
                     groundwater.pumpingCapacityNC,
-                    "region_ids",
-                    currTimeStep.fulldate,
+                    varName="region_ids",
+                    dateInput=currTimeStep.fulldate,
                     useDoy="yearly",
                 )
 
@@ -1015,10 +1015,10 @@ class WaterManagement:
                 self.regionalAnnualGroundwaterAbstractionLimit = pcr.ifthen(
                     self.landmask,
                     pcr.cover(
-                        vos.netcdf2PCRobjClone(
+                        vos.readPCRmapClone(
                             groundwater.pumpingCapacityNC,
-                            "regional_pumping_limit",
-                            currTimeStep.fulldate,
+                            varName="regional_pumping_limit",
+                            dateInput=currTimeStep.fulldate,
                             useDoy="yearly",
                         ),
                         0.0,

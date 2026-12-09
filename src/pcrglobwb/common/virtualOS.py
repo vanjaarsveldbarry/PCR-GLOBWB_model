@@ -26,9 +26,6 @@ MV = 1e20
 # netCDF file suffixes that can be used
 netcdf_suffixes = (".nc4", ".nc")
 
-# maximum number of tries for reading files
-max_num_of_tries = 5
-
 
 def readUpstreamDischarge(
     ncFile,
@@ -370,42 +367,10 @@ def checkVariableInNC(ncFile, varName):
     return varName in f.variables
 
 
-def netcdf2PCRobjCloneWithoutTime(
-    ncFile,
-    varName,
-    LatitudeLongitude=True,
-    specificFillValue=None,
-    absolutePath=None,
-):
-
-    for attempt in range(1, max_num_of_tries + 1):
-        try:
-            return singleTryNetcdf2PCRobjCloneWithoutTime(
-                ncFile, varName, LatitudeLongitude, specificFillValue, absolutePath
-            )
-        except Exception as e:
-            if attempt == max_num_of_tries:
-                raise
-            logger.warning(
-                f"Re-try {attempt}/{max_num_of_tries} to read file {ncFile}: {e}"
-            )
-
-
-def singleTryNetcdf2PCRobjCloneWithoutTime(
-    ncFile,
-    varName,
-    LatitudeLongitude=True,
-    specificFillValue=None,
-    absolutePath=None,
-):
-
-    if absolutePath is not None:
-        ncFile = bf.getFullPath(ncFile, absolutePath)
-
+def _netcdf2PCRWithoutTime(f, ncFile, varName, LatitudeLongitude, specificFillValue):
     # EHS (19 Apr 2013): convert a netCDF (tss) file to a PCRaster map with clone checking;
     # only works for square cells and if cellsizeClone <= cellsizeInput
 
-    f = nc.Dataset(ncFile)
     varName = str(varName)
 
     if varName == "automatic":
@@ -474,55 +439,14 @@ def singleTryNetcdf2PCRobjCloneWithoutTime(
             fill_value,
         )
 
-    f.close()
-
     return outPCR
 
 
-def netcdf2PCRobjClone(
-    ncFile,
-    varName="automatic",
-    dateInput=None,
-    useDoy=None,
-    LatitudeLongitude=True,
-    specificFillValue=None,
-):
-
-    for attempt in range(1, max_num_of_tries + 1):
-        try:
-            return singleTryNetcdf2PCRobjClone(
-                ncFile,
-                varName,
-                dateInput,
-                useDoy,
-                LatitudeLongitude,
-                specificFillValue,
-            )
-        except Exception as e:
-            if attempt == max_num_of_tries:
-                raise
-            logger.warning(
-                f"Re-try {attempt}/{max_num_of_tries} to read file {ncFile}: {e}"
-            )
-
-
-def singleTryNetcdf2PCRobjClone(
-    ncFile,
-    varName="automatic",
-    dateInput=None,
-    useDoy=None,
-    LatitudeLongitude=True,
-    specificFillValue=None,
+def _netcdf2PCRWithTime(
+    f, ncFile, varName, dateInput, useDoy, LatitudeLongitude, specificFillValue
 ):
     # EHS (19 Apr 2013): convert a netCDF (tss) file to a PCRaster map with clone checking;
     # only works for square cells and if cellsizeClone <= cellsizeInput
-
-    if ncFile in filecache:
-        f = filecache[ncFile]
-
-    else:
-        f = nc.Dataset(ncFile)
-        filecache[ncFile] = f
 
     varName = str(varName)
 
@@ -726,67 +650,52 @@ def readPCRmapClone(
     isLddMap=False,
     cover=None,
     isNomMap=False,
+    varName="automatic",
+    dateInput=None,
+    useDoy=None,
+    LatitudeLongitude=True,
+    specificFillValue=None,
 ):
-
-    for attempt in range(1, max_num_of_tries + 1):
-        try:
-            return singleTryReadPCRmapClone(v, absolutePath, isLddMap, cover, isNomMap)
-        except Exception as e:
-            if attempt == max_num_of_tries:
-                raise
-            logger.warning(
-                f"Re-try {attempt}/{max_num_of_tries} to read file/value {v}: {e}"
-            )
-
-
-def singleTryReadPCRmapClone(
-    v,
-    absolutePath=None,
-    isLddMap=False,
-    cover=None,
-    isNomMap=False,
-):
-    # v: input map file name or value; if the input map and the clone have different
-    # grids, the map is resampled
+    # v: a number, a PCRaster map or a netCDF file; maps on another grid than the clone are resampled
     logger.debug(f"read file/value: {v}")
 
-    if v == "None":
+    if v is None or v == "None":
+        return None
 
-        PCRmap = None
+    if isinstance(v, (int, float)):
+        PCRmap = pcr.spatial(pcr.scalar(float(v)))
 
-    elif not re.match(r"[0-9.-]*$", v):
+    elif v.endswith(netcdf_suffixes):
         if absolutePath is not None:
             v = bf.getFullPath(v, absolutePath)
+        logger.debug(f"read netcdf file: {v}")
 
-        this_is_a_netcdf_file = False
-        if v.endswith(".nc") or v.endswith(".nc4"):
-            this_is_a_netcdf_file = True
-
-        if this_is_a_netcdf_file:
-
-            logger.debug(f"read netcdf file: {v}")
-
-            if checkVariableInNC(v, "time"):
-                PCRmap = netcdf2PCRobjClone(
-                    ncFile=v,
-                    varName="automatic",
-                    dateInput=None,
-                    useDoy=None,
-                )
-            else:
-                PCRmap = netcdf2PCRobjCloneWithoutTime(ncFile=v, varName="automatic")
-
+        f = filecache.get(v)
+        opened_here = f is None
+        if opened_here:
+            f = nc.Dataset(v)
+        if "time" in f.variables:
+            filecache[v] = f
+            PCRmap = _netcdf2PCRWithTime(
+                f, v, varName, dateInput, useDoy, LatitudeLongitude, specificFillValue
+            )
         else:
+            PCRmap = _netcdf2PCRWithoutTime(
+                f, v, varName, LatitudeLongitude, specificFillValue
+            )
+            if opened_here:
+                f.close()
 
-            # PCRaster format
-
-            sameClone = isSameClone(getPCRasterGridAttributes(v))
-            if sameClone:
-                PCRmap = pcr.readmap(v)
-            else:
-                PCRmap = gdalwarpPCR(v, isLddMap, isNomMap)
-    else:
+    elif re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?", v):
         PCRmap = pcr.spatial(pcr.scalar(float(v)))
+
+    else:
+        if absolutePath is not None:
+            v = bf.getFullPath(v, absolutePath)
+        if isSameClone(getPCRasterGridAttributes(v)):
+            PCRmap = pcr.readmap(v)
+        else:
+            PCRmap = gdalwarpPCR(v, isLddMap, isNomMap)
 
     # make sure the values have the correct type
     if isLddMap:

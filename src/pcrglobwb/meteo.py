@@ -1043,7 +1043,7 @@ class Meteo:
             self.precipitation = pcr.max(0.0, self.precipitation)
 
         else:
-            preSlope = 0.001 * vos.netcdf2PCRobjClone(
+            preSlope = 0.001 * vos.readPCRmapClone(
                 self.precipLapseRateNC,
                 dateInput=currTimeStep.month,
                 useDoy="Yes",
@@ -1052,7 +1052,7 @@ class Meteo:
             preSlope = pcr.cover(preSlope, 0.0)
             preSlope = pcr.max(0.0, preSlope)
 
-            preCriteria = vos.netcdf2PCRobjClone(
+            preCriteria = vos.readPCRmapClone(
                 self.precipitCorrelNC,
                 dateInput=currTimeStep.month,
                 useDoy="Yes",
@@ -1111,7 +1111,7 @@ class Meteo:
             self.temperature = self.temperature + factor
 
         else:
-            tmpSlope = 1.000 * vos.netcdf2PCRobjClone(
+            tmpSlope = 1.000 * vos.readPCRmapClone(
                 self.temperLapseRateNC,
                 dateInput=currTimeStep.month,
                 useDoy="Yes",
@@ -1119,7 +1119,7 @@ class Meteo:
             )
             # must be negative
             tmpSlope = pcr.min(0.0, tmpSlope)
-            tmpCriteria = vos.netcdf2PCRobjClone(
+            tmpCriteria = vos.readPCRmapClone(
                 self.temperatCorrelNC,
                 dateInput=currTimeStep.month,
                 useDoy="Yes",
@@ -1154,7 +1154,7 @@ class Meteo:
 
         # TODO: add CorrelationCriteria to the config file
 
-        tmpSlope = 1.000 * vos.netcdf2PCRobjClone(
+        tmpSlope = 1.000 * vos.readPCRmapClone(
             self.temperLapseRateNC,
             dateInput=currTimeStep.month,
             useDoy="Yes",
@@ -1162,7 +1162,7 @@ class Meteo:
         )
         # must be negative
         tmpSlope = pcr.min(0.0, tmpSlope)
-        tmpCriteria = vos.netcdf2PCRobjClone(
+        tmpCriteria = vos.readPCRmapClone(
             self.temperatCorrelNC,
             dateInput=currTimeStep.month,
             useDoy="Yes",
@@ -1278,10 +1278,10 @@ class Meteo:
             )
 
         else:
-            self.precipitation = vos.netcdf2PCRobjClone(
+            self.precipitation = vos.readPCRmapClone(
                 netcdf_file_name,
-                "automatic",
-                str(currTimeStep.fulldate),
+                varName="automatic",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy=method_for_time_index,
                 LatitudeLongitude=True,
             )
@@ -1334,10 +1334,10 @@ class Meteo:
             )
 
         else:
-            self.temperature = vos.netcdf2PCRobjClone(
+            self.temperature = vos.readPCRmapClone(
                 netcdf_file_name,
-                "automatic",
-                str(currTimeStep.fulldate),
+                varName="automatic",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy=method_for_time_index,
                 LatitudeLongitude=True,
             )
@@ -1390,10 +1390,10 @@ class Meteo:
                 )
 
             else:
-                self.referencePotET = vos.netcdf2PCRobjClone(
+                self.referencePotET = vos.readPCRmapClone(
                     netcdf_file_name,
-                    "automatic",
-                    str(currTimeStep.fulldate),
+                    varName="automatic",
+                    dateInput=str(currTimeStep.fulldate),
                     useDoy=method_for_time_index,
                     LatitudeLongitude=True,
                 )
@@ -1418,8 +1418,8 @@ class Meteo:
                 netcdf_file_name = bf.getFullPath(
                     self.iniItems.meteoOptions[meteo_var_name], self.inputDir
                 )
-                vars(self)[meteo_var_name] = vos.netcdf2PCRobjClone(
-                    ncFile=netcdf_file_name,
+                vars(self)[meteo_var_name] = vos.readPCRmapClone(
+                    netcdf_file_name,
                     varName="automatic",
                     dateInput=str(currTimeStep.fulldate),
                     useDoy=method_for_time_index,

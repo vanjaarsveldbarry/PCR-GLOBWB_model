@@ -48,8 +48,8 @@ class IndustryWaterDemand:
                     self.industryGrossDemand = pcr.max(
                         0.0,
                         pcr.cover(
-                            vos.netcdf2PCRobjClone(
-                                ncFile=self.industryWaterDemandFile,
+                            vos.readPCRmapClone(
+                                self.industryWaterDemandFile,
                                 varName="industryGrossDemand",
                                 dateInput=currTimeStep.fulldate,
                                 useDoy="monthly",
@@ -61,8 +61,8 @@ class IndustryWaterDemand:
                     self.industryNettoDemand = pcr.max(
                         0.0,
                         pcr.cover(
-                            vos.netcdf2PCRobjClone(
-                                ncFile=self.industryWaterDemandFile,
+                            vos.readPCRmapClone(
+                                self.industryWaterDemandFile,
                                 varName="industryNettoDemand",
                                 dateInput=currTimeStep.fulldate,
                                 useDoy="monthly",

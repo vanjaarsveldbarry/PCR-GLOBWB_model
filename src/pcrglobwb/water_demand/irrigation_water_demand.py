@@ -1,5 +1,4 @@
 import logging
-import os
 
 import pcraster as pcr
 
@@ -70,32 +69,12 @@ class IrrigationWaterDemand:
 
     def get_irrigation_efficiency(self, currTimeStep):
         # irrigation efficiency map (%); TODO: use a time series of efficiency (historical technological development)
-        # PCRaster map
-        if self.ini_items_for_irrigation_efficiency.endswith(".map"):
-            self.irrigationEfficiency = vos.readPCRmapClone(
-                self.ini_items_for_irrigation_efficiency,
-                self.inputDir,
-            )
-        # netCDF file
-        elif "nc" in os.path.splitext(self.ini_items_for_irrigation_efficiency)[1]:
-            ncFileIn = bf.getFullPath(
-                self.ini_items_for_irrigation_efficiency, self.inputDir
-            )
-            if vos.checkVariableInNC(ncFileIn, "time"):
-                self.irrigationEfficiency = vos.netcdf2PCRobjClone(
-                    ncFileIn,
-                    "automatic",
-                    currTimeStep,
-                    useDoy="yearly",
-                )
-            else:
-                logger.info(f"{ncFileIn}: no time dimension, using constant values")
-                self.irrigationEfficiency = vos.netcdf2PCRobjCloneWithoutTime(
-                    ncFileIn, "automatic"
-                )
-        else:
-            # constant value
-            self.irrigationEfficiency = float(self.ini_items_for_irrigation_efficiency)
+        self.irrigationEfficiency = vos.readPCRmapClone(
+            self.ini_items_for_irrigation_efficiency,
+            absolutePath=self.inputDir,
+            dateInput=currTimeStep,
+            useDoy="yearly",
+        )
 
         extrapolate = True
         if (
@@ -112,15 +91,11 @@ class IrrigationWaterDemand:
                 min(pcr.clone().nrRows(), pcr.clone().nrCols())
                 * pcr.clone().cellSize(),
             )
-            if (
-                isinstance(self.irrigationEfficiency, pcr.Field)
-                and self.irrigationEfficiency.isSpatial()
-            ):
-                self.irrigationEfficiency = bf.fillWithWindowAverage(
-                    self.irrigationEfficiency,
-                    [window_size] * 5 + [0.75, 1.00, 1.50],
-                    self.landmask,
-                )
+            self.irrigationEfficiency = bf.fillWithWindowAverage(
+                self.irrigationEfficiency,
+                [window_size] * 5 + [0.75, 1.00, 1.50],
+                self.landmask,
+            )
 
         self.irrigationEfficiency = pcr.cover(self.irrigationEfficiency, 1.0)
         self.irrigationEfficiency = pcr.max(0.1, self.irrigationEfficiency)

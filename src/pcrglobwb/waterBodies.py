@@ -105,10 +105,10 @@ class WaterBodies:
         self.fracWat = pcr.spatial(pcr.scalar(0.0))
 
         if self.useNetCDF:
-            self.fracWat = vos.netcdf2PCRobjClone(
+            self.fracWat = vos.readPCRmapClone(
                 self.ncFileInp,
-                "fracWaterInp",
-                date_used,
+                varName="fracWaterInp",
+                dateInput=date_used,
                 useDoy="yearly",
             )
         else:
@@ -127,10 +127,10 @@ class WaterBodies:
         self.waterBodyArea = pcr.spatial(pcr.scalar(0.0))
 
         if self.useNetCDF:
-            self.waterBodyIds = vos.netcdf2PCRobjClone(
+            self.waterBodyIds = vos.readPCRmapClone(
                 self.ncFileInp,
-                "waterBodyIds",
-                date_used,
+                varName="waterBodyIds",
+                dateInput=date_used,
                 useDoy="yearly",
             )
         else:
@@ -178,10 +178,10 @@ class WaterBodies:
             resSfArea = (
                 1000.0
                 * 1000.0
-                * vos.netcdf2PCRobjClone(
+                * vos.readPCRmapClone(
                     self.ncFileInp,
-                    "resSfAreaInp",
-                    date_used,
+                    varName="resSfAreaInp",
+                    dateInput=date_used,
                     useDoy="yearly",
                 )
             )
@@ -220,10 +220,10 @@ class WaterBodies:
         self.waterBodyTyp = pcr.nominal(0)
 
         if self.useNetCDF:
-            self.waterBodyTyp = vos.netcdf2PCRobjClone(
+            self.waterBodyTyp = vos.readPCRmapClone(
                 self.ncFileInp,
-                "waterBodyTyp",
-                date_used,
+                varName="waterBodyTyp",
+                dateInput=date_used,
                 useDoy="yearly",
             )
         else:
@@ -268,10 +268,10 @@ class WaterBodies:
             self.resMaxCap = (
                 1000.0
                 * 1000.0
-                * vos.netcdf2PCRobjClone(
+                * vos.readPCRmapClone(
                     self.ncFileInp,
-                    "resMaxCapInp",
-                    date_used,
+                    varName="resMaxCapInp",
+                    dateInput=date_used,
                     useDoy="yearly",
                 )
             )

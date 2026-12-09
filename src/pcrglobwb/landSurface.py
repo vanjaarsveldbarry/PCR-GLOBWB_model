@@ -827,10 +827,10 @@ class LandSurface:
         else:
             if routing.includeWaterBodies:
                 if routing.WaterBodies.useNetCDF:
-                    routing.WaterBodies.fracWat = vos.netcdf2PCRobjClone(
+                    routing.WaterBodies.fracWat = vos.readPCRmapClone(
                         routing.WaterBodies.ncFileInp,
-                        "fracWaterInp",
-                        currTimeStep.fulldate,
+                        varName="fracWaterInp",
+                        dateInput=currTimeStep.fulldate,
                         useDoy="yearly",
                     )
                 else:
@@ -845,10 +845,10 @@ class LandSurface:
                         routing.WaterBodies.fracWat = pcr.spatial(pcr.scalar(0.0))
             else:
                 if routing.WaterBodies.useNetCDF:
-                    routing.WaterBodies.fracWat = vos.netcdf2PCRobjClone(
+                    routing.WaterBodies.fracWat = vos.readPCRmapClone(
                         routing.WaterBodies.ncFileInp,
-                        "fracWaterInp",
-                        currTimeStep.fulldate,
+                        varName="fracWaterInp",
+                        dateInput=currTimeStep.fulldate,
                         useDoy="yearly",
                     )
                 else:
@@ -1020,10 +1020,10 @@ class LandSurface:
             fulldateInString = f"{yearInString}-01-01"
             # (m2; the input file is in hectare)
             self.irrigationArea = 10000.0 * pcr.cover(
-                vos.netcdf2PCRobjClone(
+                vos.readPCRmapClone(
                     self.dynamicIrrigationAreaFile,
-                    "irrigationArea",
-                    fulldateInString,
+                    varName="irrigationArea",
+                    dateInput=fulldateInString,
                     useDoy="yearly",
                 ),
                 0.0,

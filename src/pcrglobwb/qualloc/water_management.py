@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pcraster as pcr
 
-from qualloc.allocation import (
+from pcrglobwb.qualloc.allocation import (
     allocate_demand_to_availability_with_options,
     allocate_withdrawals_to_demand_with_options,
     get_key,
@@ -12,12 +12,12 @@ from qualloc.allocation import (
     get_zonal_total,
     obtain_allocation_ratio,
 )
-from qualloc.basic_functions import (
+from pcrglobwb.qualloc.basic_functions import (
     max_dicts,
     pcr_get_statistics,
     pcr_return_val_div_zero,
 )
-from qualloc.model_time import (
+from pcrglobwb.qualloc.model_time import (
     get_weights_from_dates,
     is_last_day_month,
     match_date_by_julian_number,

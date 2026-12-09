@@ -3,8 +3,8 @@ import os
 
 import pcraster as pcr
 
-from qualloc.netCDF_recipes import netCDF_file_info
-from qualloc.spatialDataSet2PCR import (
+from pcrglobwb.qualloc.netCDF_recipes import netCDF_file_info
+from pcrglobwb.qualloc.spatialDataSet2PCR import (
     compareSpatialAttributes,
     spatialAttributes,
     spatialDataSet,

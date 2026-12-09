@@ -44,7 +44,9 @@ class LivestockWaterDemand:
         if currTimeStep.timeStepPCR == 1 or currTimeStep.day == 1:
             if self.livestockWaterDemandOption:
 
-                if self.livestockWaterDemandFile.endswith(vos.netcdf_suffixes):
+                if self.livestockWaterDemandFile.rstrip("/").endswith(
+                    (".nc4", ".nc", ".zarr")
+                ):
                     self.livestockGrossDemand = pcr.max(
                         0.0,
                         pcr.cover(

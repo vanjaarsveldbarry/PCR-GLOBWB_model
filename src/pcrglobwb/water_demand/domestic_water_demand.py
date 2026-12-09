@@ -45,7 +45,9 @@ class DomesticWaterDemand:
         if currTimeStep.timeStepPCR == 1 or currTimeStep.day == 1:
             if self.domesticWaterDemandOption:
 
-                if self.domesticWaterDemandFile.endswith(vos.netcdf_suffixes):
+                if self.domesticWaterDemandFile.rstrip("/").endswith(
+                    (".nc4", ".nc", ".zarr")
+                ):
                     self.domesticGrossDemand = pcr.max(
                         0.0,
                         pcr.cover(

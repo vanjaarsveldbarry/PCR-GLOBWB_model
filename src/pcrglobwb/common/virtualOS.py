@@ -1,14 +1,12 @@
 import calendar
 import datetime
+import functools
 import logging
-import math
-import re
-import subprocess
 
 import netCDF4 as nc
 import numpy as np
 import pcraster as pcr
-import pyinterp.backends.xarray
+import pyinterp
 import xarray as xr
 import zarr
 from osgeo import gdal
@@ -17,14 +15,8 @@ from pcrglobwb.common import basic_functions as bf
 
 logger = logging.getLogger(__name__)
 
-# file cache to reduce opening and closing files
-filecache = {}
-
 # global variables
 MV = 1e20
-
-# netCDF file suffixes that can be used
-netcdf_suffixes = (".nc4", ".nc")
 
 
 def readUpstreamDischarge(
@@ -44,601 +36,275 @@ def readUpstreamDischarge(
     ds = ds.reindex(lat=lat, lon=lon).sortby("lat", ascending=False)
     ds = ds.fillna(0.0)
     cropData = ds.discharge.values
-    outPCR = pcr.numpy2pcr(
-        pcr.Scalar, regridData2FinerGrid(1, cropData, float(0)), float(0)
-    )
+    outPCR = pcr.numpy2pcr(pcr.Scalar, cropData, 0.0)
     ds.close()
     return outPCR
 
 
-def readDownscalingZarr(
-    ncFile,
-    dateInput=None,
-    useDoy=None,
-    LatitudeLongitude=True,
-    specificFillValue=None,
-):
-    f = zarr.convenience.open(ncFile)
+# netCDF names of PCR-GLOBWB variables that differ between files
+_alternative_names = {
+    "evapotranspiration": "referencePotET",
+    "kc": "Cropcoefficient",
+    "interceptCapInput": "Interceptioncapacity",
+    "coverFractionInput": "Coverfraction",
+    "fracVegCover": "vegetation_fraction",
+    "minSoilDepthFrac": "minRootDepthFraction",
+    "maxSoilDepthFrac": "maxRootDepthFraction",
+    "arnoBeta": "arnoSchemeBeta",
+}
 
-    keys = sorted(f.keys())
-
-    yRef = "lat"
-    xRef = "lon"
-    if LatitudeLongitude:
-        if "latitude" in keys:
-            yRef = "latitude"
-        if "longitude" in keys:
-            xRef = "longitude"
-
-    dims = ["time", xRef, yRef]
-    varName = [item for item in keys if item not in dims][0]
-
-    attributeClone = getCloneAttributes()
-    cellsizeClone = attributeClone["cellsize"]
-    rowsClone = attributeClone["rows"]
-    colsClone = attributeClone["cols"]
-    xULClone = attributeClone["xUL"]
-    yULClone = attributeClone["yUL"]
-    # attributes of the input (netCDF)
-    cellsizeInput = f[yRef][0] - f[yRef][1]
-    cellsizeInput = float(cellsizeInput)
-
-    factor = int(round(float(cellsizeInput) / float(cellsizeClone)))
-    diffX = np.abs(f[xRef][:] - (xULClone + 0.5 * cellsizeInput))
-    xIdxSta = np.argmin(diffX)
-    xIdxEnd = math.ceil(xIdxSta + colsClone / factor)
-    xslice = slice(xIdxSta, xIdxEnd)
-
-    diffY = np.abs(f[yRef][:] - (yULClone - 0.5 * cellsizeInput))
-    yIdxSta = np.argmin(diffY)
-    yIdxEnd = math.ceil(yIdxSta + rowsClone / factor)
-    yslice = slice(yIdxSta, yIdxEnd)
-
-    timeID = dateInput - 1
-
-    cropData = f[varName].get_basic_selection((timeID, xslice, yslice))[:]
-    cropData = np.nan_to_num(cropData).T
-
-    lon = pcr.pcr2numpy(pcr.xcoordinate(pcr.boolean(1.0)), np.nan)[0, :]
-    lat = pcr.pcr2numpy(pcr.ycoordinate(pcr.boolean(1.0)), np.nan)[:, 0]
-    cropData = xr.DataArray(
-        cropData,
-        dims=["latitude", "longitude"],
-        coords=dict(longitude=lon, latitude=lat),
-    ).sortby("latitude", ascending=False)
-
-    cropData = cropData.values
-    # convert to a PCRaster object
-    if specificFillValue is not None:
-        outPCR = pcr.numpy2pcr(pcr.Scalar, cropData, float(specificFillValue))
-    else:
-        fill_value = f[varName].fill_value
-        if fill_value is None:
-            fill_value = MV
-        outPCR = pcr.numpy2pcr(pcr.Scalar, cropData, float(fill_value))
-
-    return outPCR
+# gridded files with a time axis stay open, by path
+_open_files = {}
 
 
-def _with_year(date, year):
-    if (
-        date.day == 29
-        and date.month == 2
-        and calendar.isleap(date.year)
-        and not calendar.isleap(year)
-    ):
-        return datetime.datetime(year, date.month, 28)
-    return datetime.datetime(year, date.month, date.day)
+def hasVariable(path, varName):
+    """Whether readPCRmapClone(path, varName=varName) finds the variable."""
+    f = _open_files.get(path) or _GridFile(path)
+    name = str(varName)
+    alternative = _alternative_names.get(name)
+    # explicit None test: `None in zarr_group` is True
+    found = name in f.variables or (
+        alternative is not None and alternative in f.variables
+    )
+    if path not in _open_files:
+        f.close()
+    return found
 
 
-def readDownscalingMeteo(
-    ncFile,
-    varName="automatic",
-    dateInput=None,
-    useDoy=None,
-    LatitudeLongitude=True,
-    specificFillValue=None,
-):
-    # EHS (19 Apr 2013): convert a netCDF (tss) file to a PCRaster map with clone checking;
-    # only works for square cells and if cellsizeClone <= cellsizeInput
-
-    if ncFile in filecache:
-        f = filecache[ncFile]
-
-    else:
-        f = nc.Dataset(ncFile)
-        filecache[ncFile] = f
-
-    varName = str(varName)
-
-    if LatitudeLongitude and "latitude" in f.variables:
-        f.variables["lat"] = f.variables["latitude"]
-        f.variables["lon"] = f.variables["longitude"]
-
-    if varName == "automatic":
-        nc_dims = [dim for dim in f.dimensions]
-        nc_vars = [var for var in f.variables]
-        for var in nc_vars:
-            if var not in nc_dims and var not in [
-                "lat",
-                "lon",
-                "latitude",
-                "longitude",
-            ]:
-                varName = var
-    logger.debug(f"reading variable: {varName} from the file: {ncFile}")
-
-    if dateInput is None:
-        logger.debug("Using the first time step in the netcdf file.")
-        idx = 0
-        if len(f.variables["time"]) > 1:
-            logger.warning(
-                "NOTE that there are more than one time steps in the netcdf file."
-            )
-
-    elif useDoy == "Yes":
-        logger.debug("Finding the date from climatology doy index (1 to 366)")
-        idx = int(dateInput) - 1
-
-    else:
-        date = dateInput
-
-        # needed for netCDF files that contain only 12 monthly values (e.g. cropCoefficientWaterNC)
-        if useDoy == "month":
-            logger.debug("Finding the date from climatology month index (1 to 12)")
-            if isinstance(date, str):
-                date = datetime.datetime.strptime(date, "%Y-%m-%d")
-            idx = int(date.month) - 1
-
+class _TimeAxis:
+    def __init__(self, time):
+        self.steps = np.asarray(time[:])
+        if isinstance(time, nc.Variable):
+            self.units = getattr(time, "units", None)
+            calendar = getattr(time, "calendar", None)
         else:
-            if isinstance(date, str):
-                date = datetime.datetime.strptime(date, "%Y-%m-%d")
-            if useDoy == "yearly":
-                date = datetime.datetime(date.year, 1, 1)
-            elif useDoy == "monthly":
-                date = datetime.datetime(date.year, date.month, 1)
-            else:
-                date = datetime.datetime(date.year, date.month, date.day)
+            self.units = time.attrs.get("units")
+            calendar = time.attrs.get("calendar")
+        self.calendar = calendar or "standard"
+        first, last = nc.num2date(self.steps[[0, -1]], self.units, self.calendar)
+        self.firstYear = first.year
+        self.lastYear = last.year
+        # useDoy values for which a year outside the file falls back to its first or last year
+        self.clampedToFileYears = (
+            "yearly",
+            "monthly",
+            "daily_seasonal",
+            "daily",
+            "daily_per_monthly_file",
+        )
 
-            nctime = f.variables["time"]
+    def index(self, dateInput, useDoy, source):
+        """The step to read, and the date it was looked up for (None if not by date).
 
-            if useDoy in (
-                "yearly",
-                "monthly",
-                "daily_seasonal",
-                "daily",
-                "daily_per_monthly_file",
-            ):
-                # if the desired year is not available, use the first or last available year
-                first_year_in_nc_file = findFirstYearInNCTime(nctime)
-                last_year_in_nc_file = findLastYearInNCTime(nctime)
-                if date.year < first_year_in_nc_file:
-                    date = _with_year(date, first_year_in_nc_file)
-                    logger.warning(
-                        f"Date {dateInput} NOT available in {ncFile} (variable: {varName}); "
-                        f"using {date:%Y-%m-%d} instead."
-                    )
-                if date.year > last_year_in_nc_file:
-                    date = _with_year(date, last_year_in_nc_file)
-                    logger.warning(
-                        f"Date {dateInput} NOT available in {ncFile} (variable: {varName}); "
-                        f"using {date:%Y-%m-%d} instead."
-                    )
+        useDoy:
+        - "Yes": dateInput is the 1-based step number (a day of year or a month)
+        - "month": the step of the date's month, in a file with 12 monthly steps
+        - "yearly", "monthly": the step on 1 January, or on the first of the month
+        - anything else: the step on the date itself
+        Without dateInput the first step is read.
+        """
+        if dateInput is None:
+            if len(self.steps) > 1:
+                logger.warning(f"{source} has more than one time step; using the first")
+            return 0, None
+        if useDoy == "Yes":
+            return int(dateInput) - 1, None
 
-            times = nctime[:]
-            date_num = nc.date2num(date, nctime.units, nctime.calendar)
-            if np.any(times == date_num):
-                select = "exact"
-            elif useDoy == "daily" or date_num < times[0]:
-                select = "after"
-            else:
-                select = "before"
+        date = dateInput
+        if isinstance(date, str):
+            date = datetime.datetime.strptime(date, "%Y-%m-%d")
+        if useDoy == "month":
+            return date.month - 1, date
 
-            idx = nc.date2index(date, nctime, calendar=nctime.calendar, select=select)
-
-            if select == "exact":
-                logger.debug(f"{date:%Y-%m-%d} found in netcdf; using select='exact'")
-            else:
-                date_string = nc.num2date(
-                    nctime[int(idx)], nctime.units, nctime.calendar
+        date = datetime.datetime(
+            date.year,
+            1 if useDoy == "yearly" else date.month,
+            1 if useDoy in ("yearly", "monthly") else date.day,
+        )
+        if useDoy in self.clampedToFileYears:
+            year = min(max(date.year, self.firstYear), self.lastYear)
+            if year != date.year:
+                date = date.replace(
+                    year=year,
+                    day=min(date.day, calendar.monthrange(year, date.month)[1]),
                 )
                 logger.warning(
-                    f"{ncFile} (variable: {varName}) has no time step for {date:%Y-%m-%d}; "
-                    f"using the one {select} it instead: {date_string}"
+                    f"{dateInput} is outside the years of {source}; using {date:%Y-%m-%d}"
                 )
+        return self._stepOn(date, useDoy, source), date
 
-    idx = int(idx)
-    logger.debug(f"Using the date index {idx}")
+    def _stepOn(self, date, useDoy, source):
+        # the steps must be increasing
+        wanted = nc.date2num(date, self.units, self.calendar)
+        i = int(np.searchsorted(self.steps, wanted))
+        if i < len(self.steps) and self.steps[i] == wanted:
+            return i
 
-    date_string = nc.num2date(
-        f.variables["time"][int(idx)],
-        f.variables["time"].units,
-        f.variables["time"].calendar,
-    )
-    logger.debug(f"Using the datetime {date_string}")
-
-    attributeClone = getCloneAttributes()
-    cellsizeClone = attributeClone["cellsize"]
-    rowsClone = attributeClone["rows"]
-    colsClone = attributeClone["cols"]
-    xULClone = attributeClone["xUL"]
-    yULClone = attributeClone["yUL"]
-    # attributes of the input (netCDF)
-    cellsizeInput = f.variables["lat"][0] - f.variables["lat"][1]
-    cellsizeInput = float(cellsizeInput)
-
-    # correction for files with an additional level dimension (e.g. WFDEI forcing: time, height/level, lat, lon)
-    if f.variables[varName].ndim == 4:
-        logger.warning(f"{ncFile} ({varName}) is 4D; last two dims read as lat/lon")
-        # file with an additional layer/dimension (original data)
-        cropData = f.variables[varName][int(idx), 0, :, :]
-    else:
-        # standard netCDF file (original data)
-        cropData = f.variables[varName][int(idx), :, :]
-
-    # needed in regridData2FinerGrid
-    factor = 1
-    factor = int(round(float(cellsizeInput) / float(cellsizeClone)))
-
-    # crop to the clone map
-    minX = min(abs(f.variables["lon"][:] - (xULClone + 0.5 * cellsizeInput)))
-    xIdxSta = (
-        int(
-            np.where(
-                abs(f.variables["lon"][:] - (xULClone + 0.5 * cellsizeInput)) == minX
-            )[0]
-        )
-        - 1
-    )
-    if xIdxSta == -1:
-        xIdxSta = 0
-
-    xIdxEnd = int(math.ceil((xIdxSta + 1) + colsClone / factor)) + 1
-
-    minY = min(abs(f.variables["lat"][:] - (yULClone - 0.5 * cellsizeInput)))
-
-    yIdxSta = (
-        int(
-            np.where(
-                abs(f.variables["lat"][:] - (yULClone - 0.5 * cellsizeInput)) == minY
-            )[0]
-        )
-        - 1
-    )
-
-    yIdxEnd = int(math.ceil((yIdxSta + 1) + rowsClone / factor)) + 1
-
-    # retrieve the data slice from the netCDF file
-
-    if f.variables[varName].ndim == 4:
-        logger.warning(f"{ncFile} ({varName}) is 4D; last two dims read as lat/lon")
-        # file with an additional layer
-        cropData = f.variables[varName][int(idx), 0, yIdxSta:yIdxEnd, xIdxSta:xIdxEnd]
-    else:
-        # standard netCDF file
-        cropData = f.variables[varName][int(idx), yIdxSta:yIdxEnd, xIdxSta:xIdxEnd]
-    lon = pcr.pcr2numpy(pcr.xcoordinate(pcr.boolean(1.0)), np.nan)[0, :]
-    lat = np.sort(pcr.pcr2numpy(pcr.ycoordinate(pcr.boolean(1.0)), np.nan)[:, 0])
-
-    array = xr.DataArray(
-        cropData,
-        dims=["latitude", "longitude"],
-        coords=dict(
-            latitude=f.variables["lat"][yIdxSta:yIdxEnd],
-            longitude=f.variables["lon"][xIdxSta:xIdxEnd],
-        ),
-    ).sortby("latitude")
-
-    array = pyinterp.backends.xarray.Grid2D(array, geodetic=False)
-    mx, my = np.meshgrid(lon, lat, indexing="ij")
-    cropData = array.bivariate(
-        coords=dict(longitude=mx.ravel(), latitude=my.ravel()), num_threads=1
-    )
-    cropData = cropData.reshape(mx.shape).T
-
-    cropData = xr.DataArray(
-        cropData,
-        dims=["latitude", "longitude"],
-        coords=dict(longitude=lon, latitude=lat),
-    ).sortby("latitude", ascending=False)
-
-    cropData = cropData.values
-    if specificFillValue is not None:
-        outPCR = pcr.numpy2pcr(pcr.Scalar, cropData, float(specificFillValue))
-    else:
-        fill_value = getattr(f.variables[varName], "_FillValue", MV)
-        outPCR = pcr.numpy2pcr(pcr.Scalar, cropData, float(fill_value))
-    return outPCR
-
-
-def checkVariableInNC(ncFile, varName):
-
-    logger.debug(f"Checking whether {varName} is defined in {ncFile}")
-
-    if ncFile in filecache:
-        f = filecache[ncFile]
-
-    else:
-        f = nc.Dataset(ncFile)
-        filecache[ncFile] = f
-
-    varName = str(varName)
-
-    return varName in f.variables
-
-
-def _netcdf2PCRWithoutTime(f, ncFile, varName, LatitudeLongitude, specificFillValue):
-    # EHS (19 Apr 2013): convert a netCDF (tss) file to a PCRaster map with clone checking;
-    # only works for square cells and if cellsizeClone <= cellsizeInput
-
-    varName = str(varName)
-
-    if varName == "automatic":
-        nc_dims = [dim for dim in f.dimensions]
-        nc_vars = [var for var in f.variables]
-        for var in nc_vars:
-            if var not in nc_dims and var not in [
-                "lat",
-                "lon",
-                "latitude",
-                "longitude",
-            ]:
-                varName = var
-    logger.debug(f"reading variable: {varName} from the file: {ncFile}")
-
-    if LatitudeLongitude and "latitude" in f.variables:
-        f.variables["lat"] = f.variables["latitude"]
-        f.variables["lon"] = f.variables["longitude"]
-
-    attributeClone = getCloneAttributes()
-    cellsizeClone = attributeClone["cellsize"]
-    rowsClone = attributeClone["rows"]
-    colsClone = attributeClone["cols"]
-    xULClone = attributeClone["xUL"]
-    yULClone = attributeClone["yUL"]
-    attributeInput = getNetcdfGridAttributes(f)
-    cellsizeInput = attributeInput["cellsize"]
-    sameClone = isSameClone(attributeInput)
-
-    factor = 1
-    yslice = slice(None)
-    xslice = slice(None)
-    if not sameClone:
-
-        factor = int(round(float(cellsizeInput) / float(cellsizeClone)))
-        if factor > 1:
-            logger.debug(f"Resampling cell size {cellsizeInput} to {cellsizeClone}")
-
-        diffX = np.abs(f.variables["lon"][:] - (xULClone + 0.5 * cellsizeInput))
-        xIdxSta = np.argmin(diffX)
-        xIdxEnd = math.ceil(xIdxSta + colsClone / factor)
-        xslice = slice(xIdxSta, xIdxEnd)
-
-        diffY = np.abs(f.variables["lat"][:] - (yULClone - 0.5 * cellsizeInput))
-        yIdxSta = np.argmin(diffY)
-        yIdxEnd = math.ceil(yIdxSta + rowsClone / factor)
-        yslice = slice(yIdxSta, yIdxEnd)
-
-    cropData = f.variables[varName][yslice, xslice]
-
-    # convert to a PCRaster object
-    if specificFillValue is not None:
-        outPCR = pcr.numpy2pcr(
-            pcr.Scalar,
-            regridData2FinerGrid(factor, cropData, float(specificFillValue)),
-            float(specificFillValue),
-        )
-    else:
-        var = f.variables[varName]
-        fill_value = float(
-            var._FillValue if hasattr(var, "_FillValue") else var.missing_value
-        )
-        outPCR = pcr.numpy2pcr(
-            pcr.Scalar,
-            regridData2FinerGrid(factor, cropData, fill_value),
-            fill_value,
-        )
-
-    return outPCR
-
-
-def _netcdf2PCRWithTime(
-    f, ncFile, varName, dateInput, useDoy, LatitudeLongitude, specificFillValue
-):
-    # EHS (19 Apr 2013): convert a netCDF (tss) file to a PCRaster map with clone checking;
-    # only works for square cells and if cellsizeClone <= cellsizeInput
-
-    varName = str(varName)
-
-    if LatitudeLongitude and "latitude" in f.variables:
-        f.variables["lat"] = f.variables["latitude"]
-        f.variables["lon"] = f.variables["longitude"]
-
-    if varName == "automatic":
-        nc_dims = [dim for dim in f.dimensions]
-        nc_vars = [var for var in f.variables]
-        for var in nc_vars:
-            if var not in nc_dims and var not in [
-                "lat",
-                "lon",
-                "latitude",
-                "longitude",
-            ]:
-                varName = var
-    logger.debug(f"reading variable: {varName} from the file: {ncFile}")
-
-    # map PCR-GLOBWB variable names to the names in the netCDF file
-    alternative_names = {
-        "evapotranspiration": "referencePotET",
-        "kc": "Cropcoefficient",
-        "interceptCapInput": "Interceptioncapacity",
-        "coverFractionInput": "Coverfraction",
-        "fracVegCover": "vegetation_fraction",
-        "minSoilDepthFrac": "minRootDepthFraction",
-        "maxSoilDepthFrac": "maxRootDepthFraction",
-        "arnoBeta": "arnoSchemeBeta",
-    }
-    if alternative_names.get(varName) in f.variables:
-        f.variables[varName] = f.variables[alternative_names[varName]]
-
-    if dateInput is None:
-        logger.debug("Using the first time step in the netcdf file.")
-        idx = 0
-        if len(f.variables["time"]) > 1:
-            logger.warning(
-                "NOTE that there are more than one time steps in the netcdf file."
-            )
-
-    elif useDoy == "Yes":
-        logger.debug("Finding the date from climatology doy index (1 to 366)")
-        idx = int(dateInput) - 1
-
-    else:
-        date = dateInput
-
-        # needed for netCDF files that contain only 12 monthly values (e.g. cropCoefficientWaterNC)
-        if useDoy == "month":
-            logger.debug("Finding the date from climatology month index (1 to 12)")
-            if isinstance(date, str):
-                date = datetime.datetime.strptime(date, "%Y-%m-%d")
-            idx = int(date.month) - 1
-
+        # no step on the date: daily files and dates before the first step take the
+        # next step, everything else the previous one
+        if useDoy == "daily" or i == 0:
+            if i == len(self.steps):
+                raise ValueError(
+                    f"{source} has no time step on or after {date:%Y-%m-%d}"
+                )
         else:
-            if isinstance(date, str):
-                date = datetime.datetime.strptime(date, "%Y-%m-%d")
-            if useDoy == "yearly":
-                date = datetime.datetime(date.year, 1, 1)
-            elif useDoy == "monthly":
-                date = datetime.datetime(date.year, date.month, 1)
-            else:
-                date = datetime.datetime(date.year, date.month, date.day)
-
-            nctime = f.variables["time"]
-
-            if useDoy in (
-                "yearly",
-                "monthly",
-                "daily_seasonal",
-                "daily",
-                "daily_per_monthly_file",
-            ):
-                # if the desired year is not available, use the first or last available year
-                first_year_in_nc_file = findFirstYearInNCTime(nctime)
-                last_year_in_nc_file = findLastYearInNCTime(nctime)
-                if date.year < first_year_in_nc_file:
-                    date = _with_year(date, first_year_in_nc_file)
-                    logger.warning(
-                        f"Date {dateInput} NOT available in {ncFile} (variable: {varName}); "
-                        f"using {date:%Y-%m-%d} instead."
-                    )
-                if date.year > last_year_in_nc_file:
-                    date = _with_year(date, last_year_in_nc_file)
-                    logger.warning(
-                        f"Date {dateInput} NOT available in {ncFile} (variable: {varName}); "
-                        f"using {date:%Y-%m-%d} instead."
-                    )
-
-            times = nctime[:]
-            date_num = nc.date2num(date, nctime.units, nctime.calendar)
-            if np.any(times == date_num):
-                select = "exact"
-            elif useDoy == "daily" or date_num < times[0]:
-                select = "after"
-            else:
-                select = "before"
-
-            idx = nc.date2index(date, nctime, calendar=nctime.calendar, select=select)
-
-            if select == "exact":
-                logger.debug(f"{date:%Y-%m-%d} found in netcdf; using select='exact'")
-            else:
-                date_string = nc.num2date(
-                    nctime[int(idx)], nctime.units, nctime.calendar
-                )
-                logger.warning(
-                    f"{ncFile} (variable: {varName}) has no time step for {date:%Y-%m-%d}; "
-                    f"using the one {select} it instead: {date_string}"
-                )
-
-    idx = int(idx)
-    logger.debug(f"Using the date index {idx}")
-
-    date_string = nc.num2date(
-        f.variables["time"][int(idx)],
-        f.variables["time"].units,
-        f.variables["time"].calendar,
-    )
-    logger.debug(f"Using the datetime {date_string}")
-
-    attributeClone = getCloneAttributes()
-    cellsizeClone = attributeClone["cellsize"]
-    rowsClone = attributeClone["rows"]
-    colsClone = attributeClone["cols"]
-    xULClone = attributeClone["xUL"]
-    yULClone = attributeClone["yUL"]
-    attributeInput = getNetcdfGridAttributes(f)
-    cellsizeInput = attributeInput["cellsize"]
-    sameClone = isSameClone(attributeInput)
-
-    factor = 1
-    yslice = slice(None)
-    xslice = slice(None)
-    if not sameClone:
-
-        factor = int(round(float(cellsizeInput) / float(cellsizeClone)))
-        if factor > 1:
-            logger.debug(f"Resampling cell size {cellsizeInput} to {cellsizeClone}")
-
-        diffX = np.abs(f.variables["lon"][:] - (xULClone + 0.5 * cellsizeInput))
-        xIdxSta = np.argmin(diffX)
-        xIdxEnd = math.ceil(xIdxSta + colsClone / factor)
-        xslice = slice(xIdxSta, xIdxEnd)
-
-        diffY = np.abs(f.variables["lat"][:] - (yULClone - 0.5 * cellsizeInput))
-        yIdxSta = np.argmin(diffY)
-        yIdxEnd = math.ceil(yIdxSta + rowsClone / factor)
-        yslice = slice(yIdxSta, yIdxEnd)
-
-    # retrieve the data slice from the netCDF file
-    if f.variables[varName].ndim == 4:
-        logger.warning(f"{ncFile} ({varName}) is 4D; last two dims read as lat/lon")
-        # file with an additional layer
-        cropData = f.variables[varName][int(idx), 0, yslice, xslice]
-    else:
-        # standard netCDF file
-        cropData = f.variables[varName][int(idx), yslice, xslice]
-
-    # convert to a PCRaster object
-    if specificFillValue is not None:
-        outPCR = pcr.numpy2pcr(
-            pcr.Scalar,
-            regridData2FinerGrid(factor, cropData, float(specificFillValue)),
-            float(specificFillValue),
+            i -= 1
+        logger.warning(
+            f"{source} has no time step on {date:%Y-%m-%d}; "
+            f"using {nc.num2date(self.steps[i], self.units, self.calendar)}"
         )
-    else:
-        var = f.variables[varName]
-        fill_value = float(
-            var._FillValue if hasattr(var, "_FillValue") else var.missing_value
-        )
-        outPCR = pcr.numpy2pcr(
-            pcr.Scalar,
-            regridData2FinerGrid(factor, cropData, fill_value),
-            fill_value,
+        return i
+
+
+class _GridFile:
+    """An open netCDF file or zarr store, with each clone cell mapped to its nearest cell."""
+
+    def __init__(self, path):
+        self.path = path
+        if path.rstrip("/").endswith(".zarr"):
+            self.dataset = None
+            self.variables = zarr.open_group(path, mode="r")
+        else:
+            self.dataset = nc.Dataset(path)
+            self.variables = self.dataset.variables
+
+        names = ("lat", "lon")
+        if "latitude" in self.variables:
+            names = ("latitude", "longitude")
+        self.lonLat = names[::-1]
+        self.lat, self.lon = (
+            np.asarray(self.variables[name][:], dtype=float) for name in names
         )
 
-    if useDoy == "daily_per_monthly_file":
-        # close the file on the last day of the month and remove it from the cache
-        tomorrow = date + datetime.timedelta(days=1)
-        if tomorrow.day == 1:
-            f.close()
-            del filecache[ncFile]
+        clone = pcr.clone()
+        cloneLat = clone.north() - (np.arange(clone.nrRows()) + 0.5) * clone.cellSize()
+        cloneLon = clone.west() + (np.arange(clone.nrCols()) + 0.5) * clone.cellSize()
+        # nearest cell of each regular axis, either direction; clone cells beyond
+        # the axis get indices beyond it
+        self.rows, self.cols = (
+            (
+                np.zeros(len(centres), dtype=int)
+                if len(axis) == 1
+                else np.rint((centres - axis[0]) / (axis[1] - axis[0])).astype(int)
+            )
+            for axis, centres in ((self.lat, cloneLat), (self.lon, cloneLon))
+        )
+        self.sameCells = bool(
+            (np.diff(self.rows) == 1).all() and (np.diff(self.cols) == 1).all()
+        )
+        self.coversClone = (
+            0 <= self.rows.min()
+            and self.rows.max() < len(self.lat)
+            and 0 <= self.cols.min()
+            and self.cols.max() < len(self.lon)
+        )
 
-    return outPCR
+        self.time = None
+        if "time" in self.variables:
+            self.time = _TimeAxis(self.variables["time"])
+
+    def close(self):
+        if self.dataset is not None:
+            self.dataset.close()
+
+    def variableName(self, varName):
+        """varName, its alternative name if the file has that, or the last gridded variable."""
+        name = str(varName)
+        if name == "automatic":
+            shapes = (self.lat.shape + self.lon.shape, self.lon.shape + self.lat.shape)
+            name = [
+                n
+                for n in self.variables
+                if getattr(self.variables[n], "shape", ())[-2:] in shapes
+            ][-1]
+        alternative = _alternative_names.get(name)
+        # explicit None test: `None in zarr_group` is True
+        if alternative is not None and alternative in self.variables:
+            name = alternative
+        return name
+
+    def fillValue(self, name, specificFillValue, bilinear):
+        v = self.variables[name]
+        if self.dataset is None:
+            declared = (v.fill_value, MV)
+        else:
+            # bilinear reads fall back to MV instead of missing_value
+            declared = (
+                getattr(v, "_FillValue", None),
+                MV if bilinear else getattr(v, "missing_value", None),
+            )
+        for fill in (specificFillValue, *declared):
+            if fill is not None:
+                return float(fill)
+        raise ValueError(
+            f"{self.path} ({name}) has neither _FillValue nor missing_value; "
+            "give specificFillValue"
+        )
+
+    def read(self, name, timeIndex, bilinear):
+        """One field on the clone grid; cells without a value hold the fill value or NaN."""
+        v = self.variables[name]
+        if self.dataset is None:
+            dimensions = tuple(v.attrs.get("_ARRAY_DIMENSIONS", ()))
+        else:
+            dimensions = v.dimensions
+        lonFirst = dimensions[-2:] == self.lonLat
+
+        # bilinear interpolation needs the cells around the nearest ones too
+        pad = int(bilinear)
+        rows, cols = (
+            slice(max(index.min() - pad, 0), min(index.max() + 1 + pad, size))
+            for index, size in ((self.rows, len(self.lat)), (self.cols, len(self.lon)))
+        )
+        # dimensions before the grid: time, then any others at their first index
+        leading = len(v.shape) - 2
+        index = ((timeIndex or 0,) + (0,) * (leading - 1))[:leading]
+        data = v[index + ((cols, rows) if lonFirst else (rows, cols))]
+        if lonFirst:
+            data = data.T
+
+        if bilinear:
+            # clone cells beyond the file become NaN
+            data = self._interpolate(data, rows, cols)
+        elif not self.coversClone:
+            raise ValueError(f"{self.path} does not cover the clone")
+        else:
+            # under the mask netCDF4 leaves the stored values, i.e. the fill value
+            data = np.ma.getdata(data)
+            if not self.sameCells:
+                data = data[np.ix_(self.rows - rows.start, self.cols - cols.start)]
+        # numpy2pcr ignores strides
+        return np.ascontiguousarray(data)
+
+    @functools.cached_property
+    def _cloneCells(self):
+        cell = pcr.spatial(pcr.boolean(1))
+        lat = pcr.pcr2numpy(pcr.ycoordinate(cell), np.nan)
+        lon = pcr.pcr2numpy(pcr.xcoordinate(cell), np.nan)
+        return lat.ravel().astype(float), lon.ravel().astype(float), lat.shape
+
+    def _interpolate(self, data, rows, cols):
+        # masked cells as NaN, so the interpolation next to them gives NaN
+        mask = np.ma.getmaskarray(data)
+        data = np.ma.getdata(data)
+        if mask.any():
+            data = np.where(mask, np.nan, data)
+
+        lat = self.lat[rows]
+        if lat[0] > lat[-1]:
+            # pyinterp needs increasing axes
+            lat, data = lat[::-1], data[::-1]
+        grid = pyinterp.Grid2D(
+            pyinterp.Axis(lat),
+            pyinterp.Axis(self.lon[cols]),
+            np.ascontiguousarray(data),
+        )
+        cloneLat, cloneLon, shape = self._cloneCells
+        data = pyinterp.bivariate(grid, cloneLat, cloneLon, num_threads=1)
+        return data.reshape(shape)
 
 
 def writePCRmapToDir(v, outFileName, outDir):
-    # v: input map file name or value; if the input map and the clone have different
-    # grids, the map is resampled
     fullFileName = bf.getFullPath(outFileName, outDir)
     logger.debug(f"Writing a pcraster map to : {fullFileName}")
     pcr.report(v, fullFileName)
@@ -653,137 +319,92 @@ def readPCRmapClone(
     varName="automatic",
     dateInput=None,
     useDoy=None,
-    LatitudeLongitude=True,
     specificFillValue=None,
+    bilinear=False,
 ):
-    # v: a number, a PCRaster map or a netCDF file; maps on another grid than the clone are resampled
-    logger.debug(f"read file/value: {v}")
+    """v on the clone grid: a number, a PCRaster map, a netCDF file or a zarr store.
 
+    None and "None" give None. Files on another grid than the clone take the value of
+    the nearest cell; with bilinear (netCDF and zarr only) they are interpolated.
+    dateInput and useDoy select the time step, see _TimeAxis.index.
+    """
     if v is None or v == "None":
         return None
 
-    if isinstance(v, (int, float)):
+    try:
         PCRmap = pcr.spatial(pcr.scalar(float(v)))
+    except ValueError:
+        path = v if absolutePath is None else bf.getFullPath(v, absolutePath)
+        # rstrip: getFullPath adds a trailing slash to directories such as zarr stores
+        if path.rstrip("/").endswith((".nc4", ".nc", ".zarr")):
+            f = _open_files.get(path) or _GridFile(path)
+            name = f.variableName(varName)
+            timeIndex, date = None, None
+            if f.time is not None:
+                _open_files[path] = f
+                timeIndex, date = f.time.index(dateInput, useDoy, f"{path} ({name})")
+            logger.debug(f"reading {name} from {path} at time index {timeIndex}")
 
-    elif v.endswith(netcdf_suffixes):
-        if absolutePath is not None:
-            v = bf.getFullPath(v, absolutePath)
-        logger.debug(f"read netcdf file: {v}")
+            data = f.read(name, timeIndex, bilinear)
+            fill = f.fillValue(name, specificFillValue, bilinear)
 
-        f = filecache.get(v)
-        opened_here = f is None
-        if opened_here:
-            f = nc.Dataset(v)
-        if "time" in f.variables:
-            filecache[v] = f
-            PCRmap = _netcdf2PCRWithTime(
-                f, v, varName, dateInput, useDoy, LatitudeLongitude, specificFillValue
+            # a file per month is done after its last day
+            monthDone = (
+                useDoy == "daily_per_monthly_file"
+                and date is not None
+                and (date + datetime.timedelta(days=1)).day == 1
             )
-        else:
-            PCRmap = _netcdf2PCRWithoutTime(
-                f, v, varName, LatitudeLongitude, specificFillValue
-            )
-            if opened_here:
+            if f.time is None or monthDone:
+                _open_files.pop(path, None)
                 f.close()
-
-    elif re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?", v):
-        PCRmap = pcr.spatial(pcr.scalar(float(v)))
-
-    else:
-        if absolutePath is not None:
-            v = bf.getFullPath(v, absolutePath)
-        if isSameClone(getPCRasterGridAttributes(v)):
-            PCRmap = pcr.readmap(v)
+            PCRmap = pcr.numpy2pcr(pcr.Scalar, data, fill)
         else:
-            PCRmap = gdalwarpPCR(v, isLddMap, isNomMap)
+            source = gdal.Open(path)
+            if source is None:
+                raise FileNotFoundError(f"cannot open the map {path}")
+            west, cellsize, _, north, _, _ = source.GetGeoTransform()
+            grid = {
+                "cellsize": cellsize,
+                "rows": source.RasterYSize,
+                "cols": source.RasterXSize,
+                "xUL": west,
+                "yUL": north,
+            }
+            # 6 significant digits, as much as some maps were written with
+            clone = getCloneAttributes(arcDegree=False)
+            if all(float(f"{clone[k]:.6g}") == float(f"{grid[k]:.6g}") for k in clone):
+                PCRmap = pcr.readmap(path)
+            else:
+                # on another grid than the clone: the nearest cells
+                integer = isLddMap or isNomMap
+                clone = getCloneAttributes()
+                east = clone["xUL"] + clone["cols"] * clone["cellsize"]
+                south = clone["yUL"] - clone["rows"] * clone["cellsize"]
+                warped = gdal.Warp(
+                    "",
+                    source,
+                    format="MEM",
+                    outputBounds=(clone["xUL"], south, east, clone["yUL"]),
+                    xRes=clone["cellsize"],
+                    yRes=clone["cellsize"],
+                    outputType=gdal.GDT_Int32 if integer else gdal.GDT_Float32,
+                )
+                band = warped.GetRasterBand(1)
+                PCRmap = pcr.numpy2pcr(
+                    pcr.Nominal if integer else pcr.Scalar,
+                    band.ReadAsArray(),
+                    band.GetNoDataValue(),
+                )
 
-    # make sure the values have the correct type
     if isLddMap:
-        PCRmap = pcr.ifthen(pcr.scalar(PCRmap) < 10.0, PCRmap)
-    if isLddMap:
-        PCRmap = pcr.ifthen(pcr.scalar(PCRmap) > 0.0, PCRmap)
-    if isLddMap:
-        PCRmap = pcr.ldd(PCRmap)
+        direction = pcr.scalar(PCRmap)
+        valid = pcr.pcrand(direction > 0.0, direction < 10.0)
+        PCRmap = pcr.ldd(pcr.ifthen(valid, PCRmap))
     if isNomMap:
-        PCRmap = pcr.ifthen(pcr.scalar(PCRmap) > 0.0, PCRmap)
-    if isNomMap:
-        PCRmap = pcr.nominal(PCRmap)
-
+        PCRmap = pcr.nominal(pcr.ifthen(pcr.scalar(PCRmap) > 0.0, PCRmap))
     if cover is not None:
         PCRmap = pcr.cover(PCRmap, cover)
-
     return PCRmap
-
-
-def isSameClone(attributeInput):
-    # rounded to 6 significant digits: mapattr prints only 6, and it absorbs floating point drift in derived corners
-    attributeClone = getCloneAttributes(arcDegree=False)
-    return all(
-        float(f"{attributeClone[key]:.6g}") == float(f"{attributeInput[key]:.6g}")
-        for key in attributeClone
-    )
-
-
-def getNetcdfGridAttributes(f):
-    lat = f.variables["lat"]
-    lon = f.variables["lon"]
-    cellsize = float(lat[0] - lat[1])
-    return {
-        "cellsize": cellsize,
-        "rows": len(lat),
-        "cols": len(lon),
-        "xUL": float(lon[0]) - 0.5 * cellsize,
-        "yUL": float(lat[0]) + 0.5 * cellsize,
-    }
-
-
-def getPCRasterGridAttributes(mapFile):
-    result = subprocess.run(
-        ["mapattr", "-p", str(mapFile)], capture_output=True, text=True
-    )
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"Cannot read the map attributes of {mapFile} with mapattr: "
-            f"{result.stderr.strip() or result.stdout.strip()}"
-        )
-    attributes = {}
-    for line in result.stdout.splitlines():
-        parts = line.split()
-        if len(parts) >= 2:
-            attributes[parts[0]] = parts[-1]
-    return {
-        "cellsize": float(attributes["cell_length"]),
-        "rows": int(attributes["rows"]),
-        "cols": int(attributes["columns"]),
-        "xUL": float(attributes["xUL"]),
-        "yUL": float(attributes["yUL"]),
-    }
-
-
-def gdalwarpPCR(input, isLddMap=False, isNominalMap=False):
-    integer = isLddMap or isNominalMap
-    clone = getCloneAttributes()
-    xmin, ymax = clone["xUL"], clone["yUL"]
-    ds = gdal.Warp(
-        "",
-        str(input),
-        format="MEM",
-        outputBounds=(
-            xmin,
-            ymax - clone["rows"] * clone["cellsize"],
-            xmin + clone["cols"] * clone["cellsize"],
-            ymax,
-        ),
-        xRes=clone["cellsize"],
-        yRes=clone["cellsize"],
-        outputType=gdal.GDT_Int32 if integer else gdal.GDT_Float32,
-    )
-    band = ds.GetRasterBand(1)
-    return pcr.numpy2pcr(
-        pcr.Nominal if integer else pcr.Scalar,
-        band.ReadAsArray(),
-        band.GetNoDataValue(),
-    )
 
 
 def set_clone(cloneMapFileName=None):
@@ -830,28 +451,6 @@ def getCloneAttributes(arcDegree=True):
     }
 
 
-def regridData2FinerGrid(rescaleFac, coarse, MV):
-    if rescaleFac == 1:
-        return coarse
-    nr, nc = np.shape(coarse)
-
-    fine = (
-        np.zeros(nr * nc * rescaleFac * rescaleFac).reshape(
-            nr * rescaleFac, nc * rescaleFac
-        )
-        + MV
-    )
-
-    ii = -1
-    nrF, ncF = np.shape(fine)
-    for i in range(0, nrF):
-        if i % rescaleFac == 0:
-            ii += 1
-        fine[i, :] = coarse[ii, :].repeat(rescaleFac)
-
-    return fine
-
-
 def waterBalanceCheck(
     fluxesIn,
     fluxesOut,
@@ -883,23 +482,3 @@ def waterBalanceCheck(
             f"Water balance error {processName} on {dateStr}: "
             f"Min {a:f} Max {b:f} Mean {c:f}"
         )
-
-
-def findLastYearInNCTime(ncTimeVariable):
-
-    last_datetime = nc.num2date(
-        ncTimeVariable[len(ncTimeVariable) - 1],
-        ncTimeVariable.units,
-        ncTimeVariable.calendar,
-    )
-
-    return last_datetime.year
-
-
-def findFirstYearInNCTime(ncTimeVariable):
-
-    first_datetime = nc.num2date(
-        ncTimeVariable[0], ncTimeVariable.units, ncTimeVariable.calendar
-    )
-
-    return first_datetime.year

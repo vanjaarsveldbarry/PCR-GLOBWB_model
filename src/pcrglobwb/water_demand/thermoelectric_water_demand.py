@@ -111,7 +111,6 @@ class ThermoelectricWaterDemand:
             varName="capacity",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -120,7 +119,6 @@ class ThermoelectricWaterDemand:
             varName="ntotal",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -129,7 +127,6 @@ class ThermoelectricWaterDemand:
             varName="nelec",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -138,7 +135,6 @@ class ThermoelectricWaterDemand:
             varName="alpha",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -147,7 +143,6 @@ class ThermoelectricWaterDemand:
             varName="beta",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -156,7 +151,6 @@ class ThermoelectricWaterDemand:
             varName="omega",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -165,7 +159,6 @@ class ThermoelectricWaterDemand:
             varName="EZ",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -174,7 +167,6 @@ class ThermoelectricWaterDemand:
             varName="gamma",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -183,7 +175,6 @@ class ThermoelectricWaterDemand:
             varName="lambda",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -192,7 +183,6 @@ class ThermoelectricWaterDemand:
             varName="con_ratio",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
         self.powerplants_fw_ratio = pcr.cover(self.powerplants_fw_ratio, 0.0)
@@ -203,7 +193,6 @@ class ThermoelectricWaterDemand:
             varName="capacity",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -212,7 +201,6 @@ class ThermoelectricWaterDemand:
             varName="withdrawals",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -221,7 +209,6 @@ class ThermoelectricWaterDemand:
             varName="con_ratio",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
         self.powerplants_fwfixed_ratio = pcr.cover(self.powerplants_fwfixed_ratio, 0.0)
@@ -232,7 +219,6 @@ class ThermoelectricWaterDemand:
             varName="capacity",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -241,7 +227,6 @@ class ThermoelectricWaterDemand:
             varName="withdrawals",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 
@@ -250,7 +235,6 @@ class ThermoelectricWaterDemand:
             varName="con_ratio",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
         self.powerplants_sw_ratio = pcr.cover(self.powerplants_sw_ratio, 0.0)
@@ -262,7 +246,6 @@ class ThermoelectricWaterDemand:
             varName="waterTemperature",
             dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
             specificFillValue=None,
         )
 

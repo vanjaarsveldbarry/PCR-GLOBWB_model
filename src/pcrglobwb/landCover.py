@@ -423,7 +423,7 @@ class LandCover:
                 and not get_only_fracVegCover
             ):
 
-                if vos.checkVariableInNC(landCoverPropertiesNC, "arnoBeta"):
+                if vos.hasVariable(landCoverPropertiesNC, "arnoBeta"):
 
                     logger.debug(f"arnoBeta read from {landCoverPropertiesNC}")
                     lc_parameters["arnoBeta"] = vos.readPCRmapClone(

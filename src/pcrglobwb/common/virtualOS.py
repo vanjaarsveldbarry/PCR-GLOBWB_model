@@ -157,7 +157,6 @@ class _TimeAxis:
 
 
 class _GridFile:
-    """An open netCDF file or zarr store, with each clone cell mapped to its nearest cell."""
 
     def __init__(self, path):
         self.path = path
@@ -322,12 +321,6 @@ def readPCRmapClone(
     specificFillValue=None,
     bilinear=False,
 ):
-    """v on the clone grid: a number, a PCRaster map, a netCDF file or a zarr store.
-
-    None and "None" give None. Files on another grid than the clone take the value of
-    the nearest cell; with bilinear (netCDF and zarr only) they are interpolated.
-    dateInput and useDoy select the time step, see _TimeAxis.index.
-    """
     if v is None or v == "None":
         return None
 

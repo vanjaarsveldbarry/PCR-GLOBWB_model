@@ -6,21 +6,21 @@ import pcraster.framework as pcrm
 
 
 def computeDefaultPressure(elevation):
-    """computeDefaultPressure: function that returns the \
-default atmospheric pressure in [Pa] as a function of elevation \
-in metres"""
+    """computeDefaultPressure: function that returns the
+    default atmospheric pressure in [Pa] as a function of elevation
+    in metres"""
     return 101300 * ((293 - 0.0065 * elevation) / 293) ** 5.26
 
 
 def getLatentHeatVaporization(temperature):
-    """returns the latent heat of vaporization [J.kg**-1] \
-as a function of temperature [degC]"""
+    """returns the latent heat of vaporization [J.kg**-1]
+    as a function of temperature [degC]"""
     return 2.501e6 - 2370 * temperature
 
 
 def getSaturatedVapourPressure(temperature):
-    """returns the saturated vapour pressure [Pa] as \
-as a function of temperature [degC]"""
+    """returns the saturated vapour pressure [Pa] as
+    as a function of temperature [degC]"""
     return 611.0 * pcr.exp(17.27 * temperature / (temperature + 237.3))
     # see also https://www.weather.gov/media/epz/wxcalc/vaporPressure.pdf
 
@@ -38,8 +38,8 @@ def getPsychrometricConstant(
 
 
 def getLongWaveRadiation(temperature, eAct, radFrac=1.00, relativeHumidity=None):
-    """getLongWaveRadiation: returns the longwave radiation [W.m**-2] \
-according to FAO guidelines.
+    """getLongWaveRadiation: returns the longwave radiation [W.m**-2]
+    according to FAO guidelines.
 
     Input:
     temperature:          temperature [degC]
@@ -49,7 +49,7 @@ according to FAO guidelines.
     Output:
     longWaveRadiation:    longwave radiation [W.m**-2]
 
-"""
+    """
     # Stefan-Boltzmann constant for longwave radiation emission (W.m-2.K-4)
     sigma = 5.67e-8
     # FAO constants to correct net longwave radiation for vapour pressure
@@ -75,16 +75,16 @@ according to FAO guidelines.
 
 
 def getShortWaveRadiationFraction(cloudiness):
-    """getShortWaveRadiationFraction: returns the fraction of \
-shortwave radiation [-] that reaches the surface unimpeded by \
-as a function of cloudiness according to FAO guidelines.
+    """getShortWaveRadiationFraction: returns the fraction of
+    shortwave radiation [-] that reaches the surface unimpeded by
+    as a function of cloudiness according to FAO guidelines.
 
-  Input:
-  cloudiness:          cloud cover [-]
+    Input:
+    cloudiness:          cloud cover [-]
 
     Output:
-  radiationFraction:   fraction shortwave radiation [-]
-\n"""
+    radiationFraction:   fraction shortwave radiation [-]
+    \n"""
     # fraction of sunshine hours as function of cloudiness (Puit & Doornbos)
     sunFracTBL = {
         0: 0.95,
@@ -124,10 +124,10 @@ def updateShortWaveRadiation(shortWaveRadiation, albedo=0.00, fraction=1.00):
 
 
 class penmanMonteithET(pcrm.StaticModel):
-    """Class with the Penman-Monteith equation for potential evaporation. \
-Constants are set in the init section and can override default values.
+    """Class with the Penman-Monteith equation for potential evaporation.
+    Constants are set in the init section and can override default values.
 
-\n"""
+    \n"""
 
     def __init__(
         self,
@@ -140,20 +140,20 @@ Constants are set in the init section and can override default values.
         canopyResistance=70.0,
         vegetationHeight=0.12,
     ):
-        """Initialization of the penmanMonteithET class with scalar constants \
-that are used to calculate the potential evaporation. The following variables \
-are included with the following default, constant values:
+        """Initialization of the penmanMonteithET class with scalar constants
+        that are used to calculate the potential evaporation. The following variables
+        are included with the following default, constant values:
 
-    cpAir = 1004:             specific heat of air at constant pressure [J/(kg*K)]
-    epsilon = 0.622:          ratio of the molecular weight of water vapour and dry air [-]
-    rhoAir = 1.2047:          air density [kg.m**-3]
-    windHeight = 2.00:        height of the open-area wind speed measurement above ground [m]
-    temperatureHeight = 2.00: height of the open-area temperature measurement above ground [m]
-    albedo = 0.23:            albedo of the FAO reference crop (grass) [-]
-    canopyResistance = 70.0:  canopy resistance of the FAO reference crop [s.m**-1]
-    vegetationHeight = 0.12:  vegetation height of the FAO reference crop [m]
+        cpAir = 1004:             specific heat of air at constant pressure [J/(kg*K)]
+        epsilon = 0.622:          ratio of the molecular weight of water vapour and dry air [-]
+        rhoAir = 1.2047:          air density [kg.m**-3]
+        windHeight = 2.00:        height of the open-area wind speed measurement above ground [m]
+        temperatureHeight = 2.00: height of the open-area temperature measurement above ground [m]
+        albedo = 0.23:            albedo of the FAO reference crop (grass) [-]
+        canopyResistance = 70.0:  canopy resistance of the FAO reference crop [s.m**-1]
+        vegetationHeight = 0.12:  vegetation height of the FAO reference crop [m]
 
-    """
+        """
         pcrm.StaticModel.__init__(self)
         self.MV = -999.9
         # von Karman constant (-)
@@ -189,22 +189,22 @@ are included with the following default, constant values:
         relativeHumidity=None,
         timeStepLength=86400,
     ):
-        """updates the potential evaporation on the basis of the meteorological \
-variables provided (note: either relative humidity or the actual vapour pressure \
-must be provided; the latter takes precedence):
+        """updates the potential evaporation on the basis of the meteorological
+        variables provided (note: either relative humidity or the actual vapour pressure
+        must be provided; the latter takes precedence):
 
-    Input:
-    netRadiation:         net incoming radiation [W.m**-2], incoming positive
-    airTemperature:       air temperature [degC]
-    windSpeed:            wind speed [m.s**-1]
-    unsatVapPressure:     actual vapour pressure [Pa]
-    relativeHumidity:     relative humidity [-]
-    timeStepLength:       length of the time step [seconds], default one day (86400 sec)
+        Input:
+        netRadiation:         net incoming radiation [W.m**-2], incoming positive
+        airTemperature:       air temperature [degC]
+        windSpeed:            wind speed [m.s**-1]
+        unsatVapPressure:     actual vapour pressure [Pa]
+        relativeHumidity:     relative humidity [-]
+        timeStepLength:       length of the time step [seconds], default one day (86400 sec)
 
-    Output:
-    potentialEvaporation: potential evaporation, returned in [m] waterslice over timestep length
+        Output:
+        potentialEvaporation: potential evaporation, returned in [m] waterslice over timestep length
 
-\n"""
+        \n"""
 
         latentHeatVaporization = getLatentHeatVaporization(airTemperature)
         satVapPressure = getSaturatedVapourPressure(airTemperature)

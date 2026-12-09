@@ -2,6 +2,7 @@ import calendar
 import datetime
 import logging
 import math
+import sys
 from copy import deepcopy
 
 import numpy as np
@@ -259,3 +260,85 @@ def is_last_day_month(date):
     today = date.day
     last_day = calendar.monthrange(date.year, date.month)[1]
     return today == last_day
+
+
+def convert_string_to_list(s, separators=[",", ";"]):
+    """
+
+convert_string_to_list: function that converts a string with separators into \
+a (nested) list.
+
+"""
+
+    if not isinstance(s, str):
+
+        sys.exit("function requires a string to split it in smaller parts")
+
+    result_list = [s]
+    sep_level = 0
+
+    while len(separators) > 0:
+
+        separator = separators.pop()
+
+        # split each entry into sub-levels
+        for ix in range(len(result_list)):
+            ss = result_list[ix]
+            result_list[ix] = ss.split(sep=separator)
+
+        # avoid nesting the first list
+        if sep_level == 0:
+            result_list = result_list[0][:]
+
+        sep_level = sep_level + 1
+
+    return result_list
+
+
+def convert_string_to_input(val_str, ftype, **kwargs):
+
+    separators = [","]
+
+    if not isinstance(ftype, type):
+        raise TypeError(f"data type {ftype} is not a data type")
+
+    value = None
+
+    if val_str is None or val_str.lower() == "none":
+        value = None
+
+    elif ftype == bool:
+
+        if val_str.lower() == "true":
+            value = True
+        else:
+            value = False
+
+    else:
+        # test whether the value is a list
+        possible_list = False
+
+        for separator in separators:
+
+            possible_list = possible_list or separator in val_str
+
+        if possible_list:
+
+            value = convert_string_to_list(val_str, separators)
+
+            # convert every entry to the right data type
+            for ix in range(len(value)):
+                value[ix] = ftype(value[ix])
+
+            logger.warning("include additional separators and data type conversion!")
+
+        else:
+
+            # single entry
+            try:
+                value = ftype(val_str)
+            except ValueError:
+                raise ValueError(
+                    f"{val_str!r} cannot be converted to {ftype.__name__}"
+                ) from None
+    return value

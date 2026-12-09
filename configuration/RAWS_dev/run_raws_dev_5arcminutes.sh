@@ -45,5 +45,4 @@ pixi run --manifest-path "$REPO_ROOT/pixi.toml" pcrglobwb-run \
     --set globalOptions.inputDir="$INPUT_DIR" \
     --set globalOptions.clone="$CLONE_MAP" \
     --set globalOptions.startTime="$START_DATE" \
-    --set globalOptions.endTime="$END_DATE" \
-    --set waterManagementOptions.configuration_file_for_qualloc="$REPO_ROOT/configuration/run_with_args/online_pcrglobwb_qualloc/qualloc_5arcminutes.cfg"
+    --set globalOptions.endTime="$END_DATE"

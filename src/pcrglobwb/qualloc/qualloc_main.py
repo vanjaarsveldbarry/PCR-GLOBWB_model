@@ -97,7 +97,6 @@ class qualloc_model:
         self.wm_options = iniItems.waterManagementOptions
         self.wq_options = iniItems.waterQualityOptions
         self.inputpath = iniItems.globalOptions["inputDir"]
-        self.statespath = iniItems.endStateDir
         self.landmask = landmask
         self.cellarea = cellarea
 
@@ -1113,33 +1112,3 @@ as {date: field} for the state dates.
 
             for key, value in state_info.items():
                 self.initial_conditions[module_name][key] = value
-
-    def report_initial_conditions(self, date_str):
-        """
-report_initial_conditions: writes the states as PCRaster maps to the end-state \
-directory, named <name>_<date>.map or, for monthly states, \
-<name>_month<MM>_<date>.map so that <name>_ini can point at \
-<name>_month{month}_<date>.map.
-"""
-
-        for module_name, states in self.initial_conditions.items():
-            # constant zero when water quality is not evaluated, and not read on a restart
-            if (
-                module_name == "water_quality"
-                and not self.model_flags["water_quality_flag"]
-            ):
-                continue
-            for name, value in states.items():
-                if isinstance(value, dict):
-                    for state_date, field in value.items():
-                        vos.writePCRmapToDir(
-                            field,
-                            f"{name}_month{state_date.month:02d}_{date_str}.map",
-                            self.statespath,
-                        )
-                else:
-                    vos.writePCRmapToDir(
-                        value, f"{name}_{date_str}.map", self.statespath
-                    )
-
-        logger.info(f"Reported initial conditions for {date_str}")

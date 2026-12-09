@@ -107,23 +107,9 @@ class SpinUp:
             )
         )
 
-    def quallocStateTotals(self, model):
-        """One float per QUAlloc state: the map total, summed over the months.
-
-        Floats and not fields: QUAlloc updates its state dictionaries in place.
-        """
-        if not model.landSurface.using_qualloc:
-            return {}
-
-        qualloc = model.landSurface.qualloc_model
+    def quallocStateTotals(self, state):
         totals = {}
-        for module, states in qualloc.initial_conditions.items():
-            # constant zero when water quality is not evaluated
-            if (
-                module == "water_quality"
-                and not qualloc.model_flags["water_quality_flag"]
-            ):
-                continue
+        for states in state["qualloc"].values():
             for name, value in states.items():
                 fields = value.values() if isinstance(value, dict) else [value]
                 totals[name] = 0.0
@@ -134,31 +120,12 @@ class SpinUp:
                         totals[name] += total
         return totals
 
-    def quallocConvergence(self, beginTotals, endTotals):
-        # units differ per state, so each is compared with itself only. The change is
-        # relative to the larger of begin and end: the shipped initial states are zero,
-        # and a state that is zero at both ends is left out.
-        convQualloc, worst = 0.0, None
-        for name, begin in beginTotals.items():
-            end = endTotals[name]
-            scale = max(abs(begin), abs(end))
-            if scale == 0.0:
-                continue
-            conv = 100 * abs(end - begin) / scale
-            if conv >= convQualloc:
-                convQualloc, worst = conv, name
-
-        logger.info(f"Delta QUAlloc states = {convQualloc:.2f} percent (max, {worst})")
-        return convQualloc
-
     def checkConvergence(
         self,
         beginState,
         endState,
         spinUpRun,
         cellAreaMap,
-        quallocBegin=None,
-        quallocEnd=None,
     ):
 
         beginSoilSto = max(1e-20, self.soilStorageVolume(beginState, cellAreaMap))
@@ -194,8 +161,25 @@ class SpinUp:
         logger.info(f"Delta TotlStorage = {convTotlSto:.2f} percent")
 
         convQualloc = 0.0
-        if quallocBegin:
-            convQualloc = self.quallocConvergence(quallocBegin, quallocEnd)
+        if "qualloc" in beginState:
+            beginTotals = self.quallocStateTotals(beginState)
+            endTotals = self.quallocStateTotals(endState)
+            # units differ per state, so each is compared with itself only. The change
+            # is relative to the larger of begin and end: the shipped initial states are
+            # zero, and a state that is zero at both ends is left out.
+            worst = None
+            for name, begin in beginTotals.items():
+                end = endTotals[name]
+                scale = max(abs(begin), abs(end))
+                if scale == 0.0:
+                    continue
+                conv = 100 * abs(end - begin) / scale
+                if conv >= convQualloc:
+                    convQualloc, worst = conv, name
+
+            logger.info(
+                f"Delta QUAlloc states = {convQualloc:.2f} percent (max, {worst})"
+            )
 
         if self.spinUpOutputDir is not None:
             logger.info(f"Moving spin-up netcdf files to {self.spinUpOutputDir}")

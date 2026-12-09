@@ -109,9 +109,32 @@ class PCRGlobWB:
             )
 
         if self.landSurface.using_qualloc:
-            self.landSurface.qualloc_model.report_initial_conditions(
-                specific_date_string
-            )
+            qualloc = self.landSurface.qualloc_model
+            for module, states in state["qualloc"].items():
+                # constant zero when water quality is not evaluated, and not read on a
+                # restart
+                if (
+                    module == "water_quality"
+                    and not qualloc.model_flags["water_quality_flag"]
+                ):
+                    continue
+                for variable, value in states.items():
+                    # monthly states as <name>_month<MM>_<date>.map, so that <name>_ini
+                    # can point at <name>_month{month}_<date>.map
+                    if isinstance(value, dict):
+                        for state_date, map in value.items():
+                            vos.writePCRmapToDir(
+                                map,
+                                f"{variable}_month{state_date.month:02d}_"
+                                f"{specific_date_string}.map",
+                                outputDirectory,
+                            )
+                    else:
+                        vos.writePCRmapToDir(
+                            value,
+                            f"{variable}_{specific_date_string}.map",
+                            outputDirectory,
+                        )
 
     # TODO: implement
 
@@ -361,6 +384,21 @@ class PCRGlobWB:
 
         result["routing"] = self.routing.getState()
         result["routing"].update(self.routing.getPseudoState())
+
+        if self.landSurface.using_qualloc:
+            qualloc = self.landSurface.qualloc_model
+            qualloc.update_initial_conditions()
+            # copies: QUAlloc updates its monthly state dictionaries in place. Water
+            # quality states are constant zero when not evaluated.
+            result["qualloc"] = {
+                module: {
+                    name: dict(value) if isinstance(value, dict) else value
+                    for name, value in states.items()
+                }
+                for module, states in qualloc.initial_conditions.items()
+                if module != "water_quality"
+                or qualloc.model_flags["water_quality_flag"]
+            }
 
         return result
 

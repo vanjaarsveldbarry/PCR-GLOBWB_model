@@ -339,8 +339,8 @@ class LandSurface:
                     iniItems.globalOptions["startTime"], "%Y-%m-%d"
                 ),
                 iniItems.timeStep,
-                iniItems.endStateDir,
-                iniItems._timestamp,
+                self.landmask,
+                self.cellArea,
                 model_flags,
                 initial_conditions,
             )
@@ -1181,10 +1181,6 @@ class LandSurface:
             if currTimeStep.isLastDayOfYear():
                 # end of year: report the states so the run can be restarted
                 self.qualloc_model.finalize_year(currTimeStep)
-
-            if currTimeStep.isLastTimeStep():
-                # close all input and output files
-                self.qualloc_model.finalize_run()
 
             # variables passed to other modules:
             # sectoral water allocation from all sources (despite the 'withdrawal' in the names)

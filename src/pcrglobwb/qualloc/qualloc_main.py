@@ -6,18 +6,7 @@ from copy import deepcopy
 import pcraster as pcr
 
 from pcrglobwb.common import basic_functions as bf
-from pcrglobwb.qualloc.basic_functions import (
-    pcr_return_val_div_zero,
-    pcr_share_identical_maps,
-)
-from pcrglobwb.qualloc.file_handler import close_nc_cache, read_file_entry
-from pcrglobwb.qualloc.initial_conditions_handler import (
-    get_initial_condition_as_timed_dict,
-    get_initial_conditions,
-)
-from pcrglobwb.qualloc.netCDF_recipes import netCDF_output_handler
-from pcrglobwb.qualloc.qualloc_reporting import qualloc_report_initial_conditions
-from pcrglobwb.qualloc.spatialDataSet2PCR import cloneAttributes
+from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.qualloc.water_management import (
     very_small_number,
     water_management,
@@ -66,6 +55,31 @@ PCRaster input ignores the name and is unaffected.
     return section.get(f"{key}_ncvariable", default)
 
 
+def read_monthly_state(entry, dates, input_dir):
+    """
+read_monthly_state: reads a <name>_ini entry as {date: field} for the given \
+dates. The entry is a value or map used for every month, or a path in which \
+{month} is replaced by the two-digit month of each date. Cells equal to the \
+water management missing value, and every cell if the entry is None, are missing.
+"""
+
+    per_month = "{month}" in entry
+    fields = {}
+    field = None
+    for date in dates:
+        if per_month or field is None:
+            value = vos.readPCRmapClone(
+                entry.replace("{month}", f"{date.month:02d}"), input_dir
+            )
+            if value is None:
+                value = pcr.spatial(pcr.scalar(water_management_missing_value))
+            value = pcr.scalar(value)
+            field = pcr.ifthen(value != water_management_missing_value, value)
+        fields[date] = field
+
+    return fields
+
+
 class qualloc_model:
 
     def __init__(
@@ -73,19 +87,19 @@ class qualloc_model:
         iniItems,
         start_date,
         time_step_length,
-        statespath,
-        timestamp,
+        landmask,
+        cellarea,
         model_flags={},
         initial_conditions=None,
     ):
 
-        self.general_options = iniItems.qualloc_general
-        self.sw_options = iniItems.qualloc_surfacewater
+        self.routing_options = iniItems.routingOptions
         self.wm_options = iniItems.waterManagementOptions
         self.wq_options = iniItems.waterQualityOptions
         self.inputpath = iniItems.globalOptions["inputDir"]
-        self.statespath = statespath
-        self.timestamp_str = f"{timestamp:%Y-%m-%dT%H.%M.%S}"
+        self.statespath = iniItems.endStateDir
+        self.landmask = landmask
+        self.cellarea = cellarea
 
         self.model_flags = model_flags
 
@@ -113,17 +127,19 @@ class qualloc_model:
                 self.wm_options["desalinated_water_use_flag"]
             )
 
-        # modules with initial conditions
+        # modules with initial conditions and the section that holds their <name>_ini entries
         self.modules = [
             "water_management",
             "water_quality",
         ]
+        self.state_options = {
+            "water_management": self.wm_options,
+            "water_quality": self.wq_options,
+        }
         self.initial_conditions = initial_conditions
 
         self.start_date = start_date
         self.time_step_length = time_step_length
-
-        self.clone_attributes = cloneAttributes()
 
         logger.info(
             str.join(
@@ -141,110 +157,72 @@ class qualloc_model:
         )
 
         logger.info(
-            f'run started at {self.timestamp_str} for {self.general_options["scenarioname"]} '
+            f"run started at {iniItems._timestamp:%Y-%m-%dT%H.%M.%S} "
             f"from {self.start_date:%Y-%m-%d} using daily time increments"
         )
 
-    def netcdf_output_handler(self):
-        return netCDF_output_handler(
-            self.general_options["scenarioname"],
-            self.timestamp_str,
-        )
+    def initial_state(self, module, name, monthly=True, default=None):
+        """
+initial_state: returns the state handed over as initial condition if there is \
+one, otherwise reads the <name>_ini entry of the module's configuration section, \
+falling back on default if the entry is absent; monthly states are returned \
+as {date: field} for the state dates.
+"""
+
+        states = self.initial_conditions[module]
+        if name not in states:
+            entry = self.state_options[module].get(f"{name}_ini", default)
+            if entry is None:
+                raise KeyError(f"{name}_ini is not set")
+            if entry.rstrip("/").endswith((".nc", ".nc4", ".zarr")):
+                raise ValueError(
+                    f"{name}_ini = {entry}: an initial state is a value, a PCRaster map or, "
+                    "for the monthly states, a path with {month}"
+                )
+            if monthly:
+                states[name] = read_monthly_state(
+                    entry, self.state_dates, self.inputpath
+                )
+            else:
+                states[name] = vos.readPCRmapClone(entry, self.inputpath)
+
+        return states[name]
 
     def initialize(self):
 
-        # stand-alone QUAlloc: read the land mask
-        self.landmask = read_file_entry(
-            filename=self.general_options["clone"],
-            variablename=self.general_options["landmask_ncvariable"],
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Boolean,
-        )
+        if self.initial_conditions is None:
+            self.initial_conditions = {}
+        for module in self.modules:
+            self.initial_conditions.setdefault(module, {})
 
-        self.cellarea = read_file_entry(
-            filename=self.general_options["cellarea"],
-            variablename=self.general_options["cellarea_ncvariable"],
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
-        )
-
-        # initial conditions: files to exclude
-        files_to_exclude = []
-
-        # check the use of pumping capacity
-        if (
-            not self.model_flags["groundwater_pumping_capacity_flag"]
-            or self.wm_options["groundwater_longterm_potential_withdrawal_ini"]
-            == "None"
-        ):
-            files_to_exclude.append("groundwater_longterm_potential_withdrawal_ini")
-        if (
-            not self.model_flags["surfacewater_pumping_capacity_flag"]
-            or self.wm_options["surfacewater_longterm_potential_withdrawal_ini"]
-            == "None"
-        ):
-            files_to_exclude.append("surfacewater_longterm_potential_withdrawal_ini")
-
-        if isinstance(self.initial_conditions, NoneType):
-            # initial warm states
-            self.initial_conditions = get_initial_conditions(
-                {
-                    "water_management": self.wm_options,
-                    "water_quality": self.wq_options,
-                },
-                self.start_date,
-                inputpath=self.inputpath,
-                clone_attributes=self.clone_attributes,
-                files_to_exclude=files_to_exclude,
-            )
-
-        # reporting of the initial conditions
-        self.report_initial_conditions_to_file = qualloc_report_initial_conditions(
-            self.statespath,
-            bf.convert_string_to_input(
-                self.general_options["overwrite_initial_conditions"], bool
-            ),
-            self.netcdf_output_handler(),
-            self.initial_conditions,
-            self.model_flags,
-        )
+        # the long-term states hold one map per month, keyed by the first of the month
+        self.state_dates = [
+            datetime.datetime(self.start_date.year, month, 1) for month in range(1, 13)
+        ]
 
         # surface water channel properties for the long-term availability; these differ from PCR-GLOBWB
         # clamps and derives the channel length differently
-        self.ldd = read_file_entry(
-            filename=self.sw_options["ldd"],
-            variablename=ncvariable_name(self.sw_options, "ldd"),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Ldd,
+        if self.routing_options.get("constantChannelWidth", "None") == "None":
+            raise ValueError("QUAlloc requires [routingOptions] constantChannelWidth")
+        self.ldd = pcr.lddrepair(
+            vos.readPCRmapClone(
+                self.routing_options["lddMap"], self.inputpath, isLddMap=True
+            )
         )
-        self.ldd = pcr.lddrepair(self.ldd)
-        self.channel_gradient = read_file_entry(
-            filename=self.sw_options["channel_gradient"],
-            variablename=ncvariable_name(self.sw_options, "channel_gradient"),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
+        self.channel_gradient = pcr.max(
+            1.0e-6,
+            vos.readPCRmapClone(self.routing_options["gradient"], self.inputpath),
         )
-        self.channel_gradient = pcr.max(1.0e-6, self.channel_gradient)
-        self.channel_width = read_file_entry(
-            filename=self.sw_options["channel_width"],
-            variablename=ncvariable_name(self.sw_options, "channel_width"),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
+        self.channel_width = pcr.max(
+            5.0,
+            vos.readPCRmapClone(
+                self.routing_options["constantChannelWidth"], self.inputpath
+            ),
         )
-        self.channel_width = pcr.max(5.0, self.channel_width)
         # channel_length [m] = tortuosity * sqrt(cell_area [m2]), tortuosity = 1.3
         self.channel_length = 1.3 * pcr.sqrt(self.cellarea)
-        self.mannings_n = read_file_entry(
-            filename=self.sw_options["mannings_n"],
-            variablename=ncvariable_name(self.sw_options, "mannings_n"),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
+        self.mannings_n = vos.readPCRmapClone(
+            self.routing_options["manningsN"], self.inputpath
         )
 
         # water management: sectors, sources and withdrawals
@@ -266,244 +244,86 @@ class qualloc_model:
                 self.wm_options["withdrawal_names"], str
             )
 
+        def read_option(key, isNomMap=False):
+            return vos.readPCRmapClone(
+                self.wm_options[key],
+                self.inputpath,
+                isNomMap=isNomMap,
+                varName=ncvariable_name(self.wm_options, key),
+            )
+
         # allocation zones
-        groundwater_allocation_zones = read_file_entry(
-            filename=self.wm_options["groundwater_allocation_zones"],
-            variablename=ncvariable_name(
-                self.wm_options,
-                "groundwater_allocation_zones",
-            ),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Nominal,
-        )
-        surfacewater_allocation_zones = read_file_entry(
-            filename=self.wm_options["surfacewater_allocation_zones"],
-            variablename=ncvariable_name(
-                self.wm_options,
-                "surfacewater_allocation_zones",
-            ),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Nominal,
-        )
-        desalwater_allocation_zones = read_file_entry(
-            filename=self.wm_options["desalwater_allocation_zones"],
-            variablename=ncvariable_name(
-                self.wm_options, "desalwater_allocation_zones"
-            ),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Nominal,
-        )
-        groundwater_allocation_zones = pcr.ifthen(
-            self.landmask & (groundwater_allocation_zones != 0),
-            groundwater_allocation_zones,
-        )
-        surfacewater_allocation_zones = pcr.ifthen(
-            self.landmask & (surfacewater_allocation_zones != 0),
-            surfacewater_allocation_zones,
-        )
-        desalwater_allocation_zones = pcr.ifthen(
-            self.landmask & (desalwater_allocation_zones != 0),
-            desalwater_allocation_zones,
-        )
+        allocation_zones = {}
+        for source_name in ("groundwater", "surfacewater", "desalwater"):
+            zones = read_option(f"{source_name}_allocation_zones", isNomMap=True)
+            allocation_zones[source_name] = pcr.ifthen(
+                self.landmask & (zones != 0), zones
+            )
 
         # identical zone maps share one object, so the allocation can combine sources
         # (group_sources_by_zones groups them by object); add new sources here
-        allocation_zones = pcr_share_identical_maps(
-            {
-                "groundwater": groundwater_allocation_zones,
-                "surfacewater": surfacewater_allocation_zones,
-                "desalwater": desalwater_allocation_zones,
-            }
-        )
+        allocation_zones = bf.pcr_share_identical_maps(allocation_zones)
         groundwater_allocation_zones = allocation_zones["groundwater"]
         surfacewater_allocation_zones = allocation_zones["surfacewater"]
         desalwater_allocation_zones = allocation_zones["desalwater"]
 
         # withdrawal points
-        groundwater_withdrawal_points = read_file_entry(
-            filename=self.wm_options["groundwater_withdrawal_points"],
-            variablename=ncvariable_name(
-                self.wm_options,
-                "groundwater_withdrawal_points",
-            ),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Ordinal,
+        (
+            groundwater_withdrawal_points,
+            surfacewater_withdrawal_points,
+            desalwater_withdrawal_points,
+        ) = (
+            pcr.cover(
+                pcr.ordinal(
+                    read_option(f"{source_name}_withdrawal_points", isNomMap=True)
+                ),
+                0,
+            )
+            for source_name in ("groundwater", "surfacewater", "desalwater")
         )
-        surfacewater_withdrawal_points = read_file_entry(
-            filename=self.wm_options["surfacewater_withdrawal_points"],
-            variablename=ncvariable_name(
-                self.wm_options,
-                "surfacewater_withdrawal_points",
-            ),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Ordinal,
-        )
-        desalwater_withdrawal_points = read_file_entry(
-            filename=self.wm_options["desalwater_withdrawal_points"],
-            variablename=ncvariable_name(
-                self.wm_options,
-                "desalwater_withdrawal_points",
-            ),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Ordinal,
-        )
-        groundwater_withdrawal_points = pcr.cover(groundwater_withdrawal_points, 0)
-        surfacewater_withdrawal_points = pcr.cover(surfacewater_withdrawal_points, 0)
-        desalwater_withdrawal_points = pcr.cover(desalwater_withdrawal_points, 0)
 
         # withdrawal capacity
-        groundwater_withdrawal_capacity = read_file_entry(
-            filename=self.wm_options["groundwater_withdrawal_capacity"],
-            variablename=ncvariable_name(
-                self.wm_options,
-                "groundwater_withdrawal_capacity",
-            ),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
-        )
-        surfacewater_withdrawal_capacity = read_file_entry(
-            filename=self.wm_options["surfacewater_withdrawal_capacity"],
-            variablename=ncvariable_name(
-                self.wm_options,
-                "surfacewater_withdrawal_capacity",
-            ),
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
+        groundwater_withdrawal_capacity = read_option("groundwater_withdrawal_capacity")
+        surfacewater_withdrawal_capacity = read_option(
+            "surfacewater_withdrawal_capacity"
         )
 
-        # long-term values at time intervals identified by dates: a dictionary with dates as keys and
-        # maps of long-term water availability as values, read by the initial conditions module; if
-        # None or a single map/value is given, a dictionary is created with missing values for the
-        # undefined cells
-
-        # dummy year and corresponding dates for the water management module (monthly intervals only)
-        dummy_year = self.start_date.year
-        water_management_dates = [
-            datetime.datetime(dummy_year, month, 1) for month in range(1, 13)
-        ]
-
-        # long-term groundwater availability from the long-term groundwater storage (m at the end of the day)
-        self.initial_conditions["water_management"]["groundwater_longterm_storage"] = (
-            get_initial_condition_as_timed_dict(
-                self.initial_conditions["water_management"][
-                    "groundwater_longterm_storage"
-                ],
-                water_management_dates,
-                missing_value=water_management_missing_value,
-                message_str="Setting initial long-term groundwater storage",
-            )
-        )
-
-        # long-term surface water availability from the long-term discharge (m3/s)
-        self.initial_conditions["water_management"][
-            "surfacewater_longterm_discharge"
-        ] = get_initial_condition_as_timed_dict(
-            self.initial_conditions["water_management"][
-                "surfacewater_longterm_discharge"
-            ],
-            water_management_dates,
-            missing_value=water_management_missing_value,
-            message_str="Setting initial long-term surface water discharge",
-        )
-
-        # long-term surface water availability from the long-term total runoff (m/day)
-        self.initial_conditions["water_management"]["surfacewater_longterm_runoff"] = (
-            get_initial_condition_as_timed_dict(
-                self.initial_conditions["water_management"][
-                    "surfacewater_longterm_runoff"
-                ],
-                water_management_dates,
-                missing_value=water_management_missing_value,
-                message_str="Setting initial long-term surface water total runoff",
-            )
-        )
+        # long-term groundwater storage (m at the end of the day), surface water discharge (m3/s) and
+        # total runoff (m/day)
+        for name in (
+            "groundwater_longterm_storage",
+            "surfacewater_longterm_discharge",
+            "surfacewater_longterm_runoff",
+        ):
+            self.initial_state("water_management", name)
+        self.initial_state("water_management", "total_return_flow", monthly=False)
 
         # long-term gross sectoral water demand (m/day)
-        gross_demand_longterm = {}
-        for sector_name in sector_names:
-            var = f"gross_demand_longterm_{sector_name}"
-            self.initial_conditions["water_management"][var] = (
-                get_initial_condition_as_timed_dict(
-                    self.initial_conditions["water_management"][var],
-                    water_management_dates,
-                    missing_value=water_management_missing_value,
-                    message_str=f"Setting initial long-term {sector_name} gross water demand",
-                )
+        gross_demand_longterm = {
+            sector_name: self.initial_state(
+                "water_management", f"gross_demand_longterm_{sector_name}"
             )
-
-            gross_demand_longterm[sector_name] = self.initial_conditions[
-                "water_management"
-            ][var]
+            for sector_name in sector_names
+        }
 
         # long-term potential withdrawal per source (m3/day)
-        longterm_potential_withdrawal = {}
-        if self.model_flags["groundwater_pumping_capacity_flag"]:
-            self.initial_conditions["water_management"][
-                "groundwater_longterm_potential_withdrawal"
-            ] = get_initial_condition_as_timed_dict(
-                self.initial_conditions["water_management"][
-                    "groundwater_longterm_potential_withdrawal"
-                ],
-                water_management_dates,
-                missing_value=water_management_missing_value,
-                message_str="Setting initial long-term groundwater potential withdrawal",
+        longterm_potential_withdrawal = {
+            source_name: self.initial_state(
+                "water_management", f"{source_name}_longterm_potential_withdrawal"
             )
-
-            longterm_potential_withdrawal["groundwater"] = self.initial_conditions[
-                "water_management"
-            ]["groundwater_longterm_potential_withdrawal"]
-
-        if self.model_flags["surfacewater_pumping_capacity_flag"]:
-            self.initial_conditions["water_management"][
-                "surfacewater_longterm_potential_withdrawal"
-            ] = get_initial_condition_as_timed_dict(
-                self.initial_conditions["water_management"][
-                    "surfacewater_longterm_potential_withdrawal"
-                ],
-                water_management_dates,
-                missing_value=water_management_missing_value,
-                message_str="Setting initial long-term surface water potential withdrawal",
-            )
-
-            longterm_potential_withdrawal["surfacewater"] = self.initial_conditions[
-                "water_management"
-            ]["surfacewater_longterm_potential_withdrawal"]
+            for source_name in ("groundwater", "surfacewater")
+            if self.model_flags[f"{source_name}_pumping_capacity_flag"]
+        }
 
         # weights per water source
-        groundwater_update_weight = read_file_entry(
-            filename=self.wm_options["groundwater_update_weight"],
-            variablename="groundwater_update_weight",
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
-        )
-        surfacewater_update_weight = read_file_entry(
-            filename=self.wm_options["surfacewater_update_weight"],
-            variablename="surfacewater_update_weight",
-            inputpath=self.inputpath,
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
-        )
+        groundwater_update_weight = read_option("groundwater_update_weight")
+        surfacewater_update_weight = read_option("surfacewater_update_weight")
 
         # weights per sector
-        gross_demand_update_weight = {}
-        for sector_name in sector_names:
-            var = f"{sector_name}_update_weight"
-            gross_demand_update_weight[sector_name] = read_file_entry(
-                filename=self.wm_options[var],
-                variablename=var,
-                inputpath=self.inputpath,
-                clone_attributes=self.clone_attributes,
-                datatype=pcr.Scalar,
-            )
+        gross_demand_update_weight = {
+            sector_name: read_option(f"{sector_name}_update_weight")
+            for sector_name in sector_names
+        }
 
         # prioritization: source names including desalinated water use
         source_names_prioritization = source_names.copy()
@@ -530,13 +350,7 @@ class qualloc_model:
 
                 if key in self.wm_options:
 
-                    values = read_file_entry(
-                        filename=self.wm_options[key],
-                        variablename=self.wm_options[key],
-                        inputpath=self.inputpath,
-                        clone_attributes=self.clone_attributes,
-                        datatype=pcr.Scalar,
-                    )
+                    values = read_option(key)
 
                     # fill and mask
                     var_out = pcr.cover(
@@ -695,53 +509,30 @@ class qualloc_model:
                 # the netCDF file and variable must have the same name
                 ncvariable = os.path.basename(limit).split(".")[0]
 
-                limit = read_file_entry(
-                    filename=limit,
-                    variablename=ncvariable,
-                    inputpath=self.inputpath,
-                    clone_attributes=self.clone_attributes,
-                    datatype=pcr.Scalar,
-                )
+                limit = vos.readPCRmapClone(limit, self.inputpath, varName=ncvariable)
 
                 constituent_limits[sector_name][constituent_name] = limit
 
-        # long-term water quality: dictionary with dates as keys and maps as values, read by the
-        # initial conditions module
+        # long-term water quality (degC, mg/L, cfu/100mL), zero if not specified or not evaluated
+        zero = pcr.spatial(pcr.scalar(0))
         for source_name in self.water_management.source_names:
             for constituent_name in constituent_names:
                 var = f"{source_name}_longterm_{constituent_name}"
 
-                if self.model_flags["water_quality_flag"]:
-                    # whether the constituent has long-term water quality data
-                    if f"{var}_ini" in self.wq_options:
-                        constituent_longterm_quality = self.initial_conditions[
-                            "water_quality"
-                        ][var]
-                    else:
-                        constituent_longterm_quality = {
-                            date: pcr.spatial(pcr.scalar(0))
-                            for date in water_management_dates
-                        }
-                        logger.info(
-                            f"Long-term {constituent_name} was not specified, a value of zero is assigned."
-                        )
-
-                # zero concentrations if water quality is not evaluated
-                else:
-                    constituent_longterm_quality = {
-                        date: pcr.spatial(pcr.scalar(0))
-                        for date in water_management_dates
+                if not self.model_flags["water_quality_flag"]:
+                    self.initial_conditions["water_quality"][var] = {
+                        date: zero for date in self.state_dates
                     }
+                    continue
 
-                # update the format of the initial conditions
-                self.initial_conditions["water_quality"][var] = (
-                    get_initial_condition_as_timed_dict(
-                        initial_condition=constituent_longterm_quality,
-                        dates=water_management_dates,
-                        missing_value=water_management_missing_value,
-                        message_str=f"Setting initial long-term {constituent_name} state for {source_name} source",
+                if (
+                    f"{var}_ini" not in self.wq_options
+                    and var not in self.initial_conditions["water_quality"]
+                ):
+                    logger.info(
+                        f"Long-term {constituent_name} for {source_name} source was not specified, a value of zero is assigned."
                     )
-                )
+                self.initial_state("water_quality", var, default="0")
 
         # short-term water quality forcing information
         self.water_quality_forcing_info = {}
@@ -895,17 +686,13 @@ class qualloc_model:
 
                     # stand-alone QUAlloc
                     if not online_coupling_to_quality:
-                        var_out = read_file_entry(
-                            filename=self.water_quality_forcing_info[key]["ncfilename"],
-                            variablename=self.water_quality_forcing_info[key][
-                                "ncvariable"
-                            ],
-                            inputpath=self.water_quality_forcing_info[key]["inputpath"],
-                            clone_attributes=self.clone_attributes,
-                            datatype=pcr.Scalar,
-                            date=date,
-                            date_selection_method="nearest",
-                            allow_year_substitution=False,
+                        info = self.water_quality_forcing_info[key]
+                        var_out = vos.readPCRmapClone(
+                            info["ncfilename"],
+                            info["inputpath"],
+                            varName=info["ncvariable"],
+                            dateInput=date,
+                            useDoy="daily",
                         )
                         logger.debug(
                             f"information on {source_name} {constituent_name} short-term quality read for {date}"
@@ -948,17 +735,16 @@ class qualloc_model:
         # forcing: water management; desalinated water use (if activated)
         flag_name = "desalinated_water_use_flag"
         file_name = "desalinated_water_use"
-        if self.model_flags[flag_name]:
+        if self.model_flags[flag_name] and (
+            date.day == 1 or not hasattr(self, file_name)
+        ):
 
-            var_out = read_file_entry(
-                filename=self.wm_options[file_name],
-                variablename=file_name,
-                inputpath=self.inputpath,
-                clone_attributes=self.clone_attributes,
-                datatype=pcr.Scalar,
-                date=date,
-                date_selection_method="exact",
-                allow_year_substitution=True,
+            var_out = vos.readPCRmapClone(
+                self.wm_options[file_name],
+                self.inputpath,
+                varName=file_name,
+                dateInput=date,
+                useDoy="monthly",
             )
 
             # clip to the land mask
@@ -980,21 +766,20 @@ class qualloc_model:
                     regional_pumping_capacity = {}
 
                     # regional pumping capacity and ids
-                    for var, dtype in [
-                        ("regional_pumping_limit", pcr.Scalar),
-                        ("region_ids", pcr.Nominal),
-                        ("region_ratios", pcr.Scalar),
+                    for var, convert in [
+                        ("regional_pumping_limit", pcr.scalar),
+                        ("region_ids", pcr.nominal),
+                        ("region_ratios", pcr.scalar),
                     ]:
 
-                        var_out = read_file_entry(
-                            filename=self.wm_options[file_name],
-                            variablename=var,
-                            inputpath=self.inputpath,
-                            clone_attributes=self.clone_attributes,
-                            datatype=dtype,
-                            date=datetime.datetime(date.year, 1, 1),
-                            date_selection_method="exact",
-                            allow_year_substitution=True,
+                        var_out = convert(
+                            vos.readPCRmapClone(
+                                self.wm_options[file_name],
+                                self.inputpath,
+                                varName=var,
+                                dateInput=date,
+                                useDoy="yearly",
+                            )
                         )
 
                         # cover NaN with zero and clip to the land mask
@@ -1158,7 +943,7 @@ class qualloc_model:
         renewable_withdrawal = deepcopy(actual_withdrawal)
         renewable_withdrawal_per_sector = {
             sector_name: actual_withdrawal
-            * pcr_return_val_div_zero(
+            * bf.pcr_return_val_div_zero(
                 potential_withdrawal_per_sector[sector_name],
                 potential_withdrawal,
                 very_small_number,
@@ -1222,7 +1007,7 @@ class qualloc_model:
         # redistribute the renewable withdrawals by sector (m3/day)
         renewable_withdrawal_per_sector = {
             sector_name: renewable_withdrawal
-            * pcr_return_val_div_zero(
+            * bf.pcr_return_val_div_zero(
                 potential_withdrawal_per_sector[sector_name],
                 potential_withdrawal,
                 very_small_number,
@@ -1233,7 +1018,7 @@ class qualloc_model:
         # redistribute the non-renewable withdrawals by sector (m3/day)
         nonrenewable_withdrawal_per_sector = {
             sector_name: nonrenewable_withdrawal
-            * pcr_return_val_div_zero(
+            * bf.pcr_return_val_div_zero(
                 potential_withdrawal_per_sector[sector_name],
                 potential_withdrawal,
                 very_small_number,
@@ -1305,14 +1090,6 @@ class qualloc_model:
         self.update_initial_conditions(model_time.currTimeFull)
         self.report_initial_conditions(model_time.currTimeFull)
 
-    def finalize_run(self):
-
-        logger.info("final time step: closing down all files")
-
-        # close the caches
-        self.report_initial_conditions_to_file.close()
-        close_nc_cache()
-
     def update_initial_conditions(self, date):
         """
         update_initial_conditions: function that updates the initial conditions from \
@@ -1338,8 +1115,31 @@ class qualloc_model:
 
     def report_initial_conditions(self, date):
         """
-        report_initial_conditions: functions that report the initial conditions to file.
-        Returns None
-        """
+report_initial_conditions: writes the states as PCRaster maps to the end-state \
+directory, named <name>_<date>.map or, for monthly states, \
+<name>_month<MM>_<date>.map so that <name>_ini can point at \
+<name>_month{month}_<date>.map.
+"""
 
-        self.report_initial_conditions_to_file.report(date, self.initial_conditions)
+        date_str = f"{date:%Y-%m-%d}"
+        for module_name, states in self.initial_conditions.items():
+            # constant zero when water quality is not evaluated, and not read on a restart
+            if (
+                module_name == "water_quality"
+                and not self.model_flags["water_quality_flag"]
+            ):
+                continue
+            for name, value in states.items():
+                if isinstance(value, dict):
+                    for state_date, field in value.items():
+                        vos.writePCRmapToDir(
+                            field,
+                            f"{name}_month{state_date.month:02d}_{date_str}.map",
+                            self.statespath,
+                        )
+                else:
+                    vos.writePCRmapToDir(
+                        value, f"{name}_{date_str}.map", self.statespath
+                    )
+
+        logger.info(f"Reported initial conditions for {date}")

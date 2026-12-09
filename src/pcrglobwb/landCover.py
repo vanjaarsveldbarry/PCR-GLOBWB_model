@@ -22,7 +22,6 @@ class LandCover:
         usingAllocSegments=False,
     ):
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -73,7 +72,6 @@ class LandCover:
         if self.interceptionModuleType == "Modified":
             self.minInterceptCap = vos.readPCRmapClone(
                 self.iniItemsLC["minInterceptCap"],
-                self.tmpDir,
                 self.inputDir,
             )
 
@@ -136,12 +134,11 @@ class LandCover:
         ]
         for var in snowParams:
             input = self.iniItemsLC[str(var)]
-            vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+            vars(self)[var] = vos.readPCRmapClone(input, self.inputDir)
             vars(self)[var] = pcr.spatial(pcr.scalar(vars(self)[var]))
 
         self.cellArea = vos.readPCRmapClone(
             iniItems.routingOptions["cellAreaMap"],
-            self.tmpDir,
             self.inputDir,
         )
         # added by Joren
@@ -153,13 +150,12 @@ class LandCover:
             self.snowTransport = self.iniItemsLC["snowTransport"]
             for var in ["Hv", "frho"]:
                 input = self.iniItemsLC[str(var)]
-                vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+                vars(self)[var] = vos.readPCRmapClone(input, self.inputDir)
                 vars(self)[var] = pcr.spatial(pcr.scalar(vars(self)[var]))
 
             self.reverseLDD = pcr.ldd(
                 vos.readPCRmapClone(
                     iniItems.landSurfaceOptions["invertedDEM"],
-                    self.tmpDir,
                     self.inputDir,
                 )
             )
@@ -222,7 +218,7 @@ class LandCover:
         landCovParamsAdd = ["minTopWaterLayer", "minCropKC"]
         for var in landCovParamsAdd:
             input = self.iniItemsLC[str(var)]
-            vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+            vars(self)[var] = vos.readPCRmapClone(input, self.inputDir)
             if input != "None":
                 vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
 
@@ -231,7 +227,6 @@ class LandCover:
         if self.iniItemsLC["name"].startswith("irr") and self.name != "irrPaddy":
             self.cropDeplFactor = vos.readPCRmapClone(
                 self.iniItemsLC["cropDeplFactor"],
-                self.tmpDir,
                 self.inputDir,
             )
         # infiltration/percolation losses of paddy fields
@@ -389,9 +384,7 @@ class LandCover:
                 landCoverPropertiesNC = None
                 for var in landCovParams:
                     input = self.iniItemsLC[str(var)]
-                    lc_parameters[var] = vos.readPCRmapClone(
-                        input, self.tmpDir, self.inputDir
-                    )
+                    lc_parameters[var] = vos.readPCRmapClone(input, self.inputDir)
                     if input != "None":
                         lc_parameters[var] = pcr.cover(lc_parameters[var], 0.0)
             else:
@@ -420,7 +413,6 @@ class LandCover:
                 logger.debug(f"The parameter arnoBeta: {self.iniItemsLC['arnoBeta']}")
                 lc_parameters["arnoBeta"] = vos.readPCRmapClone(
                     self.iniItemsLC["arnoBeta"],
-                    self.tmpDir,
                     self.inputDir,
                 )
 
@@ -487,9 +479,7 @@ class LandCover:
                     )
                 else:
                     # read the parameter from PCRaster maps or scalar values
-                    lc_parameters[var] = vos.readPCRmapClone(
-                        ini_option, self.tmpDir, self.inputDir
-                    )
+                    lc_parameters[var] = vos.readPCRmapClone(ini_option, self.inputDir)
                     if lc_parameters[var] is not None:
                         lc_parameters[var] = pcr.cover(
                             pcr.spatial(lc_parameters[var]), 0.0
@@ -609,7 +599,6 @@ class LandCover:
         ):
             min_percolation_loss = vos.readPCRmapClone(
                 iniPaddyOptions["minPercolationLoss"],
-                self.tmpDir,
                 self.inputDir,
             )
         if (
@@ -618,7 +607,6 @@ class LandCover:
         ):
             min_percolation_loss = vos.readPCRmapClone(
                 iniPaddyOptions["maxPercolationLoss"],
-                self.tmpDir,
                 self.inputDir,
             )
         # percolation loss in paddy fields (m/day)
@@ -870,9 +858,7 @@ class LandCover:
             for var in initialVars:
                 if iniConditions is None:
                     input = self.iniItemsLC[f"{var}Ini"]
-                    vars(self)[var] = vos.readPCRmapClone(
-                        input, self.tmpDir, self.inputDir
-                    )
+                    vars(self)[var] = vos.readPCRmapClone(input, self.inputDir)
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
                 else:
                     vars(self)[var] = iniConditions[str(var)]
@@ -895,7 +881,7 @@ class LandCover:
                 if iniConditions is None:
                     input = self.iniItemsLC[f"{var}Ini"]
                     vars(self)[var] = vos.readPCRmapClone(
-                        input, self.tmpDir, self.inputDir, cover=0.0
+                        input, self.inputDir, cover=0.0
                     )
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
                 else:

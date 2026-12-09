@@ -132,7 +132,6 @@ def main():
     if configuration.reportingOptions["is_sub_run"] != "True":
         os.makedirs(configuration.globalOptions["outputDir"], exist_ok=True)
         for path in (
-            configuration.tmpDir,
             configuration.outNCDir,
             configuration.scriptDir,
             configuration.logFileDir,

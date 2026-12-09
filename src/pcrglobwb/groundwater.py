@@ -53,7 +53,6 @@ class Groundwater:
 
     def __init__(self, iniItems, landmask, spinUp):
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -69,7 +68,6 @@ class Groundwater:
             logger.info("Reading baseflow_exponent from groundwaterOptions")
             self.baseflow_exponent = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["baseflow_exponent"],
-                self.tmpDir,
                 self.inputDir,
             )
         else:
@@ -134,7 +132,6 @@ class Groundwater:
         ):
             self.specificYield = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["specificYield"],
-                self.tmpDir,
                 self.inputDir,
             )
         else:
@@ -153,7 +150,6 @@ class Groundwater:
         ):
             self.kSatAquifer = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["kSatAquifer"],
-                self.tmpDir,
                 self.inputDir,
             )
         else:
@@ -179,7 +175,6 @@ class Groundwater:
             if iniItems.groundwaterOptions["recessionCoeff"] != "None":
                 self.recessionCoeff = vos.readPCRmapClone(
                     iniItems.groundwaterOptions["recessionCoeff"],
-                    self.tmpDir,
                     self.inputDir,
                 )
 
@@ -195,7 +190,6 @@ class Groundwater:
             if iniItems.landSurfaceOptions["topographyNC"] is None:
                 aquiferWidth = vos.readPCRmapClone(
                     iniItems.landSurfaceOptions["slopeLength"],
-                    self.tmpDir,
                     self.inputDir,
                 )
             else:
@@ -213,7 +207,6 @@ class Groundwater:
             # aquifer thickness (m) for the recession coefficient
             aquiferThicknessForRecessionCoeff = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["aquiferThicknessForRecessionCoeff"],
-                self.tmpDir,
                 self.inputDir,
             )
 
@@ -229,7 +222,6 @@ class Groundwater:
             if iniItems.groundwaterOptions["recessionCoeff"] != "None":
                 self.recessionCoeff = vos.readPCRmapClone(
                     iniItems.groundwaterOptions["recessionCoeff"],
-                    self.tmpDir,
                     self.inputDir,
                 )
 
@@ -252,7 +244,6 @@ class Groundwater:
             if iniItems.groundwaterOptions["riverBedConductivity"] != "None":
                 self.riverBedConductivity = vos.readPCRmapClone(
                     iniItems.groundwaterOptions["riverBedConductivity"],
-                    self.tmpDir,
                     self.inputDir,
                 )
 
@@ -266,7 +257,6 @@ class Groundwater:
 
             totalGroundwaterThickness = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["estimateOfTotalGroundwaterThickness"],
-                self.tmpDir,
                 self.inputDir,
             )
 
@@ -340,7 +330,6 @@ class Groundwater:
                     iniItems.groundwaterOptions[
                         "minimumTransmissivityForProductiveAquifer"
                     ],
-                    self.tmpDir,
                     self.inputDir,
                 )
                 self.productive_aquifer = pcr.cover(
@@ -376,7 +365,6 @@ class Groundwater:
                     iniItems.groundwaterOptions[
                         "estimateOfRenewableGroundwaterCapacity"
                     ],
-                    self.tmpDir,
                     self.inputDir,
                 ),
                 0.0,
@@ -516,14 +504,12 @@ class Groundwater:
             ):
                 self.storGroundwater = vos.readPCRmapClone(
                     iniItems.groundwaterOptions["storGroundwaterIni"],
-                    self.tmpDir,
                     self.inputDir,
                 )
             else:
                 logger.info("Estimating initial storGroundwater from daily recharge")
                 daily_gw_recharge = vos.readPCRmapClone(
                     iniItems.groundwaterOptions["dailyGroundwaterRechargeIni"],
-                    self.tmpDir,
                     self.inputDir,
                 )
                 daily_gw_recharge = pcr.max(
@@ -550,29 +536,24 @@ class Groundwater:
 
             self.avgAbstraction = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["avgTotalGroundwaterAbstractionIni"],
-                self.tmpDir,
                 self.inputDir,
             )
             self.avgAllocation = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["avgTotalGroundwaterAllocationLongIni"],
-                self.tmpDir,
                 self.inputDir,
             )
             self.avgAllocationShort = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["avgTotalGroundwaterAllocationShortIni"],
-                self.tmpDir,
                 self.inputDir,
             )
             self.avgNonFossilAllocation = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["avgNonFossilGroundwaterAllocationLongIni"],
-                self.tmpDir,
                 self.inputDir,
             )
             self.avgNonFossilAllocationShort = vos.readPCRmapClone(
                 iniItems.groundwaterOptions[
                     "avgNonFossilGroundwaterAllocationShortIni"
                 ],
-                self.tmpDir,
                 self.inputDir,
             )
 
@@ -580,14 +561,12 @@ class Groundwater:
             if iniItems.groundwaterOptions["relativeGroundwaterHeadIni"] != "None":
                 self.relativeGroundwaterHead = vos.readPCRmapClone(
                     iniItems.groundwaterOptions["relativeGroundwaterHeadIni"],
-                    self.tmpDir,
                     self.inputDir,
                 )
             else:
                 self.relativeGroundwaterHead = self.storGroundwater / self.specificYield
             self.baseflow = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["baseflowIni"],
-                self.tmpDir,
                 self.inputDir,
             )
 
@@ -595,7 +574,6 @@ class Groundwater:
             if "avgStorGroundwaterIni" in iniItems.groundwaterOptions:
                 self.avgStorGroundwater = vos.readPCRmapClone(
                     iniItems.groundwaterOptions["avgStorGroundwaterIni"],
-                    self.tmpDir,
                     self.inputDir,
                 )
             else:
@@ -605,7 +583,6 @@ class Groundwater:
 
             self.gwRecharge = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["gwRechargeIni"],
-                self.tmpDir,
                 self.inputDir,
             )
 
@@ -657,7 +634,6 @@ class Groundwater:
             )
             self.storGroundwaterFossil = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["storGroundwaterFossilIni"],
-                self.tmpDir,
                 self.inputDir,
             )
         if (

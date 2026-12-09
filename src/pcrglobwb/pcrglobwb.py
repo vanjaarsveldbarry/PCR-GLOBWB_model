@@ -24,7 +24,6 @@ class PCRGlobWB:
 
         self.lddMap = vos.readPCRmapClone(
             configuration.routingOptions["lddMap"],
-            configuration.tmpDir,
             configuration.globalOptions["inputDir"],
             True,
         )
@@ -34,7 +33,6 @@ class PCRGlobWB:
         if configuration.globalOptions["landmask"] != "None":
             self.landmask = vos.readPCRmapClone(
                 configuration.globalOptions["landmask"],
-                configuration.tmpDir,
                 configuration.globalOptions["inputDir"],
             )
         else:

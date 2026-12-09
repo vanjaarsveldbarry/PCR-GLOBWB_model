@@ -12,7 +12,6 @@ class WaterBodies:
 
     def __init__(self, iniItems, landmask, onlyNaturalWaterBodies=False, lddMap=None):
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -21,7 +20,6 @@ class WaterBodies:
         if lddMap is None:
             self.lddMap = vos.readPCRmapClone(
                 iniItems.routingOptions["lddMap"],
-                self.tmpDir,
                 self.inputDir,
                 True,
             )
@@ -73,14 +71,10 @@ class WaterBodies:
         self.maxResvrFrac = 0.75
         if "minResvrFrac" in iniItems.routingOptions:
             minResvrFrac = iniItems.routingOptions["minResvrFrac"]
-            self.minResvrFrac = vos.readPCRmapClone(
-                minResvrFrac, self.tmpDir, self.inputDir
-            )
+            self.minResvrFrac = vos.readPCRmapClone(minResvrFrac, self.inputDir)
         if "maxResvrFrac" in iniItems.routingOptions:
             maxResvrFrac = iniItems.routingOptions["maxResvrFrac"]
-            self.maxResvrFrac = vos.readPCRmapClone(
-                maxResvrFrac, self.tmpDir, self.inputDir
-            )
+            self.maxResvrFrac = vos.readPCRmapClone(maxResvrFrac, self.inputDir)
 
     def getParameterFiles(
         self,
@@ -121,7 +115,6 @@ class WaterBodies:
             if self.fracWaterInp != "None":
                 self.fracWat = vos.readPCRmapClone(
                     f"{self.fracWaterInp}{year_used}.map",
-                    self.tmpDir,
                     self.inputDir,
                 )
 
@@ -144,7 +137,6 @@ class WaterBodies:
             if self.waterBodyIdsInp != "None":
                 self.waterBodyIds = vos.readPCRmapClone(
                     f"{self.waterBodyIdsInp}{year_used}.map",
-                    self.tmpDir,
                     self.inputDir,
                     False,
                     None,
@@ -200,7 +192,6 @@ class WaterBodies:
                     * 1000.0
                     * vos.readPCRmapClone(
                         f"{self.resSfAreaInp}{year_used}.map",
-                        self.tmpDir,
                         self.inputDir,
                     )
                 )
@@ -239,7 +230,6 @@ class WaterBodies:
             if self.waterBodyTypInp != "None":
                 self.waterBodyTyp = vos.readPCRmapClone(
                     f"{self.waterBodyTypInp}{year_used}.map",
-                    self.tmpDir,
                     self.inputDir,
                     False,
                     None,
@@ -292,7 +282,6 @@ class WaterBodies:
                     * 1000.0
                     * vos.readPCRmapClone(
                         f"{self.resMaxCapInp}{year_used}.map",
-                        self.tmpDir,
                         self.inputDir,
                     )
                 )

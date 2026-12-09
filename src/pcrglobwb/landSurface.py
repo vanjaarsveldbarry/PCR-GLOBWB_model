@@ -95,7 +95,6 @@ class LandSurface:
 
     def __init__(self, iniItems, landmask, initialState=None):
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -104,7 +103,6 @@ class LandSurface:
         # cell area (m2)
         self.cellArea = vos.readPCRmapClone(
             iniItems.routingOptions["cellAreaMap"],
-            self.tmpDir,
             self.inputDir,
         )
         self.cellArea = pcr.ifthen(self.landmask, self.cellArea)
@@ -841,7 +839,6 @@ class LandSurface:
                             routing.WaterBodies.fracWaterInp
                             + str(currTimeStep.year)
                             + ".map",
-                            self.tmpDir,
                             self.inputDir,
                         )
                     else:
@@ -858,7 +855,6 @@ class LandSurface:
                     if routing.WaterBodies.fracWaterInp != "None":
                         routing.WaterBodies.fracWat = vos.readPCRmapClone(
                             routing.WaterBodies.fracWaterInp,
-                            self.tmpDir,
                             self.inputDir,
                         )
                     else:
@@ -1041,7 +1037,7 @@ class LandSurface:
             )
             # (m2; the input file is in hectare)
             self.irrigationArea = 10000.0 * pcr.cover(
-                vos.readPCRmapClone(irrigation_pcraster_file, self.tmpDir),
+                vos.readPCRmapClone(irrigation_pcraster_file),
                 0.0,
             )
 

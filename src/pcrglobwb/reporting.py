@@ -44,7 +44,18 @@ class Reporting:
         self.variables_for_report = {
             var for option in output_options for var in vars(self)[option]
         } - {"None"}
-        unknown = sorted(self.variables_for_report - self._derived.keys())
+        self.qualloc_variables_for_report = self.variables_for_report & set(
+            varDicts.qualloc_units
+        )
+        self.derived_variables_for_report = (
+            self.variables_for_report - self.qualloc_variables_for_report
+        )
+        if self.qualloc_variables_for_report and not model.landSurface.using_qualloc:
+            raise ValueError(
+                "Requested QUAlloc output variables while using_qualloc is not True: "
+                f"{', '.join(sorted(self.qualloc_variables_for_report))}"
+            )
+        unknown = sorted(self.derived_variables_for_report - self._derived.keys())
         if unknown:
             raise ValueError(
                 "Requested output variables that are unknown or not simulated in this "
@@ -381,11 +392,15 @@ class Reporting:
     def post_processing(self):
 
         self._cache = {}
-        for var in self.variables_for_report:
-            value = self._get(var)
-            if self.landmask_for_reporting is not None:
-                value = pcr.ifthen(self.landmask_for_reporting, value)
-            vars(self)[var] = value
+        for var in self.derived_variables_for_report:
+            vars(self)[var] = self._get(var)
+        self.qualloc_post_processing()
+
+        if self.landmask_for_reporting is not None:
+            for var in self.variables_for_report:
+                vars(self)[var] = pcr.ifthen(
+                    self.landmask_for_reporting, vars(self)[var]
+                )
 
         # save model parameters that are constant over time
         if self._modelTime.timeStepPCR == 1:
@@ -396,6 +411,78 @@ class Reporting:
                 ),
                 f"{self.configuration.mapsDir}/globalalpha.map",
             )
+
+    def qualloc_post_processing(self):
+        if not self.qualloc_variables_for_report:
+            return
+        qualloc = self._model.landSurface.qualloc_model
+        wm = qualloc.water_management
+        wq = wm.water_quality
+        fields = {
+            name: getattr(wm, name)
+            for name in (
+                "total_net_demand",
+                "total_gross_demand",
+                "total_consumption",
+                "total_return_flow",
+                "total_withdrawal",
+                "total_allocation",
+                "groundwater_withdrawal_capacity",
+                "surfacewater_withdrawal_capacity",
+            )
+        }
+
+        for name in qualloc.forcing_variables:
+            fields[f"{name}_forcing"] = getattr(qualloc, name)
+
+        for source in wm.source_names:
+            for constituent in wq.constituent_names:
+                fields[f"{source}_{constituent}_forcing"] = getattr(
+                    qualloc, f"{source}_{constituent}"
+                )
+            for kind in ("potential", "actual", "unused"):
+                for renewability in ("renewable", "nonrenewable"):
+                    fields[f"{kind}_withdrawal_{renewability}_{source}"] = getattr(
+                        wm, f"{kind}_{renewability}_withdrawal"
+                    )[source]
+
+        allocation = {
+            "withdrawal": "allocated_withdrawal_per_sector",
+            "demand": "allocated_demand_per_sector",
+            "consumption": "consumed_demand_per_sector",
+            "return_flow": "return_flow_demand_per_sector",
+        }
+        for sector in wm.sector_names:
+            fields[f"{sector}_gross_demand"] = wm.gross_demand[sector]
+            fields[f"{sector}_net_demand"] = wm.net_demand[sector]
+            for root, attr in allocation.items():
+                prefix = f"{root}_{sector}_allocated_to"
+                for withdrawal in wm.withdrawal_names:
+                    for source in wm.source_names:
+                        target = f"{withdrawal}_{source}"
+                        fields[f"{prefix}_{target}"] = getattr(wm, attr)[target][sector]
+                fields[f"{prefix}_desalinated_water"] = getattr(
+                    wm, f"{attr}_desalwater"
+                )[sector]
+
+        # monthly states are {first of month: field}; report the current month's
+        for name, value in {
+            **wm.get_final_conditions(),
+            **wq.get_final_conditions(),
+        }.items():
+            if isinstance(value, dict):
+                fields[name] = next(
+                    f for d, f in value.items() if d.month == self._modelTime.month
+                )
+
+        missing = self.qualloc_variables_for_report - fields.keys()
+        if missing:
+            raise ValueError(
+                "QUAlloc output variables not computed in this configuration: "
+                f"{', '.join(sorted(missing))}"
+            )
+        for var in self.qualloc_variables_for_report:
+            vars(self)[var] = pcr.scalar(fields[var])
 
     def _build_derived(self):
         meteo = self._model.meteo

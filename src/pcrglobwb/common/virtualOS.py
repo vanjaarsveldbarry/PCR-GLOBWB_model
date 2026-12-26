@@ -28,9 +28,6 @@ pi = math.pi
 # netCDF file suffixes that can be used
 netcdf_suffixes = (".nc4", ".nc")
 
-# maximum number of tries for reading files
-max_num_of_tries = 5
-
 
 def readUpstreamDischarge(
     ncFile,
@@ -381,27 +378,6 @@ def netcdf2PCRobjCloneWithoutTime(
     absolutePath=None,
 ):
 
-    for attempt in range(1, max_num_of_tries + 1):
-        try:
-            return singleTryNetcdf2PCRobjCloneWithoutTime(
-                ncFile, varName, LatitudeLongitude, specificFillValue, absolutePath
-            )
-        except Exception as e:
-            if attempt == max_num_of_tries:
-                raise
-            logger.warning(
-                f"Re-try {attempt}/{max_num_of_tries} to read file {ncFile}: {e}"
-            )
-
-
-def singleTryNetcdf2PCRobjCloneWithoutTime(
-    ncFile,
-    varName,
-    LatitudeLongitude=True,
-    specificFillValue=None,
-    absolutePath=None,
-):
-
     if absolutePath is not None:
         ncFile = getFullPath(ncFile, absolutePath)
 
@@ -483,33 +459,6 @@ def singleTryNetcdf2PCRobjCloneWithoutTime(
 
 
 def netcdf2PCRobjClone(
-    ncFile,
-    varName="automatic",
-    dateInput=None,
-    useDoy=None,
-    LatitudeLongitude=True,
-    specificFillValue=None,
-):
-
-    for attempt in range(1, max_num_of_tries + 1):
-        try:
-            return singleTryNetcdf2PCRobjClone(
-                ncFile,
-                varName,
-                dateInput,
-                useDoy,
-                LatitudeLongitude,
-                specificFillValue,
-            )
-        except Exception as e:
-            if attempt == max_num_of_tries:
-                raise
-            logger.warning(
-                f"Re-try {attempt}/{max_num_of_tries} to read file {ncFile}: {e}"
-            )
-
-
-def singleTryNetcdf2PCRobjClone(
     ncFile,
     varName="automatic",
     dateInput=None,
@@ -672,28 +621,6 @@ def writePCRmapToDir(v, outFileName, outDir):
 
 
 def readPCRmapClone(
-    v,
-    tmpDir,
-    absolutePath=None,
-    isLddMap=False,
-    cover=None,
-    isNomMap=False,
-):
-
-    for attempt in range(1, max_num_of_tries + 1):
-        try:
-            return singleTryReadPCRmapClone(
-                v, tmpDir, absolutePath, isLddMap, cover, isNomMap
-            )
-        except Exception as e:
-            if attempt == max_num_of_tries:
-                raise
-            logger.warning(
-                f"Re-try {attempt}/{max_num_of_tries} to read file/value {v}: {e}"
-            )
-
-
-def singleTryReadPCRmapClone(
     v,
     tmpDir,
     absolutePath=None,

@@ -323,16 +323,10 @@ class Groundwater:
             if (
                 "minimumTransmissivityForProductiveAquifer"
                 in iniItems.groundwaterOptions
-                and (
-                    iniItems.groundwaterOptions[
-                        "minimumTransmissivityForProductiveAquifer"
-                    ]
-                    != "None"
-                    or iniItems.groundwaterOptions[
-                        "minimumTransmissivityForProductiveAquifer"
-                    ]
-                    != "False"
-                )
+                and iniItems.groundwaterOptions[
+                    "minimumTransmissivityForProductiveAquifer"
+                ]
+                not in ("None", "False")
             ):
                 minimumTransmissivityForProductiveAquifer = vos.readPCRmapClone(
                     iniItems.groundwaterOptions[

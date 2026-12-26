@@ -368,7 +368,7 @@ class Groundwater:
             ):
                 iniItems.groundwaterOptions[
                     "estimateOfRenewableGroundwaterCapacity"
-                ] = 0.0
+                ] = "0.0"
             storGroundwaterCap = pcr.cover(
                 vos.readPCRmapClone(
                     iniItems.groundwaterOptions[

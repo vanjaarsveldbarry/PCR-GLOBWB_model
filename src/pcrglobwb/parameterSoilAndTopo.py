@@ -108,7 +108,7 @@ class SoilAndTopoParameters:
                 vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
                 vars(self)[var] = pcr.scalar(vars(self)[var])
 
-                if input == "percolationImp":
+                if var == "percolationImp":
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
 
                 extrapolate = True

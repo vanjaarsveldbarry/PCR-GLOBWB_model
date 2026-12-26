@@ -222,15 +222,6 @@ class Groundwater:
                 / (4.0 * self.specificYield * (aquiferWidth**2.0))
             )
 
-        # recession coefficient from the given PCRaster file
-        if "recessionCoeff" in iniItems.groundwaterOptions:
-            if iniItems.groundwaterOptions["recessionCoeff"] != "None":
-                self.recessionCoeff = vos.readPCRmapClone(
-                    iniItems.groundwaterOptions["recessionCoeff"],
-                    self.tmpDir,
-                    self.inputDir,
-                )
-
         # minimum and maximum groundwater recession coefficient (day-1)
         self.recessionCoeff = pcr.cover(self.recessionCoeff, 0.00)
         self.recessionCoeff = pcr.min(0.9999, self.recessionCoeff)

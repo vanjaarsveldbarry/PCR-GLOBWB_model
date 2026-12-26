@@ -12,6 +12,7 @@ from pcraster.framework import DynamicFramework, DynamicModel
 from pcrglobwb.common import disclaimer
 from pcrglobwb.common.currTimeStep import ModelTime
 from pcrglobwb.configuration import Configuration
+from pcrglobwb.ncConverter import close_open_files
 from pcrglobwb.pcrglobwb import PCRGlobWB
 from pcrglobwb.reporting import Reporting
 from pcrglobwb.spinUp import SpinUp
@@ -176,7 +177,10 @@ def main():
                 deterministic_runner, currTimeStep.nrOfTimeSteps
             )
             dynamic_framework.setQuiet(True)
-            dynamic_framework.run()
+            try:
+                dynamic_framework.run()
+            finally:
+                close_open_files()
 
             all_state_end = deterministic_runner.model.getAllState()
 
@@ -203,7 +207,10 @@ def main():
         deterministic_runner, currTimeStep.nrOfTimeSteps
     )
     dynamic_framework.setQuiet(True)
-    dynamic_framework.run()
+    try:
+        dynamic_framework.run()
+    finally:
+        close_open_files()
 
     # skip the interpreter teardown, which intermittently segfaults with PCRASTER_NR_WORKER_THREADS set
     logging.shutdown()

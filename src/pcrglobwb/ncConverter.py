@@ -10,7 +10,14 @@ from pcrglobwb.common import virtualOS as vos
 
 logger = logging.getLogger(__name__)
 
-# TODO: use a file cache (e.g. filecache = dict()) to avoid opening and closing files
+# shared by all PCR2netCDF instances, because each spin-up year recreates the same files
+_open_files = {}
+
+
+def close_open_files():
+    while _open_files:
+        _, rootgrp = _open_files.popitem()
+        rootgrp.close()
 
 
 class PCR2netCDF:
@@ -166,7 +173,14 @@ class PCR2netCDF:
 
     def data2NetCDF(self, ncFileName, shortVarName, varField, timeStamp, posCnt=None):
 
-        rootgrp = nc.Dataset(ncFileName, "a")
+        rootgrp = _open_files.get(ncFileName)
+        if rootgrp is None:
+            rootgrp = nc.Dataset(ncFileName, "a")
+            if rootgrp.data_model.startswith("NETCDF4"):
+                # the default cache holds up to 64 MB per open variable; it is not needed
+                # because every write covers whole chunks
+                rootgrp.variables[shortVarName].set_var_chunk_cache(0, 1, 0.75)
+            _open_files[ncFileName] = rootgrp
 
         # flip variable if necessary (to follow the CF convention)
         if self.netcdf_y_orientation_follow_cf_convention:
@@ -184,10 +198,3 @@ class PCR2netCDF:
             rootgrp.variables[shortVarName][posCnt, :, :] = varField
 
         rootgrp.sync()
-        rootgrp.close()
-
-    def close(self, ncFileName):
-
-        rootgrp = nc.Dataset(ncFileName, "w")
-
-        rootgrp.close()

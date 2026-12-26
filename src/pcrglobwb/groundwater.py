@@ -524,10 +524,11 @@ class Groundwater:
         # initial storGroundwaterFossil (m)
         if (
             "useMaximumStorGroundwaterFossilIni" in iniItems.groundwaterOptions
-            and iniItems.groundwaterOptions["storGroundwaterFossilIni"] == "True"
+            and iniItems.groundwaterOptions["useMaximumStorGroundwaterFossilIni"]
+            == "True"
         ):
-            iniItems.groundwaterOptions["storGroundwaterFossilIni"] == "Maximum"
-            self.iniItems.groundwaterOptions["storGroundwaterFossilIni"] == "Maximum"
+            iniItems.groundwaterOptions["storGroundwaterFossilIni"] = "Maximum"
+            self.iniItems.groundwaterOptions["storGroundwaterFossilIni"] = "Maximum"
         # storGroundwaterFossil should not be depleted during spin-up
         if (
             iniItems.groundwaterOptions["storGroundwaterFossilIni"] == "Maximum"

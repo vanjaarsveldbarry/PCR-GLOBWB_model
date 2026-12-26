@@ -1,11 +1,9 @@
-import datetime
 import logging
 import math
 
 import pcraster as pcr
 
 from pcrglobwb.common import virtualOS as vos
-from pcrglobwb.ncConverter import PCR2netCDF
 
 logger = logging.getLogger(__name__)
 
@@ -392,101 +390,6 @@ class Groundwater:
 
         self.getICs(iniItems, spinUp)
 
-        # old-style reporting (useful for debugging)
-        self.initiate_old_style_groundwater_reporting(iniItems)
-
-    def initiate_old_style_groundwater_reporting(self, iniItems):
-
-        options = iniItems.groundwaterOptions
-        self.report = all(
-            option in options
-            for option in (
-                "outDailyTotNC",
-                "outMonthTotNC",
-                "outMonthAvgNC",
-                "outMonthEndNC",
-                "outAnnuaTotNC",
-                "outAnnuaAvgNC",
-                "outAnnuaEndNC",
-            )
-        )
-        if self.report:
-            self.outDailyTotNC = options["outDailyTotNC"].split(",")
-            self.outMonthTotNC = options["outMonthTotNC"].split(",")
-            self.outMonthAvgNC = options["outMonthAvgNC"].split(",")
-            self.outMonthEndNC = options["outMonthEndNC"].split(",")
-            self.outAnnuaTotNC = options["outAnnuaTotNC"].split(",")
-            self.outAnnuaAvgNC = options["outAnnuaAvgNC"].split(",")
-            self.outAnnuaEndNC = options["outAnnuaEndNC"].split(",")
-            self.outNCDir = iniItems.outNCDir
-            self.netcdfObj = PCR2netCDF(iniItems)
-            # daily netCDF output
-            if self.outDailyTotNC[0] != "None":
-                for var in self.outDailyTotNC:
-                    self.netcdfObj.createNetCDF(
-                        f"{self.outNCDir}/{var}_dailyTot.nc",
-                        var,
-                        "undefined",
-                    )
-            # monthly netCDF output: totals
-            if self.outMonthTotNC[0] != "None":
-                for var in self.outMonthTotNC:
-                    # accumulator
-                    vars(self)[f"{var}MonthTot"] = None
-                    self.netcdfObj.createNetCDF(
-                        f"{self.outNCDir}/{var}_monthTot.nc",
-                        var,
-                        "undefined",
-                    )
-            # averages
-            if self.outMonthAvgNC[0] != "None":
-                for var in self.outMonthAvgNC:
-                    # accumulator
-                    vars(self)[f"{var}MonthTot"] = None
-                    vars(self)[f"{var}MonthAvg"] = None
-                    self.netcdfObj.createNetCDF(
-                        f"{self.outNCDir}/{var}_monthAvg.nc",
-                        var,
-                        "undefined",
-                    )
-            # end of month
-            if self.outMonthEndNC[0] != "None":
-                for var in self.outMonthEndNC:
-                    self.netcdfObj.createNetCDF(
-                        f"{self.outNCDir}/{var}_monthEnd.nc",
-                        var,
-                        "undefined",
-                    )
-            # yearly netCDF output: totals
-            if self.outAnnuaTotNC[0] != "None":
-                for var in self.outAnnuaTotNC:
-                    # accumulator
-                    vars(self)[f"{var}AnnuaTot"] = None
-                    self.netcdfObj.createNetCDF(
-                        f"{self.outNCDir}/{var}_annuaTot.nc",
-                        var,
-                        "undefined",
-                    )
-            # averages
-            if self.outAnnuaAvgNC[0] != "None":
-                for var in self.outAnnuaAvgNC:
-                    vars(self)[f"{var}AnnuaAvg"] = None
-                    # accumulator
-                    vars(self)[f"{var}AnnuaTot"] = None
-                    self.netcdfObj.createNetCDF(
-                        f"{self.outNCDir}/{var}_annuaAvg.nc",
-                        var,
-                        "undefined",
-                    )
-            # end of year
-            if self.outAnnuaEndNC[0] != "None":
-                for var in self.outAnnuaEndNC:
-                    self.netcdfObj.createNetCDF(
-                        f"{self.outNCDir}/{var}_annuaEnd.nc",
-                        var,
-                        "undefined",
-                    )
-
     def getICs(self, iniItems, iniConditions=None):
 
         self.initialize_states(iniItems, iniConditions)
@@ -727,9 +630,6 @@ class Groundwater:
 
         self.gwRecharge = landSurface.gwRecharge
 
-        # old-style reporting; TODO: remove
-        self.old_style_groundwater_reporting(currTimeStep)
-
     def update_storage(self, landSurface, routing, currTimeStep):
 
         logger.info("Updating groundwater")
@@ -870,131 +770,3 @@ class Groundwater:
             / pcr.min(5.0 * 365.0, pcr.max(1.0, routing.timestepsToAvgDischarge))
         )
         self.avgStorGroundwater = pcr.max(0.0, self.avgStorGroundwater)
-
-    def old_style_groundwater_reporting(self, currTimeStep):
-
-        if self.report:
-            timeStamp = datetime.datetime(
-                currTimeStep.year, currTimeStep.month, currTimeStep.day, 0
-            )
-            # daily netCDF output
-            timestepPCR = currTimeStep.timeStepPCR
-            if self.outDailyTotNC[0] != "None":
-                for var in self.outDailyTotNC:
-                    self.netcdfObj.data2NetCDF(
-                        f"{self.outNCDir}/{var}_dailyTot.nc",
-                        var,
-                        pcr.pcr2numpy(self.__getattribute__(var), vos.MV),
-                        timeStamp,
-                        timestepPCR - 1,
-                    )
-
-            # monthly netCDF output: totals
-            if self.outMonthTotNC[0] != "None":
-                for var in self.outMonthTotNC:
-
-                    # initialize at the start of the simulation or reset at the start of the month
-                    if currTimeStep.timeStepPCR == 1 or currTimeStep.day == 1:
-                        vars(self)[f"{var}MonthTot"] = pcr.scalar(0.0)
-
-                    vars(self)[f"{var}MonthTot"] += vars(self)[var]
-
-                    if currTimeStep.endMonth:
-                        self.netcdfObj.data2NetCDF(
-                            f"{self.outNCDir}/{var}_monthTot.nc",
-                            var,
-                            pcr.pcr2numpy(
-                                self.__getattribute__(f"{var}MonthTot"), vos.MV
-                            ),
-                            timeStamp,
-                            currTimeStep.monthIdx - 1,
-                        )
-            # averages
-            if self.outMonthAvgNC[0] != "None":
-                for var in self.outMonthAvgNC:
-                    # only if no accumulator is defined
-                    if var not in self.outMonthTotNC:
-
-                        # initialize at the start of the simulation or reset at the start of the month
-                        if currTimeStep.timeStepPCR == 1 or currTimeStep.day == 1:
-                            vars(self)[f"{var}MonthTot"] = pcr.scalar(0.0)
-                        vars(self)[f"{var}MonthTot"] += vars(self)[var]
-
-                    if currTimeStep.endMonth:
-                        vars(self)[f"{var}MonthAvg"] = (
-                            vars(self)[f"{var}MonthTot"] / currTimeStep.day
-                        )
-                        self.netcdfObj.data2NetCDF(
-                            f"{self.outNCDir}/{var}_monthAvg.nc",
-                            var,
-                            pcr.pcr2numpy(
-                                self.__getattribute__(f"{var}MonthAvg"), vos.MV
-                            ),
-                            timeStamp,
-                            currTimeStep.monthIdx - 1,
-                        )
-            # end of month
-            if self.outMonthEndNC[0] != "None":
-                for var in self.outMonthEndNC:
-                    if currTimeStep.endMonth:
-                        self.netcdfObj.data2NetCDF(
-                            f"{self.outNCDir}/{var}_monthEnd.nc",
-                            var,
-                            pcr.pcr2numpy(self.__getattribute__(var), vos.MV),
-                            timeStamp,
-                            currTimeStep.monthIdx - 1,
-                        )
-
-            # yearly netCDF output: totals
-            if self.outAnnuaTotNC[0] != "None":
-                for var in self.outAnnuaTotNC:
-
-                    # initialize at the start of the simulation or reset at the start of the year
-                    if currTimeStep.timeStepPCR == 1 or currTimeStep.doy == 1:
-                        vars(self)[f"{var}AnnuaTot"] = pcr.scalar(0.0)
-
-                    vars(self)[f"{var}AnnuaTot"] += vars(self)[var]
-
-                    if currTimeStep.endYear:
-                        self.netcdfObj.data2NetCDF(
-                            f"{self.outNCDir}/{var}_annuaTot.nc",
-                            var,
-                            pcr.pcr2numpy(
-                                self.__getattribute__(f"{var}AnnuaTot"), vos.MV
-                            ),
-                            timeStamp,
-                            currTimeStep.annuaIdx - 1,
-                        )
-            # averages
-            if self.outAnnuaAvgNC[0] != "None":
-                for var in self.outAnnuaAvgNC:
-                    # only if no accumulator is defined
-                    if var not in self.outAnnuaTotNC:
-                        # initialize at the start of the simulation or reset at the start of the year
-                        if currTimeStep.timeStepPCR == 1 or currTimeStep.doy == 1:
-                            vars(self)[f"{var}AnnuaTot"] = pcr.scalar(0.0)
-                        vars(self)[f"{var}AnnuaTot"] += vars(self)[var]
-                    if currTimeStep.endYear:
-                        vars(self)[f"{var}AnnuaAvg"] = (
-                            vars(self)[f"{var}AnnuaTot"] / currTimeStep.doy
-                        )
-                        self.netcdfObj.data2NetCDF(
-                            f"{self.outNCDir}/{var}_annuaAvg.nc",
-                            var,
-                            pcr.pcr2numpy(
-                                self.__getattribute__(f"{var}AnnuaAvg"), vos.MV
-                            ),
-                            timeStamp,
-                            currTimeStep.annuaIdx - 1,
-                        )
-            # end of year
-            if self.outAnnuaEndNC[0] != "None":
-                for var in self.outAnnuaEndNC:
-                    if currTimeStep.endYear:
-                        self.netcdfObj.data2NetCDF(
-                            f"{self.outNCDir}/{var}_annuaEnd.nc",
-                            var,
-                            pcr.pcr2numpy(self.__getattribute__(var), vos.MV),
-                            timeStamp,
-                            currTimeStep.annuaIdx - 1,
-                        )

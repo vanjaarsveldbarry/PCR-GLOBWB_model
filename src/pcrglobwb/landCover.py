@@ -1,10 +1,8 @@
-import datetime
 import logging
 
 import pcraster as pcr
 
 from pcrglobwb.common import virtualOS as vos
-from pcrglobwb.ncConverter import PCR2netCDF
 
 logger = logging.getLogger(__name__)
 
@@ -308,87 +306,6 @@ class LandCover:
             and self.iniItemsLC["interceptCapNC"] == "None"
         ):
             self.interceptCapNC = None
-
-        # netCDF output
-        options = self.iniItemsLC
-        self.report = all(
-            option in options
-            for option in (
-                "outDailyTotNC",
-                "outMonthTotNC",
-                "outMonthAvgNC",
-                "outMonthEndNC",
-            )
-        )
-        if self.report:
-            self.outDailyTotNC = options["outDailyTotNC"].split(",")
-            self.outMonthTotNC = options["outMonthTotNC"].split(",")
-            self.outMonthAvgNC = options["outMonthAvgNC"].split(",")
-            self.outMonthEndNC = options["outMonthEndNC"].split(",")
-            self.outNCDir = iniItems.outNCDir
-            self.netcdfObj = PCR2netCDF(iniItems)
-            # prepare the netCDF objects and files
-            if self.outDailyTotNC[0] != "None":
-                for var in self.outDailyTotNC:
-                    self.netcdfObj.createNetCDF(
-                        str(self.outNCDir)
-                        + "/"
-                        + str(var)
-                        + "_"
-                        + str(self.iniItemsLC["name"])
-                        + "_"
-                        + "dailyTot.nc",
-                        var,
-                        "undefined",
-                    )
-
-            # monthly netCDF output: totals
-            if self.outMonthTotNC[0] != "None":
-                for var in self.outMonthTotNC:
-                    # accumulator
-                    vars(self)[f"{var}Tot"] = None
-                    self.netcdfObj.createNetCDF(
-                        str(self.outNCDir)
-                        + "/"
-                        + str(var)
-                        + "_"
-                        + str(self.iniItemsLC["name"])
-                        + "_"
-                        + "monthTot.nc",
-                        var,
-                        "undefined",
-                    )
-            # averages
-            if self.outMonthAvgNC[0] != "None":
-                for var in self.outMonthAvgNC:
-                    vars(self)[f"{var}Avg"] = None
-                    # accumulator
-                    vars(self)[f"{var}Tot"] = None
-                    self.netcdfObj.createNetCDF(
-                        str(self.outNCDir)
-                        + "/"
-                        + str(var)
-                        + "_"
-                        + str(self.iniItemsLC["name"])
-                        + "_"
-                        + "monthAvg.nc",
-                        var,
-                        "undefined",
-                    )
-            # end of month
-            if self.outMonthEndNC[0] != "None":
-                for var in self.outMonthEndNC:
-                    self.netcdfObj.createNetCDF(
-                        str(self.outNCDir)
-                        + "/"
-                        + str(var)
-                        + "_"
-                        + str(self.iniItemsLC["name"])
-                        + "_"
-                        + "monthEnd.nc",
-                        var,
-                        "undefined",
-                    )
 
     def get_land_cover_parameters(
         self, date_in_string=None, get_only_fracVegCover=False
@@ -1112,98 +1029,6 @@ class LandCover:
                     0.0,
                 ),
             )
-
-        if self.report:
-            # netCDF output: daily
-            timeStamp = datetime.datetime(
-                currTimeStep.year, currTimeStep.month, currTimeStep.day, 0
-            )
-            timestepPCR = currTimeStep.timeStepPCR
-            if self.outDailyTotNC[0] != "None":
-                for var in self.outDailyTotNC:
-                    self.netcdfObj.data2NetCDF(
-                        str(self.outNCDir)
-                        + str(var)
-                        + "_"
-                        + str(self.iniItemsLC["name"])
-                        + "_"
-                        + "dailyTot.nc",
-                        var,
-                        pcr.pcr2numpy(self.__getattribute__(var), vos.MV),
-                        timeStamp,
-                        timestepPCR - 1,
-                    )
-
-            # monthly netCDF output: totals
-            if self.outMonthTotNC[0] != "None":
-                for var in self.outMonthTotNC:
-                    # initialize at the start of the simulation
-                    if currTimeStep.timeStepPCR == 1:
-                        vars(self)[f"{var}Tot"] = pcr.scalar(0.0)
-                    # reset at the start of the month
-                    if currTimeStep.day == 1:
-                        vars(self)[f"{var}Tot"] = pcr.scalar(0.0)
-                    vars(self)[f"{var}Tot"] += vars(self)[var]
-                    if currTimeStep.endMonth:
-                        self.netcdfObj.data2NetCDF(
-                            str(self.outNCDir)
-                            + "/"
-                            + str(var)
-                            + "_"
-                            + str(self.iniItemsLC["name"])
-                            + "_"
-                            + "monthTot.nc",
-                            var,
-                            pcr.pcr2numpy(self.__getattribute__(f"{var}Tot"), vos.MV),
-                            timeStamp,
-                            currTimeStep.monthIdx - 1,
-                        )
-            # averages
-            if self.outMonthAvgNC[0] != "None":
-                for var in self.outMonthAvgNC:
-                    # only if no accumulator is defined
-                    if var not in self.outMonthTotNC:
-                        # initialize at the start of the simulation
-                        if currTimeStep.timeStepPCR == 1:
-                            vars(self)[f"{var}Tot"] = pcr.scalar(0.0)
-                        # reset at the start of the month
-                        if currTimeStep.day == 1:
-                            vars(self)[f"{var}Tot"] = pcr.scalar(0.0)
-                        vars(self)[f"{var}Tot"] += vars(self)[var]
-                    if currTimeStep.endMonth:
-                        vars(self)[f"{var}Avg"] = (
-                            vars(self)[f"{var}Tot"] / currTimeStep.day
-                        )
-                        self.netcdfObj.data2NetCDF(
-                            str(self.outNCDir)
-                            + "/"
-                            + str(var)
-                            + "_"
-                            + str(self.iniItemsLC["name"])
-                            + "_"
-                            + "monthAvg.nc",
-                            var,
-                            pcr.pcr2numpy(self.__getattribute__(f"{var}Avg"), vos.MV),
-                            timeStamp,
-                            currTimeStep.monthIdx - 1,
-                        )
-            # end of month
-            if self.outMonthEndNC[0] != "None":
-                for var in self.outMonthEndNC:
-                    if currTimeStep.endMonth:
-                        self.netcdfObj.data2NetCDF(
-                            str(self.outNCDir)
-                            + "/"
-                            + str(var)
-                            + "_"
-                            + str(self.iniItemsLC["name"])
-                            + "_"
-                            + "monthEnd.nc",
-                            var,
-                            pcr.pcr2numpy(self.__getattribute__(var), vos.MV),
-                            timeStamp,
-                            currTimeStep.monthIdx - 1,
-                        )
 
     def getPotET(self, meteo, currTimeStep):
 

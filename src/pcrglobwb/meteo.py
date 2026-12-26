@@ -1182,7 +1182,7 @@ class Meteo:
                 )
                 method_for_time_index = "daily_per_monthly_file"
 
-            if self.temperature_set_per_year:
+            if self.refETPotFileNC_set_per_year:
                 netcdf_file_name = self.etpFileNC % (
                     int(currTimeStep.year),
                     int(currTimeStep.year),

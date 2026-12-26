@@ -136,6 +136,64 @@ def _with_year(date, year):
     return datetime.datetime(year, date.month, date.day)
 
 
+def _find_time_index(nctime, date, useDoy, ncFile, varName):
+    requested = date
+    if isinstance(date, str):
+        date = datetime.datetime.strptime(date, "%Y-%m-%d")
+    if useDoy == "yearly":
+        date = datetime.datetime(date.year, 1, 1)
+    elif useDoy == "monthly":
+        date = datetime.datetime(date.year, date.month, 1)
+    else:
+        date = datetime.datetime(date.year, date.month, date.day)
+
+    if useDoy in (
+        "yearly",
+        "monthly",
+        "daily_seasonal",
+        "daily",
+        "daily_per_monthly_file",
+    ):
+        # if the desired year is not available, use the first or last available year
+        first_year_in_nc_file = findFirstYearInNCTime(nctime)
+        last_year_in_nc_file = findLastYearInNCTime(nctime)
+        if date.year < first_year_in_nc_file:
+            date = _with_year(date, first_year_in_nc_file)
+            logger.warning(
+                f"Date {requested} NOT available in {ncFile} (variable: {varName}); "
+                f"using {date:%Y-%m-%d} instead."
+            )
+        if date.year > last_year_in_nc_file:
+            date = _with_year(date, last_year_in_nc_file)
+            logger.warning(
+                f"Date {requested} NOT available in {ncFile} (variable: {varName}); "
+                f"using {date:%Y-%m-%d} instead."
+            )
+
+    times = nctime[:]
+    date_num = nc.date2num(date, nctime.units, nctime.calendar)
+    idx = int(np.searchsorted(times, date_num))
+    if idx < len(times):
+        stamp = nc.num2date(times[idx], nctime.units, nctime.calendar)
+        n_fields = {"yearly": 1, "monthly": 2}.get(useDoy, 3)
+        if (stamp.year, stamp.month, stamp.day)[:n_fields] == (
+            date.year,
+            date.month,
+            date.day,
+        )[:n_fields]:
+            logger.debug(f"Using time step {stamp} for {date:%Y-%m-%d}")
+            return idx
+
+    select = "after" if useDoy == "daily" or date_num < times[0] else "before"
+    idx = int(nc.date2index(date, nctime, calendar=nctime.calendar, select=select))
+    date_string = nc.num2date(times[idx], nctime.units, nctime.calendar)
+    logger.warning(
+        f"{ncFile} (variable: {varName}) has no time step for {date:%Y-%m-%d}; "
+        f"using the one {select} it instead: {date_string}"
+    )
+    return idx
+
+
 def readDownscalingMeteo(
     ncFile,
     varName="automatic",
@@ -196,61 +254,7 @@ def readDownscalingMeteo(
             idx = int(date.month) - 1
 
         else:
-            if isinstance(date, str):
-                date = datetime.datetime.strptime(date, "%Y-%m-%d")
-            if useDoy == "yearly":
-                date = datetime.datetime(date.year, 1, 1)
-            elif useDoy == "monthly":
-                date = datetime.datetime(date.year, date.month, 1)
-            else:
-                date = datetime.datetime(date.year, date.month, date.day)
-
-            nctime = f.variables["time"]
-
-            if useDoy in (
-                "yearly",
-                "monthly",
-                "daily_seasonal",
-                "daily",
-                "daily_per_monthly_file",
-            ):
-                # if the desired year is not available, use the first or last available year
-                first_year_in_nc_file = findFirstYearInNCTime(nctime)
-                last_year_in_nc_file = findLastYearInNCTime(nctime)
-                if date.year < first_year_in_nc_file:
-                    date = _with_year(date, first_year_in_nc_file)
-                    logger.warning(
-                        f"Date {dateInput} NOT available in {ncFile} (variable: {varName}); "
-                        f"using {date:%Y-%m-%d} instead."
-                    )
-                if date.year > last_year_in_nc_file:
-                    date = _with_year(date, last_year_in_nc_file)
-                    logger.warning(
-                        f"Date {dateInput} NOT available in {ncFile} (variable: {varName}); "
-                        f"using {date:%Y-%m-%d} instead."
-                    )
-
-            times = nctime[:]
-            date_num = nc.date2num(date, nctime.units, nctime.calendar)
-            if np.any(times == date_num):
-                select = "exact"
-            elif useDoy == "daily" or date_num < times[0]:
-                select = "after"
-            else:
-                select = "before"
-
-            idx = nc.date2index(date, nctime, calendar=nctime.calendar, select=select)
-
-            if select == "exact":
-                logger.debug(f"{date:%Y-%m-%d} found in netcdf; using select='exact'")
-            else:
-                date_string = nc.num2date(
-                    nctime[int(idx)], nctime.units, nctime.calendar
-                )
-                logger.warning(
-                    f"{ncFile} (variable: {varName}) has no time step for {date:%Y-%m-%d}; "
-                    f"using the one {select} it instead: {date_string}"
-                )
+            idx = _find_time_index(f.variables["time"], date, useDoy, ncFile, varName)
 
     idx = int(idx)
     logger.debug(f"Using the date index {idx}")
@@ -579,61 +583,7 @@ def singleTryNetcdf2PCRobjClone(
             idx = int(date.month) - 1
 
         else:
-            if isinstance(date, str):
-                date = datetime.datetime.strptime(date, "%Y-%m-%d")
-            if useDoy == "yearly":
-                date = datetime.datetime(date.year, 1, 1)
-            elif useDoy == "monthly":
-                date = datetime.datetime(date.year, date.month, 1)
-            else:
-                date = datetime.datetime(date.year, date.month, date.day)
-
-            nctime = f.variables["time"]
-
-            if useDoy in (
-                "yearly",
-                "monthly",
-                "daily_seasonal",
-                "daily",
-                "daily_per_monthly_file",
-            ):
-                # if the desired year is not available, use the first or last available year
-                first_year_in_nc_file = findFirstYearInNCTime(nctime)
-                last_year_in_nc_file = findLastYearInNCTime(nctime)
-                if date.year < first_year_in_nc_file:
-                    date = _with_year(date, first_year_in_nc_file)
-                    logger.warning(
-                        f"Date {dateInput} NOT available in {ncFile} (variable: {varName}); "
-                        f"using {date:%Y-%m-%d} instead."
-                    )
-                if date.year > last_year_in_nc_file:
-                    date = _with_year(date, last_year_in_nc_file)
-                    logger.warning(
-                        f"Date {dateInput} NOT available in {ncFile} (variable: {varName}); "
-                        f"using {date:%Y-%m-%d} instead."
-                    )
-
-            times = nctime[:]
-            date_num = nc.date2num(date, nctime.units, nctime.calendar)
-            if np.any(times == date_num):
-                select = "exact"
-            elif useDoy == "daily" or date_num < times[0]:
-                select = "after"
-            else:
-                select = "before"
-
-            idx = nc.date2index(date, nctime, calendar=nctime.calendar, select=select)
-
-            if select == "exact":
-                logger.debug(f"{date:%Y-%m-%d} found in netcdf; using select='exact'")
-            else:
-                date_string = nc.num2date(
-                    nctime[int(idx)], nctime.units, nctime.calendar
-                )
-                logger.warning(
-                    f"{ncFile} (variable: {varName}) has no time step for {date:%Y-%m-%d}; "
-                    f"using the one {select} it instead: {date_string}"
-                )
+            idx = _find_time_index(f.variables["time"], date, useDoy, ncFile, varName)
 
     idx = int(idx)
     logger.debug(f"Using the date index {idx}")
@@ -703,6 +653,8 @@ def singleTryNetcdf2PCRobjClone(
 
     if useDoy == "daily_per_monthly_file":
         # close the file on the last day of the month and remove it from the cache
+        if isinstance(date, str):
+            date = datetime.datetime.strptime(date, "%Y-%m-%d")
         tomorrow = date + datetime.timedelta(days=1)
         if tomorrow.day == 1:
             f.close()

@@ -12,6 +12,7 @@ class LandCover:
     def __init__(
         self,
         iniItems,
+        reader,
         nameOfSectionInIniFile,
         soil_and_topo_parameters,
         landmask,
@@ -19,7 +20,7 @@ class LandCover:
         usingAllocSegments=False,
     ):
 
-        self.tmpDir = iniItems.tmpDir
+        self.reader = reader
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -85,11 +86,7 @@ class LandCover:
         ):
             logger.warning("Original interception ignores minInterceptCap; canopy only")
         if self.interceptionModuleType == "Modified":
-            self.minInterceptCap = vos.readPCRmapClone(
-                self.iniItemsLC["minInterceptCap"],
-                self.tmpDir,
-                self.inputDir,
-            )
+            self.minInterceptCap = self.reader.read(self.iniItemsLC["minInterceptCap"])
 
         # option to use surface water as the first priority water source (not used)
         self.surfaceWaterPiority = False
@@ -112,10 +109,8 @@ class LandCover:
                 0.0,
                 pcr.min(
                     1.0,
-                    vos.readPCRmapClone(
-                        self.iniItemsLC["irrigationLossGroundwaterFraction"],
-                        self.tmpDir,
-                        self.inputDir,
+                    self.reader.read(
+                        self.iniItemsLC["irrigationLossGroundwaterFraction"]
                     ),
                 ),
             )
@@ -171,14 +166,10 @@ class LandCover:
         ]
         for var in snowParams:
             input = self.iniItemsLC[str(var)]
-            vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+            vars(self)[var] = self.reader.read(input)
             vars(self)[var] = pcr.spatial(pcr.scalar(vars(self)[var]))
 
-        self.cellArea = vos.readPCRmapClone(
-            iniItems.routingOptions["cellAreaMap"],
-            self.tmpDir,
-            self.inputDir,
-        )
+        self.cellArea = self.reader.read(iniItems.routingOptions["cellAreaMap"])
         # added by Joren
         self.snowTransport = False
         if (
@@ -188,15 +179,11 @@ class LandCover:
             self.snowTransport = self.iniItemsLC["snowTransport"]
             for var in ["Hv", "frho"]:
                 input = self.iniItemsLC[str(var)]
-                vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+                vars(self)[var] = self.reader.read(input)
                 vars(self)[var] = pcr.spatial(pcr.scalar(vars(self)[var]))
 
             self.reverseLDD = pcr.ldd(
-                vos.readPCRmapClone(
-                    iniItems.landSurfaceOptions["invertedDEM"],
-                    self.tmpDir,
-                    self.inputDir,
-                )
+                self.reader.read(iniItems.landSurfaceOptions["invertedDEM"])
             )
 
             self.downstreamCells = pcr.upstream(self.reverseLDD, pcr.scalar(1.0))
@@ -257,18 +244,14 @@ class LandCover:
         landCovParamsAdd = ["minTopWaterLayer", "minCropKC"]
         for var in landCovParamsAdd:
             input = self.iniItemsLC[str(var)]
-            vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+            vars(self)[var] = self.reader.read(input)
             if input != "None":
                 vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
 
         # additional parameters for irrigation areas (always fixed): cropDeplFactor (-), the crop
         # depletion factor during irrigation, needed for non-paddy irrigation areas
         if self.irrigationType == "irrNonPaddy":
-            self.cropDeplFactor = vos.readPCRmapClone(
-                self.iniItemsLC["cropDeplFactor"],
-                self.tmpDir,
-                self.inputDir,
-            )
+            self.cropDeplFactor = self.reader.read(self.iniItemsLC["cropDeplFactor"])
         # infiltration/percolation losses of paddy fields
         if self.irrigationType == "irrPaddy":
             self.design_percolation_loss = self.estimate_paddy_infiltration_loss(
@@ -343,9 +326,7 @@ class LandCover:
                 landCoverPropertiesNC = None
                 for var in landCovParams:
                     input = self.iniItemsLC[str(var)]
-                    lc_parameters[var] = vos.readPCRmapClone(
-                        input, self.tmpDir, self.inputDir
-                    )
+                    lc_parameters[var] = self.reader.read(input)
                     if input != "None":
                         lc_parameters[var] = pcr.cover(lc_parameters[var], 0.0)
             else:
@@ -355,7 +336,7 @@ class LandCover:
                 )
                 for var in landCovParams:
                     lc_parameters[var] = pcr.cover(
-                        vos.netcdf2PCRobjCloneWithoutTime(landCoverPropertiesNC, var),
+                        self.reader.read(landCoverPropertiesNC, varName=var),
                         0.0,
                     )
 
@@ -372,10 +353,8 @@ class LandCover:
             if self.iniItemsLC["arnoBeta"] != "None" and not get_only_fracVegCover:
 
                 logger.debug(f"The parameter arnoBeta: {self.iniItemsLC['arnoBeta']}")
-                lc_parameters["arnoBeta"] = vos.readPCRmapClone(
-                    self.iniItemsLC["arnoBeta"],
-                    self.tmpDir,
-                    self.inputDir,
+                lc_parameters["arnoBeta"] = self.reader.read(
+                    self.iniItemsLC["arnoBeta"]
                 )
 
             # option 2: in the netCDF file
@@ -385,11 +364,11 @@ class LandCover:
                 and not get_only_fracVegCover
             ):
 
-                if vos.checkVariableInNC(landCoverPropertiesNC, "arnoBeta"):
+                if self.reader.has_variable(landCoverPropertiesNC, "arnoBeta"):
 
                     logger.debug(f"arnoBeta read from {landCoverPropertiesNC}")
-                    lc_parameters["arnoBeta"] = vos.netcdf2PCRobjCloneWithoutTime(
-                        landCoverPropertiesNC, "arnoBeta"
+                    lc_parameters["arnoBeta"] = self.reader.read(
+                        landCoverPropertiesNC, varName="arnoBeta"
                     )
 
             # option 3: approximated from minSoilDepthFrac and maxSoilDepthFrac
@@ -431,19 +410,17 @@ class LandCover:
                 if ini_option.endswith(vos.netcdf_suffixes):
                     netcdf_file = vos.getFullPath(ini_option, self.inputDir)
                     lc_parameters[var] = pcr.cover(
-                        vos.netcdf2PCRobjClone(
+                        self.reader.read(
                             netcdf_file,
-                            var,
-                            date_in_string,
+                            varName=var,
+                            dateInput=date_in_string,
                             useDoy="yearly",
                         ),
                         0.0,
                     )
                 else:
                     # read the parameter from PCRaster maps or scalar values
-                    lc_parameters[var] = vos.readPCRmapClone(
-                        ini_option, self.tmpDir, self.inputDir
-                    )
+                    lc_parameters[var] = self.reader.read(ini_option)
                     if lc_parameters[var] is not None:
                         lc_parameters[var] = pcr.cover(
                             pcr.spatial(lc_parameters[var]), 0.0
@@ -561,19 +538,15 @@ class LandCover:
             "minPercolationLoss" in iniPaddyOptions
             and iniPaddyOptions["minPercolationLoss"] != "None"
         ):
-            min_percolation_loss = vos.readPCRmapClone(
-                iniPaddyOptions["minPercolationLoss"],
-                self.tmpDir,
-                self.inputDir,
+            min_percolation_loss = self.reader.read(
+                iniPaddyOptions["minPercolationLoss"]
             )
         if (
             "maxPercolationLoss" in iniPaddyOptions
             and iniPaddyOptions["maxPercolationLoss"] != "None"
         ):
-            max_percolation_loss = vos.readPCRmapClone(
-                iniPaddyOptions["maxPercolationLoss"],
-                self.tmpDir,
-                self.inputDir,
+            max_percolation_loss = self.reader.read(
+                iniPaddyOptions["maxPercolationLoss"]
             )
         # percolation loss in paddy fields (m/day)
         design_percolation_loss = pcr.max(
@@ -826,9 +799,7 @@ class LandCover:
             for var in initialVars:
                 if iniConditions is None:
                     input = self.iniItemsLC[f"{var}Ini"]
-                    vars(self)[var] = vos.readPCRmapClone(
-                        input, self.tmpDir, self.inputDir
-                    )
+                    vars(self)[var] = self.reader.read(input)
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
                 else:
                     vars(self)[var] = iniConditions[str(var)]
@@ -850,9 +821,7 @@ class LandCover:
             for var in initialVars:
                 if iniConditions is None:
                     input = self.iniItemsLC[f"{var}Ini"]
-                    vars(self)[var] = vos.readPCRmapClone(
-                        input, self.tmpDir, self.inputDir, cover=0.0
-                    )
+                    vars(self)[var] = self.reader.read(input, cover=0.0)
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
                 else:
                     vars(self)[var] = iniConditions[str(var)]
@@ -894,10 +863,10 @@ class LandCover:
             cropKC = pcr.ifthen(self.landmask, pcr.spatial(pcr.scalar(0.0)))
         else:
             cropKC = pcr.cover(
-                vos.netcdf2PCRobjClone(
+                self.reader.read(
                     self.cropCoefficientNC,
-                    "kc",
-                    currTimeStep.fulldate,
+                    varName="kc",
+                    dateInput=currTimeStep.fulldate,
                     useDoy="daily_seasonal",
                 ),
                 0.0,
@@ -916,10 +885,10 @@ class LandCover:
         coverFraction = pcr.scalar(1.0)
         if self.interceptCapNC is not None and self.coverFractionNC is not None:
             interceptCap = pcr.cover(
-                vos.netcdf2PCRobjClone(
+                self.reader.read(
                     self.interceptCapNC,
-                    "interceptCapInput",
-                    currTimeStep.fulldate,
+                    varName="interceptCapInput",
+                    dateInput=currTimeStep.fulldate,
                     useDoy="daily_seasonal",
                 ),
                 0.0,
@@ -927,10 +896,10 @@ class LandCover:
             # needed for debugging
             self.interceptCapInput = interceptCap
             coverFraction = pcr.cover(
-                vos.netcdf2PCRobjClone(
+                self.reader.read(
                     self.coverFractionNC,
-                    "coverFractionInput",
-                    currTimeStep.fulldate,
+                    varName="coverFractionInput",
+                    dateInput=currTimeStep.fulldate,
                     useDoy="daily_seasonal",
                 ),
                 0.0,

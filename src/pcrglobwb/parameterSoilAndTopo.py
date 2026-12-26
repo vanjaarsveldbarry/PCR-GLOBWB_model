@@ -5,9 +5,9 @@ from pcrglobwb.common import virtualOS as vos
 
 class SoilAndTopoParameters:
 
-    def __init__(self, iniItems, landmask):
+    def __init__(self, iniItems, reader, landmask):
 
-        self.tmpDir = iniItems.tmpDir
+        self.reader = reader
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -32,7 +32,7 @@ class SoilAndTopoParameters:
         if optionDict["topographyNC"] == "None":
             for var in topoParams:
                 input = iniItems.landSurfaceOptions[str(var)]
-                vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+                vars(self)[var] = self.reader.read(input)
                 if var != "slopeLength":
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
         else:
@@ -40,9 +40,7 @@ class SoilAndTopoParameters:
                 optionDict["topographyNC"], self.inputDir
             )
             for var in topoParams:
-                vars(self)[var] = vos.netcdf2PCRobjCloneWithoutTime(
-                    topoPropertiesNC, var
-                )
+                vars(self)[var] = self.reader.read(topoPropertiesNC, varName=var)
                 if var != "slopeLength":
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
 
@@ -68,16 +66,14 @@ class SoilAndTopoParameters:
             for i in range(0, len(dzRel)):
                 var = dzRel[i]
                 input = optionDict[str(var)]
-                vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+                vars(self)[var] = self.reader.read(input)
                 vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
                 if i > 0:
                     vars(self)[var] = pcr.max(vars(self)[var], vars(self)[dzRel[i - 1]])
         else:
             for i in range(0, len(dzRel)):
                 var = dzRel[i]
-                vars(self)[var] = vos.netcdf2PCRobjCloneWithoutTime(
-                    topoPropertiesNC, var
-                )
+                vars(self)[var] = self.reader.read(topoPropertiesNC, varName=var)
                 vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
                 if i > 0:
                     vars(self)[var] = pcr.max(vars(self)[var], vars(self)[dzRel[i - 1]])
@@ -105,7 +101,7 @@ class SoilAndTopoParameters:
         if optionDict["soilPropertiesNC"] == "None":
             for var in soilParameters:
                 input = optionDict[str(var)]
-                vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+                vars(self)[var] = self.reader.read(input)
                 vars(self)[var] = pcr.scalar(vars(self)[var])
 
                 if var == "percolationImp":
@@ -132,9 +128,7 @@ class SoilAndTopoParameters:
                 optionDict["soilPropertiesNC"], self.inputDir
             )
             for var in soilParameters:
-                vars(self)[var] = vos.netcdf2PCRobjCloneWithoutTime(
-                    soilPropertiesNC, var
-                )
+                vars(self)[var] = self.reader.read(soilPropertiesNC, varName=var)
 
                 if var == "percolationImp":
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
@@ -207,9 +201,7 @@ class SoilAndTopoParameters:
             for var in soilStorages:
                 input = optionDict[str(var)]
                 temp = f"{var}Inp"
-                vars(self)[temp] = vos.readPCRmapClone(
-                    input, self.tmpDir, self.inputDir
-                )
+                vars(self)[temp] = self.reader.read(input)
 
                 extrapolate = True
                 if (
@@ -233,9 +225,7 @@ class SoilAndTopoParameters:
             )
             for var in soilStorages:
                 temp = f"{var}Inp"
-                vars(self)[temp] = vos.netcdf2PCRobjCloneWithoutTime(
-                    soilPropertiesNC, var
-                )
+                vars(self)[temp] = self.reader.read(soilPropertiesNC, varName=var)
 
                 extrapolate = True
                 if (
@@ -311,7 +301,7 @@ class SoilAndTopoParameters:
         for var in soilParameterConstants:
             if var in iniItems.landSurfaceOptions:
                 input = iniItems.landSurfaceOptions[str(var)]
-                vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+                vars(self)[var] = self.reader.read(input)
 
         # soil parameters based on the FAO soil map
         self.readSoilMapOfFAO(iniItems, optionDict)

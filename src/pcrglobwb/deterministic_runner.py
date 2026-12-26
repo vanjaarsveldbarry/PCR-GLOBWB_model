@@ -11,6 +11,7 @@ from pcraster.framework import DynamicFramework, DynamicModel
 
 from pcrglobwb.common import disclaimer
 from pcrglobwb.common.currTimeStep import ModelTime
+from pcrglobwb.common.input_reader import InputReader
 from pcrglobwb.configuration import Configuration
 from pcrglobwb.ncConverter import close_open_files
 from pcrglobwb.pcrglobwb import PCRGlobWB
@@ -22,12 +23,12 @@ logger = logging.getLogger(__name__)
 
 class DeterministicRunner(DynamicModel):
 
-    def __init__(self, configuration, modelTime, initialState=None):
+    def __init__(self, configuration, modelTime, reader, initialState=None):
         DynamicModel.__init__(self)
 
         self.modelTime = modelTime
-        self.model = PCRGlobWB(configuration, modelTime, initialState)
-        self.reporting = Reporting(configuration, self.model, modelTime)
+        self.model = PCRGlobWB(configuration, modelTime, reader, initialState)
+        self.reporting = Reporting(configuration, self.model, modelTime, reader)
 
     def initial(self):
         pass
@@ -151,6 +152,8 @@ def main():
     write_effective_ini(configuration, stem + ".ini")
 
     spin_up = SpinUp(configuration)
+    # one reader for the whole run, so input files stay open across spin-up years
+    reader = InputReader(configuration.globalOptions["inputDir"], configuration.tmpDir)
 
     # spin-up
     noSpinUps = int(configuration.globalOptions["maxSpinUpsInYears"])
@@ -168,7 +171,7 @@ def main():
             )
             logger.info(f"Spin-Up Run No. {spinUpRun}")
             deterministic_runner = DeterministicRunner(
-                configuration, currTimeStep, initial_state
+                configuration, currTimeStep, reader, initial_state
             )
 
             all_state_begin = deterministic_runner.model.getAllState()
@@ -200,7 +203,7 @@ def main():
 
     logger.info(f"Transient run started: ({currTimeStep.nrOfTimeSteps} time steps).")
     deterministic_runner = DeterministicRunner(
-        configuration, currTimeStep, initial_state
+        configuration, currTimeStep, reader, initial_state
     )
 
     dynamic_framework = DynamicFramework(

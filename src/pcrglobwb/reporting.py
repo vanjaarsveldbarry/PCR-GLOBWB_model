@@ -13,8 +13,9 @@ logger = logging.getLogger(__name__)
 
 class Reporting:
 
-    def __init__(self, configuration, model, modelTime):
+    def __init__(self, configuration, model, modelTime, reader):
 
+        self.reader = reader
         # model (e.g. PCR-GLOBWB) and model time object
         self._model = model
         self._modelTime = modelTime
@@ -28,10 +29,8 @@ class Reporting:
             "landmask_for_reporting" in configuration.reportingOptions
             and self.configuration.reportingOptions["landmask_for_reporting"] != "None"
         ):
-            self.landmask_for_reporting = vos.readPCRmapClone(
-                configuration.reportingOptions["landmask_for_reporting"],
-                configuration.tmpDir,
-                configuration.globalOptions["inputDir"],
+            self.landmask_for_reporting = self.reader.read(
+                configuration.reportingOptions["landmask_for_reporting"]
             )
 
         self.report_static_parameters()

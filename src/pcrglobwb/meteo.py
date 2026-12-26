@@ -68,28 +68,22 @@ class Meteo:
         if iniConditions is None:
 
             if "avgAnnualPrecipitationIni" in iniItems.meteoOptions:
-                self.avgAnnualPrecipitation = vos.readPCRmapClone(
-                    iniItems.meteoOptions["avgAnnualPrecipitationIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.avgAnnualPrecipitation = self.reader.read(
+                    iniItems.meteoOptions["avgAnnualPrecipitationIni"]
                 )
             else:
                 self.avgAnnualPrecipitation = pcr.scalar(0.0)
 
             if "avgAnnualTemperatureIni" in iniItems.meteoOptions:
-                self.avgAnnualTemperature = vos.readPCRmapClone(
-                    iniItems.meteoOptions["avgAnnualTemperatureIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.avgAnnualTemperature = self.reader.read(
+                    iniItems.meteoOptions["avgAnnualTemperatureIni"]
                 )
             else:
                 self.avgAnnualTemperature = pcr.scalar(0.0)
 
             if "avgAnnualDiurnalDeltaTempIni" in iniItems.meteoOptions:
-                self.avgAnnualDiurnalDeltaTemp = vos.readPCRmapClone(
-                    iniItems.meteoOptions["avgAnnualDiurnalDeltaTempIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.avgAnnualDiurnalDeltaTemp = self.reader.read(
+                    iniItems.meteoOptions["avgAnnualDiurnalDeltaTempIni"]
                 )
             else:
                 self.avgAnnualDiurnalDeltaTemp = pcr.scalar(0.0)
@@ -116,18 +110,14 @@ class Meteo:
         # these values can be negative
         self.avgAnnualTemperature = pcr.ifthen(self.landmask, self.avgAnnualTemperature)
 
-    def __init__(self, iniItems, landmask, spinUp):
+    def __init__(self, iniItems, reader, landmask, spinUp):
 
-        self.tmpDir = iniItems.tmpDir
+        self.reader = reader
         self.inputDir = iniItems.globalOptions["inputDir"]
 
         self.landmask = landmask
         if iniItems.globalOptions["landmask"] != "None":
-            self.landmask = vos.readPCRmapClone(
-                iniItems.globalOptions["landmask"],
-                self.tmpDir,
-                self.inputDir,
-            )
+            self.landmask = self.reader.read(iniItems.globalOptions["landmask"])
         # note: to keep the water balance consistent during downscaling, perhaps we should not mask during the calculation (only for reporting and reading initial conditions)
 
         # option to ignore snow (temperature is set to 25 degC)
@@ -210,11 +200,7 @@ class Meteo:
             logger.info("Shortwave radiation: Bristow-Campbell (Winslow et al., 2001)")
 
             self.elevation_meteo = pcr.cover(
-                vos.readPCRmapClone(
-                    iniItems.meteoOptions["dem_for_input_meteo"],
-                    self.tmpDir,
-                    self.inputDir,
-                ),
+                self.reader.read(iniItems.meteoOptions["dem_for_input_meteo"]),
                 0.0,
             )
 
@@ -273,56 +259,32 @@ class Meteo:
         # conversion constants and factors for precipitation, temperature and reference potential evaporation
         if "precipitationConstant" in meteoOptions:
             self.preConst = pcr.cover(
-                vos.readPCRmapClone(
-                    meteoOptions["precipitationConstant"],
-                    self.tmpDir,
-                    self.inputDir,
-                ),
+                self.reader.read(meteoOptions["precipitationConstant"]),
                 0.0,
             )
         if "precipitationFactor" in meteoOptions:
             self.preFactor = pcr.cover(
-                vos.readPCRmapClone(
-                    meteoOptions["precipitationFactor"],
-                    self.tmpDir,
-                    self.inputDir,
-                ),
+                self.reader.read(meteoOptions["precipitationFactor"]),
                 1.0,
             )
         if "temperatureConstant" in meteoOptions:
             self.tmpConst = pcr.cover(
-                vos.readPCRmapClone(
-                    meteoOptions["temperatureConstant"],
-                    self.tmpDir,
-                    self.inputDir,
-                ),
+                self.reader.read(meteoOptions["temperatureConstant"]),
                 0.0,
             )
         if "temperatureFactor" in meteoOptions:
             self.tmpFactor = pcr.cover(
-                vos.readPCRmapClone(
-                    meteoOptions["temperatureFactor"],
-                    self.tmpDir,
-                    self.inputDir,
-                ),
+                self.reader.read(meteoOptions["temperatureFactor"]),
                 1.0,
             )
         if "referenceEPotConstant" in meteoOptions:
             self.refETPotConst = pcr.cover(
-                vos.readPCRmapClone(
-                    meteoOptions["referenceEPotConstant"],
-                    self.tmpDir,
-                    self.inputDir,
-                ),
+                self.reader.read(meteoOptions["referenceEPotConstant"]),
                 0.0,
             )
         if "referenceEPotFactor" in meteoOptions:
             self.refETPotFactor = pcr.cover(
-                vos.readPCRmapClone(
-                    meteoOptions["referenceEPotFactor"],
-                    self.tmpDir,
-                    self.inputDir,
-                ),
+                self.reader.read(meteoOptions["referenceEPotFactor"]),
                 1.0,
             )
 
@@ -332,22 +294,14 @@ class Meteo:
             vars(self)[consta_var_name] = pcr.spatial(pcr.scalar(0.0))
             if consta_var_name in meteoOptions:
                 vars(self)[consta_var_name] = pcr.cover(
-                    vos.readPCRmapClone(
-                        meteoOptions[consta_var_name],
-                        self.tmpDir,
-                        self.inputDir,
-                    ),
+                    self.reader.read(meteoOptions[consta_var_name]),
                     0.0,
                 )
             factor_var_name = f"factor_for_{meteo_var_name}"
             vars(self)[factor_var_name] = pcr.spatial(pcr.scalar(1.0))
             if factor_var_name in meteoOptions:
                 vars(self)[factor_var_name] = pcr.cover(
-                    vos.readPCRmapClone(
-                        meteoOptions[factor_var_name],
-                        self.tmpDir,
-                        self.inputDir,
-                    ),
+                    self.reader.read(meteoOptions[factor_var_name]),
                     1.0,
                 )
 
@@ -394,26 +348,15 @@ class Meteo:
         ):
 
             # anomaly DEM
-            highResolutionDEM = vos.readPCRmapClone(
-                iniItems.meteoDownscalingOptions["highResolutionDEM"],
-                self.tmpDir,
-                self.inputDir,
+            highResolutionDEM = self.reader.read(
+                iniItems.meteoDownscalingOptions["highResolutionDEM"]
             )
             highResolutionDEM = pcr.cover(highResolutionDEM, 0.0)
             highResolutionDEM = pcr.max(highResolutionDEM, 0.0)
-            self.meteoDownscaleIds = vos.readPCRmapClone(
-                iniItems.meteoDownscalingOptions["meteoDownscaleIds"],
-                self.tmpDir,
-                self.inputDir,
-                isLddMap=False,
-                cover=None,
-                isNomMap=True,
+            self.meteoDownscaleIds = self.reader.read(
+                iniItems.meteoDownscalingOptions["meteoDownscaleIds"], isNomMap=True
             )
-            self.cellArea = vos.readPCRmapClone(
-                iniItems.routingOptions["cellAreaMap"],
-                self.tmpDir,
-                self.inputDir,
-            )
+            self.cellArea = self.reader.read(iniItems.routingOptions["cellAreaMap"])
             loweResolutionDEM = pcr.areatotal(
                 pcr.cover(highResolutionDEM * self.cellArea, 0.0),
                 self.meteoDownscaleIds,
@@ -451,10 +394,8 @@ class Meteo:
 
             if float(iniItems.meteoDownscalingOptions["smoothingWindowsLength"]) > 0.0:
                 self.forcingSmoothing = True
-                self.smoothingWindowsLength = vos.readPCRmapClone(
-                    iniItems.meteoDownscalingOptions["smoothingWindowsLength"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.smoothingWindowsLength = self.reader.read(
+                    iniItems.meteoDownscalingOptions["smoothingWindowsLength"]
                 )
                 logger.info(
                     "Forcing data will be smoothed with 'windowaverage' using the window length:"
@@ -854,20 +795,14 @@ class Meteo:
             self.precipitation = pcr.max(0.0, self.precipitation)
 
         else:
-            preSlope = 0.001 * vos.netcdf2PCRobjClone(
-                self.precipLapseRateNC,
-                dateInput=currTimeStep.month,
-                useDoy="Yes",
-                LatitudeLongitude=True,
+            preSlope = 0.001 * self.reader.read(
+                self.precipLapseRateNC, dateInput=currTimeStep.month, useDoy="Yes"
             )
             preSlope = pcr.cover(preSlope, 0.0)
             preSlope = pcr.max(0.0, preSlope)
 
-            preCriteria = vos.netcdf2PCRobjClone(
-                self.precipitCorrelNC,
-                dateInput=currTimeStep.month,
-                useDoy="Yes",
-                LatitudeLongitude=True,
+            preCriteria = self.reader.read(
+                self.precipitCorrelNC, dateInput=currTimeStep.month, useDoy="Yes"
             )
             preSlope = pcr.ifthenelse(
                 preCriteria > minCorrelationCriteria, preSlope, 0.0
@@ -922,19 +857,13 @@ class Meteo:
             self.temperature = self.temperature + factor
 
         else:
-            tmpSlope = 1.000 * vos.netcdf2PCRobjClone(
-                self.temperLapseRateNC,
-                dateInput=currTimeStep.month,
-                useDoy="Yes",
-                LatitudeLongitude=True,
+            tmpSlope = 1.000 * self.reader.read(
+                self.temperLapseRateNC, dateInput=currTimeStep.month, useDoy="Yes"
             )
             # must be negative
             tmpSlope = pcr.min(0.0, tmpSlope)
-            tmpCriteria = vos.netcdf2PCRobjClone(
-                self.temperatCorrelNC,
-                dateInput=currTimeStep.month,
-                useDoy="Yes",
-                LatitudeLongitude=True,
+            tmpCriteria = self.reader.read(
+                self.temperatCorrelNC, dateInput=currTimeStep.month, useDoy="Yes"
             )
             tmpSlope = pcr.ifthenelse(
                 tmpCriteria < maxCorrelationCriteria, tmpSlope, 0.0
@@ -965,19 +894,13 @@ class Meteo:
 
         # TODO: add CorrelationCriteria to the config file
 
-        tmpSlope = 1.000 * vos.netcdf2PCRobjClone(
-            self.temperLapseRateNC,
-            dateInput=currTimeStep.month,
-            useDoy="Yes",
-            LatitudeLongitude=True,
+        tmpSlope = 1.000 * self.reader.read(
+            self.temperLapseRateNC, dateInput=currTimeStep.month, useDoy="Yes"
         )
         # must be negative
         tmpSlope = pcr.min(0.0, tmpSlope)
-        tmpCriteria = vos.netcdf2PCRobjClone(
-            self.temperatCorrelNC,
-            dateInput=currTimeStep.month,
-            useDoy="Yes",
-            LatitudeLongitude=True,
+        tmpCriteria = self.reader.read(
+            self.temperatCorrelNC, dateInput=currTimeStep.month, useDoy="Yes"
         )
         tmpSlope = pcr.ifthenelse(tmpCriteria < maxCorrelationCriteria, tmpSlope, 0.0)
         tmpSlope = pcr.cover(tmpSlope, 0.0)
@@ -1080,21 +1003,19 @@ class Meteo:
             self.using_daily_factor_for_downscaling
             and self.downscalePrecipitationOption
         ):
-            self.precipitation = vos.readDownscalingMeteo(
+            self.precipitation = self.reader.read_downscaled_meteo(
                 netcdf_file_name,
                 "automatic",
                 str(currTimeStep.fulldate),
                 useDoy=method_for_time_index,
-                LatitudeLongitude=True,
             )
 
         else:
-            self.precipitation = vos.netcdf2PCRobjClone(
+            self.precipitation = self.reader.read(
                 netcdf_file_name,
-                "automatic",
-                str(currTimeStep.fulldate),
+                varName="automatic",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy=method_for_time_index,
-                LatitudeLongitude=True,
             )
 
         # RvB (13 Jul 2016): apply the conversion constant and factor
@@ -1136,21 +1057,19 @@ class Meteo:
             )
 
         if self.using_daily_factor_for_downscaling and self.downscaleTemperatureOption:
-            self.temperature = vos.readDownscalingMeteo(
+            self.temperature = self.reader.read_downscaled_meteo(
                 netcdf_file_name,
                 "automatic",
                 str(currTimeStep.fulldate),
                 useDoy=method_for_time_index,
-                LatitudeLongitude=True,
             )
 
         else:
-            self.temperature = vos.netcdf2PCRobjClone(
+            self.temperature = self.reader.read(
                 netcdf_file_name,
-                "automatic",
-                str(currTimeStep.fulldate),
+                varName="automatic",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy=method_for_time_index,
-                LatitudeLongitude=True,
             )
 
         # RvB (13 Jul 2016): apply the conversion constant and factor
@@ -1192,21 +1111,19 @@ class Meteo:
                 self.using_daily_factor_for_downscaling
                 and self.downscaleReferenceETPotOption
             ):
-                self.referencePotET = vos.readDownscalingMeteo(
+                self.referencePotET = self.reader.read_downscaled_meteo(
                     netcdf_file_name,
                     "automatic",
                     str(currTimeStep.fulldate),
                     useDoy=method_for_time_index,
-                    LatitudeLongitude=True,
                 )
 
             else:
-                self.referencePotET = vos.netcdf2PCRobjClone(
+                self.referencePotET = self.reader.read(
                     netcdf_file_name,
-                    "automatic",
-                    str(currTimeStep.fulldate),
+                    varName="automatic",
+                    dateInput=str(currTimeStep.fulldate),
                     useDoy=method_for_time_index,
-                    LatitudeLongitude=True,
                 )
 
             # RvB (13 Jul 2016): apply the conversion constant and factor
@@ -1229,8 +1146,8 @@ class Meteo:
                 netcdf_file_name = vos.getFullPath(
                     self.iniItems.meteoOptions[meteo_var_name], self.inputDir
                 )
-                vars(self)[meteo_var_name] = vos.netcdf2PCRobjClone(
-                    ncFile=netcdf_file_name,
+                vars(self)[meteo_var_name] = self.reader.read(
+                    netcdf_file_name,
                     varName="automatic",
                     dateInput=str(currTimeStep.fulldate),
                     useDoy=method_for_time_index,

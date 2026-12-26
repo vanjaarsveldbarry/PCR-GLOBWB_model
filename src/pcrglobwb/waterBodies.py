@@ -9,20 +9,19 @@ logger = logging.getLogger(__name__)
 
 class WaterBodies:
 
-    def __init__(self, iniItems, landmask, onlyNaturalWaterBodies=False, lddMap=None):
+    def __init__(
+        self, iniItems, reader, landmask, onlyNaturalWaterBodies=False, lddMap=None
+    ):
 
-        self.tmpDir = iniItems.tmpDir
+        self.reader = reader
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         self.iniItems = iniItems
 
         if lddMap is None:
-            self.lddMap = vos.readPCRmapClone(
-                iniItems.routingOptions["lddMap"],
-                self.tmpDir,
-                self.inputDir,
-                True,
+            self.lddMap = self.reader.read(
+                iniItems.routingOptions["lddMap"], isLddMap=True
             )
             self.lddMap = pcr.lddrepair(pcr.ldd(self.lddMap))
             self.lddMap = pcr.lddrepair(self.lddMap)
@@ -72,14 +71,10 @@ class WaterBodies:
         self.maxResvrFrac = 0.75
         if "minResvrFrac" in iniItems.routingOptions:
             minResvrFrac = iniItems.routingOptions["minResvrFrac"]
-            self.minResvrFrac = vos.readPCRmapClone(
-                minResvrFrac, self.tmpDir, self.inputDir
-            )
+            self.minResvrFrac = self.reader.read(minResvrFrac)
         if "maxResvrFrac" in iniItems.routingOptions:
             maxResvrFrac = iniItems.routingOptions["maxResvrFrac"]
-            self.maxResvrFrac = vos.readPCRmapClone(
-                maxResvrFrac, self.tmpDir, self.inputDir
-            )
+            self.maxResvrFrac = self.reader.read(maxResvrFrac)
 
     def getParameterFiles(
         self,
@@ -110,19 +105,15 @@ class WaterBodies:
         self.fracWat = pcr.spatial(pcr.scalar(0.0))
 
         if self.useNetCDF:
-            self.fracWat = vos.netcdf2PCRobjClone(
+            self.fracWat = self.reader.read(
                 self.ncFileInp,
-                "fracWaterInp",
-                date_used,
+                varName="fracWaterInp",
+                dateInput=date_used,
                 useDoy="yearly",
             )
         else:
             if self.fracWaterInp != "None":
-                self.fracWat = vos.readPCRmapClone(
-                    f"{self.fracWaterInp}{year_used}.map",
-                    self.tmpDir,
-                    self.inputDir,
-                )
+                self.fracWat = self.reader.read(f"{self.fracWaterInp}{year_used}.map")
 
         self.fracWat = pcr.cover(self.fracWat, pcr.spatial(pcr.scalar(0.0)))
         self.fracWat = pcr.max(0.0, self.fracWat)
@@ -133,21 +124,16 @@ class WaterBodies:
         self.waterBodyArea = pcr.spatial(pcr.scalar(0.0))
 
         if self.useNetCDF:
-            self.waterBodyIds = vos.netcdf2PCRobjClone(
+            self.waterBodyIds = self.reader.read(
                 self.ncFileInp,
-                "waterBodyIds",
-                date_used,
+                varName="waterBodyIds",
+                dateInput=date_used,
                 useDoy="yearly",
             )
         else:
             if self.waterBodyIdsInp != "None":
-                self.waterBodyIds = vos.readPCRmapClone(
-                    f"{self.waterBodyIdsInp}{year_used}.map",
-                    self.tmpDir,
-                    self.inputDir,
-                    False,
-                    None,
-                    True,
+                self.waterBodyIds = self.reader.read(
+                    f"{self.waterBodyIdsInp}{year_used}.map", isNomMap=True
                 )
         self.waterBodyIds = pcr.ifthen(
             pcr.scalar(self.waterBodyIds) > 0.0, pcr.nominal(self.waterBodyIds)
@@ -185,10 +171,10 @@ class WaterBodies:
             resSfArea = (
                 1000.0
                 * 1000.0
-                * vos.netcdf2PCRobjClone(
+                * self.reader.read(
                     self.ncFileInp,
-                    "resSfAreaInp",
-                    date_used,
+                    varName="resSfAreaInp",
+                    dateInput=date_used,
                     useDoy="yearly",
                 )
             )
@@ -197,11 +183,7 @@ class WaterBodies:
                 resSfArea = (
                     1000.0
                     * 1000.0
-                    * vos.readPCRmapClone(
-                        f"{self.resSfAreaInp}{year_used}.map",
-                        self.tmpDir,
-                        self.inputDir,
-                    )
+                    * self.reader.read(f"{self.resSfAreaInp}{year_used}.map")
                 )
             else:
                 resSfArea = pcr.spatial(pcr.scalar(0.0))
@@ -228,21 +210,16 @@ class WaterBodies:
         self.waterBodyTyp = pcr.nominal(0)
 
         if self.useNetCDF:
-            self.waterBodyTyp = vos.netcdf2PCRobjClone(
+            self.waterBodyTyp = self.reader.read(
                 self.ncFileInp,
-                "waterBodyTyp",
-                date_used,
+                varName="waterBodyTyp",
+                dateInput=date_used,
                 useDoy="yearly",
             )
         else:
             if self.waterBodyTypInp != "None":
-                self.waterBodyTyp = vos.readPCRmapClone(
-                    f"{self.waterBodyTypInp}{year_used}.map",
-                    self.tmpDir,
-                    self.inputDir,
-                    False,
-                    None,
-                    True,
+                self.waterBodyTyp = self.reader.read(
+                    f"{self.waterBodyTypInp}{year_used}.map", isNomMap=True
                 )
 
         # exclude wetlands (type 0) from all lake/reservoir functions
@@ -277,10 +254,10 @@ class WaterBodies:
             self.resMaxCap = (
                 1000.0
                 * 1000.0
-                * vos.netcdf2PCRobjClone(
+                * self.reader.read(
                     self.ncFileInp,
-                    "resMaxCapInp",
-                    date_used,
+                    varName="resMaxCapInp",
+                    dateInput=date_used,
                     useDoy="yearly",
                 )
             )
@@ -289,11 +266,7 @@ class WaterBodies:
                 self.resMaxCap = (
                     1000.0
                     * 1000.0
-                    * vos.readPCRmapClone(
-                        f"{self.resMaxCapInp}{year_used}.map",
-                        self.tmpDir,
-                        self.inputDir,
-                    )
+                    * self.reader.read(f"{self.resMaxCapInp}{year_used}.map")
                 )
 
         self.resMaxCap = pcr.ifthen(self.resMaxCap > 0.0, self.resMaxCap)

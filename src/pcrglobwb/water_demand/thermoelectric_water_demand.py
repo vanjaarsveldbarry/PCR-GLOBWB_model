@@ -9,11 +9,11 @@ logger = logging.getLogger(__name__)
 
 class ThermoelectricWaterDemand:
 
-    def __init__(self, iniItems, landmask):
+    def __init__(self, iniItems, reader, landmask):
 
+        self.reader = reader
         self.iniItems = iniItems
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -47,8 +47,8 @@ class ThermoelectricWaterDemand:
                 self.thermoelectricGrossDemand = pcr.max(
                     0.0,
                     pcr.cover(
-                        vos.netcdf2PCRobjClone(
-                            ncFile=self.thermoelectricWaterDemandFile,
+                        self.reader.read(
+                            self.thermoelectricWaterDemandFile,
                             varName="thermoelectricGrossDemand",
                             dateInput=currTimeStep.fulldate,
                             useDoy="monthly",
@@ -60,8 +60,8 @@ class ThermoelectricWaterDemand:
                 self.thermoelectricNettoDemand = pcr.max(
                     0.0,
                     pcr.cover(
-                        vos.netcdf2PCRobjClone(
-                            ncFile=self.thermoelectricWaterDemandFile,
+                        self.reader.read(
+                            self.thermoelectricWaterDemandFile,
                             varName="thermoelectricNettoDemand",
                             dateInput=currTimeStep.fulldate,
                             useDoy="monthly",
@@ -106,164 +106,130 @@ class ThermoelectricWaterDemand:
         logger.info("reading in (annual) powerplant data")
 
         # freshwater plants (with a water temperature dependency)
-        self.powerplants_fw_capacity = vos.netcdf2PCRobjClone(
+        self.powerplants_fw_capacity = self.reader.read(
             routing.powerplants_fwNC,
-            "capacity",
-            str(currTimeStep.fulldate),
+            varName="capacity",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_fw_ntotal = vos.netcdf2PCRobjClone(
+        self.powerplants_fw_ntotal = self.reader.read(
             routing.powerplants_fwNC,
-            "ntotal",
-            str(currTimeStep.fulldate),
+            varName="ntotal",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_fw_nelec = vos.netcdf2PCRobjClone(
+        self.powerplants_fw_nelec = self.reader.read(
             routing.powerplants_fwNC,
-            "nelec",
-            str(currTimeStep.fulldate),
+            varName="nelec",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_fw_alpha = vos.netcdf2PCRobjClone(
+        self.powerplants_fw_alpha = self.reader.read(
             routing.powerplants_fwNC,
-            "alpha",
-            str(currTimeStep.fulldate),
+            varName="alpha",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_fw_beta = vos.netcdf2PCRobjClone(
+        self.powerplants_fw_beta = self.reader.read(
             routing.powerplants_fwNC,
-            "beta",
-            str(currTimeStep.fulldate),
+            varName="beta",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_fw_omega = vos.netcdf2PCRobjClone(
+        self.powerplants_fw_omega = self.reader.read(
             routing.powerplants_fwNC,
-            "omega",
-            str(currTimeStep.fulldate),
+            varName="omega",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_fw_EZ = vos.netcdf2PCRobjClone(
+        self.powerplants_fw_EZ = self.reader.read(
             routing.powerplants_fwNC,
-            "EZ",
-            str(currTimeStep.fulldate),
+            varName="EZ",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_fw_gamma = vos.netcdf2PCRobjClone(
+        self.powerplants_fw_gamma = self.reader.read(
             routing.powerplants_fwNC,
-            "gamma",
-            str(currTimeStep.fulldate),
+            varName="gamma",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_fw_lambda = vos.netcdf2PCRobjClone(
+        self.powerplants_fw_lambda = self.reader.read(
             routing.powerplants_fwNC,
-            "lambda",
-            str(currTimeStep.fulldate),
+            varName="lambda",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_fw_ratio = vos.netcdf2PCRobjClone(
+        self.powerplants_fw_ratio = self.reader.read(
             routing.powerplants_fwNC,
-            "con_ratio",
-            str(currTimeStep.fulldate),
+            varName="con_ratio",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
         self.powerplants_fw_ratio = pcr.cover(self.powerplants_fw_ratio, 0.0)
 
         # freshwater plants (without a water temperature dependency)
-        self.powerplants_fwfixed_capacity = vos.netcdf2PCRobjClone(
+        self.powerplants_fwfixed_capacity = self.reader.read(
             routing.powerplants_fwfixedNC,
-            "capacity",
-            str(currTimeStep.fulldate),
+            varName="capacity",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_fwfixed_q = vos.netcdf2PCRobjClone(
+        self.powerplants_fwfixed_q = self.reader.read(
             routing.powerplants_fwfixedNC,
-            "withdrawals",
-            str(currTimeStep.fulldate),
+            varName="withdrawals",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_fwfixed_ratio = vos.netcdf2PCRobjClone(
+        self.powerplants_fwfixed_ratio = self.reader.read(
             routing.powerplants_fwfixedNC,
-            "con_ratio",
-            str(currTimeStep.fulldate),
+            varName="con_ratio",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
         self.powerplants_fwfixed_ratio = pcr.cover(self.powerplants_fwfixed_ratio, 0.0)
 
         # seawater plants
-        self.powerplants_sw_capacity = vos.netcdf2PCRobjClone(
+        self.powerplants_sw_capacity = self.reader.read(
             routing.powerplants_swNC,
-            "capacity",
-            str(currTimeStep.fulldate),
+            varName="capacity",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_sw_q = vos.netcdf2PCRobjClone(
+        self.powerplants_sw_q = self.reader.read(
             routing.powerplants_swNC,
-            "withdrawals",
-            str(currTimeStep.fulldate),
+            varName="withdrawals",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
-        self.powerplants_sw_ratio = vos.netcdf2PCRobjClone(
+        self.powerplants_sw_ratio = self.reader.read(
             routing.powerplants_swNC,
-            "con_ratio",
-            str(currTimeStep.fulldate),
+            varName="con_ratio",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
         self.powerplants_sw_ratio = pcr.cover(self.powerplants_sw_ratio, 0.0)
 
         # power plant demand factors
         self.dTlmax = pcr.scalar(7.0)
-        self.Tlmax = vos.netcdf2PCRobjClone(
+        self.Tlmax = self.reader.read(
             routing.TlmaxNC,
-            "waterTemperature",
-            str(currTimeStep.fulldate),
+            varName="waterTemperature",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="yearly",
-            LatitudeLongitude=True,
-            specificFillValue=None,
         )
 
     def calculatePowerplantDemands(self, currTimeStep, routing):

@@ -9,11 +9,11 @@ logger = logging.getLogger(__name__)
 
 class ManufactureWaterDemand:
 
-    def __init__(self, iniItems, landmask):
+    def __init__(self, iniItems, reader, landmask):
 
+        self.reader = reader
         self.iniItems = iniItems
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -46,8 +46,8 @@ class ManufactureWaterDemand:
                 self.manufactureGrossDemand = pcr.max(
                     0.0,
                     pcr.cover(
-                        vos.netcdf2PCRobjClone(
-                            ncFile=self.manufactureWaterDemandFile,
+                        self.reader.read(
+                            self.manufactureWaterDemandFile,
                             varName="manufactureGrossDemand",
                             dateInput=currTimeStep.fulldate,
                             useDoy="monthly",
@@ -59,8 +59,8 @@ class ManufactureWaterDemand:
                 self.manufactureNettoDemand = pcr.max(
                     0.0,
                     pcr.cover(
-                        vos.netcdf2PCRobjClone(
-                            ncFile=self.manufactureWaterDemandFile,
+                        self.reader.read(
+                            self.manufactureWaterDemandFile,
                             varName="manufactureNettoDemand",
                             dateInput=currTimeStep.fulldate,
                             useDoy="monthly",

@@ -90,20 +90,16 @@ class LandSurface:
 
         return result
 
-    def __init__(self, iniItems, landmask, initialState=None):
+    def __init__(self, iniItems, reader, landmask, initialState=None):
 
-        self.tmpDir = iniItems.tmpDir
+        self.reader = reader
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         self.iniItems = iniItems
 
         # cell area (m2)
-        self.cellArea = vos.readPCRmapClone(
-            iniItems.routingOptions["cellAreaMap"],
-            self.tmpDir,
-            self.inputDir,
-        )
+        self.cellArea = self.reader.read(iniItems.routingOptions["cellAreaMap"])
         self.cellArea = pcr.ifthen(self.landmask, self.cellArea)
 
         # number of soil layers
@@ -218,7 +214,7 @@ class LandSurface:
         self.soil_topo_parameters = {}
         # default values for all land cover types
         self.soil_topo_parameters["default"] = parSoilAndTopo.SoilAndTopoParameters(
-            iniItems, self.landmask
+            iniItems, self.reader, self.landmask
         )
         self.soil_topo_parameters["default"].read(iniItems)
         # soil and topography parameters per land cover type
@@ -235,7 +231,9 @@ class LandSurface:
                     f"Using a specific set of soil and topo parameters as defined in the {name_of_section_given_in_ini_file} of the ini/configuration file."
                 )
                 self.soil_topo_parameters[coverType] = (
-                    parSoilAndTopo.SoilAndTopoParameters(iniItems, self.landmask)
+                    parSoilAndTopo.SoilAndTopoParameters(
+                        iniItems, self.reader, self.landmask
+                    )
                 )
                 self.soil_topo_parameters[coverType].read(
                     iniItems, dictionary_of_land_cover_settings
@@ -252,6 +250,7 @@ class LandSurface:
         for coverType in self.coverTypes:
             self.landCoverObj[coverType] = lc.LandCover(
                 iniItems,
+                self.reader,
                 f"{coverType}Options",
                 self.soil_topo_parameters[coverType],
                 self.landmask,
@@ -328,7 +327,7 @@ class LandSurface:
         self.getInitialConditions(iniItems, initialState)
 
         self.water_demand = water_demand.WaterDemand(
-            iniItems, landmask, self.coverTypes, self.landCoverObj
+            iniItems, self.reader, landmask, self.coverTypes, self.landCoverObj
         )
 
         if self.using_qualloc:
@@ -390,7 +389,9 @@ class LandSurface:
             self.qualloc_reporting.initialize()
 
         else:
-            self.water_management = water_management.WaterManagement(iniItems, landmask)
+            self.water_management = water_management.WaterManagement(
+                iniItems, self.reader, landmask
+            )
 
     def getInitialConditions(self, iniItems, iniConditions=None):
 
@@ -680,37 +681,33 @@ class LandSurface:
         else:
             if routing.includeWaterBodies:
                 if routing.WaterBodies.useNetCDF:
-                    routing.WaterBodies.fracWat = vos.netcdf2PCRobjClone(
+                    routing.WaterBodies.fracWat = self.reader.read(
                         routing.WaterBodies.ncFileInp,
-                        "fracWaterInp",
-                        currTimeStep.fulldate,
+                        varName="fracWaterInp",
+                        dateInput=currTimeStep.fulldate,
                         useDoy="yearly",
                     )
                 else:
                     if routing.WaterBodies.fracWaterInp != "None":
-                        routing.WaterBodies.fracWat = vos.readPCRmapClone(
+                        routing.WaterBodies.fracWat = self.reader.read(
                             routing.WaterBodies.fracWaterInp
                             + str(currTimeStep.year)
-                            + ".map",
-                            self.tmpDir,
-                            self.inputDir,
+                            + ".map"
                         )
                     else:
                         routing.WaterBodies.fracWat = pcr.spatial(pcr.scalar(0.0))
             else:
                 if routing.WaterBodies.useNetCDF:
-                    routing.WaterBodies.fracWat = vos.netcdf2PCRobjClone(
+                    routing.WaterBodies.fracWat = self.reader.read(
                         routing.WaterBodies.ncFileInp,
-                        "fracWaterInp",
-                        currTimeStep.fulldate,
+                        varName="fracWaterInp",
+                        dateInput=currTimeStep.fulldate,
                         useDoy="yearly",
                     )
                 else:
                     if routing.WaterBodies.fracWaterInp != "None":
-                        routing.WaterBodies.fracWat = vos.readPCRmapClone(
-                            routing.WaterBodies.fracWaterInp,
-                            self.tmpDir,
-                            self.inputDir,
+                        routing.WaterBodies.fracWat = self.reader.read(
+                            routing.WaterBodies.fracWaterInp
                         )
                     else:
                         routing.WaterBodies.fracWat = pcr.spatial(pcr.scalar(0.0))
@@ -898,10 +895,10 @@ class LandSurface:
             fulldateInString = f"{yearInString}-01-01"
             # (m2; the input file is in hectare)
             self.irrigationArea = 10000.0 * pcr.cover(
-                vos.netcdf2PCRobjClone(
+                self.reader.read(
                     self.dynamicIrrigationAreaFile,
-                    "irrigationArea",
-                    fulldateInString,
+                    varName="irrigationArea",
+                    dateInput=fulldateInString,
                     useDoy="yearly",
                 ),
                 0.0,
@@ -915,7 +912,7 @@ class LandSurface:
             )
             # (m2; the input file is in hectare)
             self.irrigationArea = 10000.0 * pcr.cover(
-                vos.readPCRmapClone(irrigation_pcraster_file, self.tmpDir),
+                self.reader.read(irrigation_pcraster_file),
                 0.0,
             )
 

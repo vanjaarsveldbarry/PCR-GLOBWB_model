@@ -124,11 +124,11 @@ class Routing:
             logger.info("Water quality elements not simulated")
         return result
 
-    def __init__(self, iniItems, initialConditions, lddMap):
+    def __init__(self, iniItems, reader, initialConditions, lddMap):
 
+        self.reader = reader
         self.lddMap = lddMap
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
 
         # option to activate the water balance check
@@ -156,12 +156,7 @@ class Routing:
         elif iniItems.waterDemandOptions["includeManufactureWaterDemand"] == "True":
             self.includeSectors["manufacture"] = True
 
-        self.lddMap = vos.readPCRmapClone(
-            iniItems.routingOptions["lddMap"],
-            self.tmpDir,
-            self.inputDir,
-            True,
-        )
+        self.lddMap = self.reader.read(iniItems.routingOptions["lddMap"], isLddMap=True)
         self.lddMap = pcr.lddrepair(pcr.ldd(self.lddMap))
         self.lddMap = pcr.lddrepair(self.lddMap)
 
@@ -170,11 +165,7 @@ class Routing:
         self.ldd_complete = self.lddMap
 
         if iniItems.globalOptions["landmask"] != "None":
-            self.landmask = vos.readPCRmapClone(
-                iniItems.globalOptions["landmask"],
-                self.tmpDir,
-                self.inputDir,
-            )
+            self.landmask = self.reader.read(iniItems.globalOptions["landmask"])
         else:
             self.landmask = pcr.defined(self.lddMap)
         self.landmask = pcr.ifthen(pcr.defined(self.lddMap), self.landmask)
@@ -183,11 +174,7 @@ class Routing:
         self.lddMap = pcr.lddmask(self.lddMap, self.landmask)
 
         # cell area (m2)
-        self.cellArea = vos.readPCRmapClone(
-            iniItems.routingOptions["cellAreaMap"],
-            self.tmpDir,
-            self.inputDir,
-        )
+        self.cellArea = self.reader.read(iniItems.routingOptions["cellAreaMap"])
 
         # model resolution (arc-degree)
         self.cellSizeInArcDeg = vos.getCloneAttributes()["cellsize"]
@@ -201,7 +188,7 @@ class Routing:
         routingParameters = ["gradient", "manningsN"]
         for var in routingParameters:
             input = iniItems.routingOptions[str(var)]
-            vars(self)[var] = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+            vars(self)[var] = self.reader.read(input)
 
         # parameters to estimate the channel dimensions (used in getRoutingParamAvgDischarge)
         self.eta = 0.25
@@ -214,11 +201,7 @@ class Routing:
         if "minimumChannelWidth" in iniItems.routingOptions:
             if iniItems.routingOptions["minimumChannelWidth"] != "None":
                 self.minChannelWidth = pcr.cover(
-                    vos.readPCRmapClone(
-                        iniItems.routingOptions["minimumChannelWidth"],
-                        self.tmpDir,
-                        self.inputDir,
-                    ),
+                    self.reader.read(iniItems.routingOptions["minimumChannelWidth"]),
                     0.0,
                 )
 
@@ -227,11 +210,7 @@ class Routing:
         if "constantChannelWidth" in iniItems.routingOptions:
             if iniItems.routingOptions["constantChannelWidth"] != "None":
                 self.predefinedChannelWidth = pcr.cover(
-                    vos.readPCRmapClone(
-                        iniItems.routingOptions["constantChannelWidth"],
-                        self.tmpDir,
-                        self.inputDir,
-                    ),
+                    self.reader.read(iniItems.routingOptions["constantChannelWidth"]),
                     0.0,
                 )
 
@@ -240,11 +219,7 @@ class Routing:
         if "constantChannelDepth" in iniItems.routingOptions:
             if iniItems.routingOptions["constantChannelDepth"] != "None":
                 self.predefinedChannelDepth = pcr.cover(
-                    vos.readPCRmapClone(
-                        iniItems.routingOptions["constantChannelDepth"],
-                        self.tmpDir,
-                        self.inputDir,
-                    ),
+                    self.reader.read(iniItems.routingOptions["constantChannelDepth"]),
                     0.0,
                 )
 
@@ -262,11 +237,7 @@ class Routing:
         if "channelLength" in iniItems.routingOptions:
             if iniItems.routingOptions["channelLength"] != "None":
                 self.channelLength = pcr.cover(
-                    vos.readPCRmapClone(
-                        iniItems.routingOptions["channelLength"],
-                        self.tmpDir,
-                        self.inputDir,
-                    ),
+                    self.reader.read(iniItems.routingOptions["channelLength"]),
                     self.channelLength,
                 )
 
@@ -288,7 +259,7 @@ class Routing:
         minGradient = 0.00005
         self.gradient = pcr.max(minGradient, pcr.cover(self.gradient, minGradient))
 
-        self.WaterBodies = waterBodies.WaterBodies(iniItems, self.landmask)
+        self.WaterBodies = waterBodies.WaterBodies(iniItems, self.reader, self.landmask)
 
         # crop evaporation coefficient of surface water bodies
         self.no_zero_crop_water_coefficient = True
@@ -350,7 +321,7 @@ class Routing:
 
             # Manning's n of the floodplain areas
             input = iniItems.routingOptions["floodplainManningsN"]
-            self.floodplainManN = vos.readPCRmapClone(input, self.tmpDir, self.inputDir)
+            self.floodplainManN = self.reader.read(input)
 
             # reduction parameter of the smoothing interval and error threshold
             self.reductionKK = 0.5
@@ -376,10 +347,8 @@ class Routing:
             if iniItems.routingOptions["bankfullCapacity"] != "None":
 
                 self.usingFixedBankfullCapacity = True
-                self.predefinedBankfullCapacity = vos.readPCRmapClone(
-                    iniItems.routingOptions["bankfullCapacity"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.predefinedBankfullCapacity = self.reader.read(
+                    iniItems.routingOptions["bankfullCapacity"]
                 )
                 self.predefinedBankfullCapacity = pcr.cover(
                     self.predefinedBankfullCapacity, pcr.spatial(pcr.scalar(0.0))
@@ -405,10 +374,8 @@ class Routing:
         # option to limit the flood depth (to avoid unrealistic flood depths)
         self.maxFloodDepth = None
         if "maxFloodDepth" in iniItems.routingOptions:
-            self.maxFloodDepth = vos.readPCRmapClone(
-                iniItems.routingOptions["maxFloodDepth"],
-                self.tmpDir,
-                self.inputDir,
+            self.maxFloodDepth = self.reader.read(
+                iniItems.routingOptions["maxFloodDepth"]
             )
 
         # input file for upstream discharge (from upstream basins)
@@ -527,8 +494,8 @@ class Routing:
                 iniItems.routingOptions["backgroundSalinity"], self.inputDir
             )
             # (mg/L)
-            self.backgroundSalinity = vos.netcdf2PCRobjCloneWithoutTime(
-                self.backgroundSalinityNC, "bgTDS"
+            self.backgroundSalinity = self.reader.read(
+                self.backgroundSalinityNC, varName="bgTDS"
             )
 
             # organic pollution: first-order degradation coefficient at 20 degC (van Vliet et al., 2021)
@@ -540,12 +507,8 @@ class Routing:
             self.elevation_path = vos.getFullPath(
                 iniItems.landSurfaceOptions["topographyNC"], self.inputDir
             )
-            self.elevation = vos.netcdf2PCRobjCloneWithoutTime(
-                self.elevation_path,
-                "dem_average",
-                True,
-                None,
-                self.inputDir,
+            self.elevation = self.reader.read(
+                self.elevation_path, varName="dem_average"
             )
 
             # fecal coliforms: temperature-dependent decay (day-1; Reder et al., 2015)
@@ -555,11 +518,7 @@ class Routing:
             self.watertempcorrection_FC = pcr.scalar(1.07)
 
             # solar radiation dependent decay: total suspended solids (Beusen et al., 2005)
-            self.tss = vos.readPCRmapClone(
-                iniItems.routingOptions["TSSmap"],
-                self.tmpDir,
-                self.inputDir,
-            )
+            self.tss = self.reader.read(iniItems.routingOptions["TSSmap"])
             # (m2/W; Reder et al., 2015)
             self.sunlightinactivation_FC = pcr.scalar(0.0068)
             # (m-1; Reder et al., 2015)
@@ -631,16 +590,16 @@ class Routing:
                     iniItems.routingOptions["Dom_ExcrLoadNC"], self.inputDir
                 )
                 # (g/capita/day)
-                self.DomTDS_ExcrLoad = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Dom_ExcrLoadNC, "Dom_Fixed_TDSload"
+                self.DomTDS_ExcrLoad = self.reader.read(
+                    self.Dom_ExcrLoadNC, varName="Dom_Fixed_TDSload"
                 )
                 # (g/capita/day)
-                self.DomBOD_ExcrLoad = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Dom_ExcrLoadNC, "Dom_Fixed_BODload"
+                self.DomBOD_ExcrLoad = self.reader.read(
+                    self.Dom_ExcrLoadNC, varName="Dom_Fixed_BODload"
                 )
                 # (cfu/capita/day)
-                self.DomFC_ExcrLoad = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Dom_ExcrLoadNC, "Dom_Fixed_FCload"
+                self.DomFC_ExcrLoad = self.reader.read(
+                    self.Dom_ExcrLoadNC, varName="Dom_Fixed_FCload"
                 )
 
                 # manufacturing: average (regional) effluent concentrations
@@ -648,16 +607,16 @@ class Routing:
                     iniItems.routingOptions["Man_EfflConcNC"], self.inputDir
                 )
                 # (mg/L, i.e. g/m3)
-                self.ManTDS_EfflConc = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Man_EfflConcNC, "Man_Fixed_TDSload"
+                self.ManTDS_EfflConc = self.reader.read(
+                    self.Man_EfflConcNC, varName="Man_Fixed_TDSload"
                 )
                 # (mg/L, i.e. g/m3)
-                self.ManBOD_EfflConc = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Man_EfflConcNC, "Man_Fixed_BODload"
+                self.ManBOD_EfflConc = self.reader.read(
+                    self.Man_EfflConcNC, varName="Man_Fixed_BODload"
                 )
                 # (cfu/100mL)
-                self.ManFC_EfflConc = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Man_EfflConcNC, "Man_Fixed_FCload"
+                self.ManFC_EfflConc = self.reader.read(
+                    self.Man_EfflConcNC, varName="Man_Fixed_FCload"
                 )
 
                 # urban surface runoff: urban fraction, from 0 (no urban) to 1 (all urban)
@@ -669,16 +628,16 @@ class Routing:
                     iniItems.routingOptions["USR_EfflConcNC"], self.inputDir
                 )
                 # (mg/L, i.e. g/m3)
-                self.USRTDS_EfflConc = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.USR_EfflConcNC, "USR_Fixed_TDSload"
+                self.USRTDS_EfflConc = self.reader.read(
+                    self.USR_EfflConcNC, varName="USR_Fixed_TDSload"
                 )
                 # (mg/L, i.e. g/m3)
-                self.USRBOD_EfflConc = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.USR_EfflConcNC, "USR_Fixed_BODload"
+                self.USRBOD_EfflConc = self.reader.read(
+                    self.USR_EfflConcNC, varName="USR_Fixed_BODload"
                 )
                 # (cfu/100mL)
-                self.USRFC_EfflConc = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.USR_EfflConcNC, "USR_Fixed_FCload"
+                self.USRFC_EfflConc = self.reader.read(
+                    self.USR_EfflConcNC, varName="USR_Fixed_FCload"
                 )
 
                 # livestock: gridded populations, 2010, 5 arcmin (Gilbert et al., 2018)
@@ -690,68 +649,68 @@ class Routing:
                     iniItems.routingOptions["Liv_ExcrLoadNC"], self.inputDir
                 )
                 # (g/stock/day)
-                self.Bufallo_BODload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "bufallo_BODload"
+                self.Bufallo_BODload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="bufallo_BODload"
                 )
                 # (g/stock/day)
-                self.Chicken_BODload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "chicken_BODload"
+                self.Chicken_BODload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="chicken_BODload"
                 )
                 # (g/stock/day)
-                self.Cow_BODload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "cow_BODload"
+                self.Cow_BODload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="cow_BODload"
                 )
                 # (g/stock/day)
-                self.Duck_BODload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "duck_BODload"
+                self.Duck_BODload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="duck_BODload"
                 )
                 # (g/stock/day)
-                self.Goat_BODload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "goat_BODload"
+                self.Goat_BODload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="goat_BODload"
                 )
                 # (g/stock/day)
-                self.Horse_BODload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "horse_BODload"
+                self.Horse_BODload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="horse_BODload"
                 )
                 # (g/stock/day)
-                self.Pig_BODload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "pig_BODload"
+                self.Pig_BODload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="pig_BODload"
                 )
                 # (g/stock/day)
-                self.Sheep_BODload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "sheep_BODload"
+                self.Sheep_BODload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="sheep_BODload"
                 )
                 # (cfu/stock/day)
-                self.Bufallo_FCload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "bufallo_FCload"
+                self.Bufallo_FCload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="bufallo_FCload"
                 )
                 # (cfu/stock/day)
-                self.Chicken_FCload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "chicken_FCload"
+                self.Chicken_FCload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="chicken_FCload"
                 )
                 # (cfu/stock/day)
-                self.Cow_FCload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "cow_FCload"
+                self.Cow_FCload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="cow_FCload"
                 )
                 # (cfu/stock/day)
-                self.Duck_FCload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "duck_FCload"
+                self.Duck_FCload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="duck_FCload"
                 )
                 # (cfu/stock/day)
-                self.Goat_FCload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "goat_FCload"
+                self.Goat_FCload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="goat_FCload"
                 )
                 # (cfu/stock/day)
-                self.Horse_FCload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "horse_FCload"
+                self.Horse_FCload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="horse_FCload"
                 )
                 # (cfu/stock/day)
-                self.Pig_FCload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "pig_FCload"
+                self.Pig_FCload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="pig_FCload"
                 )
                 # (cfu/stock/day)
-                self.Sheep_FCload = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Liv_ExcrLoadNC, "sheep_FCload"
+                self.Sheep_FCload = self.reader.read(
+                    self.Liv_ExcrLoadNC, varName="sheep_FCload"
                 )
 
                 # irrigation: soil concentration averaged over the topsoil and subsoil
@@ -759,8 +718,8 @@ class Routing:
                     iniItems.routingOptions["Irr_EfflConcNC"], self.inputDir
                 )
                 # (mg/L)
-                self.IrrTDS_EfflConc = vos.netcdf2PCRobjCloneWithoutTime(
-                    self.Irr_EfflConcNC, "soil_TDS"
+                self.IrrTDS_EfflConc = self.reader.read(
+                    self.Irr_EfflConcNC, varName="soil_TDS"
                 )
 
             else:
@@ -795,205 +754,131 @@ class Routing:
                 "Reading initial conditions from pcraster maps listed in the .ini file"
             )
             # read the initial conditions from the PCRaster maps in the ini file (at the start of the model)
-            self.timestepsToAvgDischarge = vos.readPCRmapClone(
-                iniItems.routingOptions["timestepsToAvgDischargeIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.timestepsToAvgDischarge = self.reader.read(
+                iniItems.routingOptions["timestepsToAvgDischargeIni"]
             )
 
-            self.channelStorage = vos.readPCRmapClone(
-                iniItems.routingOptions["channelStorageIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.channelStorage = self.reader.read(
+                iniItems.routingOptions["channelStorageIni"]
             )
-            self.readAvlChannelStorage = vos.readPCRmapClone(
-                iniItems.routingOptions["readAvlChannelStorageIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.readAvlChannelStorage = self.reader.read(
+                iniItems.routingOptions["readAvlChannelStorageIni"]
             )
-            self.avgDischarge = vos.readPCRmapClone(
-                iniItems.routingOptions["avgDischargeLongIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.avgDischarge = self.reader.read(
+                iniItems.routingOptions["avgDischargeLongIni"]
             )
-            self.m2tDischarge = vos.readPCRmapClone(
-                iniItems.routingOptions["m2tDischargeLongIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.m2tDischarge = self.reader.read(
+                iniItems.routingOptions["m2tDischargeLongIni"]
             )
-            self.avgBaseflow = vos.readPCRmapClone(
-                iniItems.routingOptions["avgBaseflowLongIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.avgBaseflow = self.reader.read(
+                iniItems.routingOptions["avgBaseflowLongIni"]
             )
-            self.riverbedExchange = vos.readPCRmapClone(
-                iniItems.routingOptions["riverbedExchangeIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.riverbedExchange = self.reader.read(
+                iniItems.routingOptions["riverbedExchangeIni"]
             )
 
             # initial condition introduced in version 2.0.2: avgDischargeShort
-            self.avgDischargeShort = vos.readPCRmapClone(
-                iniItems.routingOptions["avgDischargeShortIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.avgDischargeShort = self.reader.read(
+                iniItems.routingOptions["avgDischargeShortIni"]
             )
 
             # initial conditions needed for the kinematic wave methods
-            self.subDischarge = vos.readPCRmapClone(
-                iniItems.routingOptions["subDischargeIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.subDischarge = self.reader.read(
+                iniItems.routingOptions["subDischargeIni"]
             )
 
             # initial conditions needed for coupling with QUAlloc
             if self.using_qualloc:
-                self.discharge = vos.readPCRmapClone(
-                    iniItems.routingOptions["dischargeIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.discharge = self.reader.read(
+                    iniItems.routingOptions["dischargeIni"]
                 )
-                self.runoff = vos.readPCRmapClone(
-                    iniItems.routingOptions["runoffIni"],
-                    self.tmpDir,
-                    self.inputDir,
-                )
+                self.runoff = self.reader.read(iniItems.routingOptions["runoffIni"])
 
                 if self.quality:
                     # salinity pollution
-                    self.salinity = vos.readPCRmapClone(
-                        iniItems.routingOptions["salinityIni"],
-                        self.tmpDir,
-                        self.inputDir,
+                    self.salinity = self.reader.read(
+                        iniItems.routingOptions["salinityIni"]
                     )
                     # organic pollution
-                    self.organic = vos.readPCRmapClone(
-                        iniItems.routingOptions["organicIni"],
-                        self.tmpDir,
-                        self.inputDir,
+                    self.organic = self.reader.read(
+                        iniItems.routingOptions["organicIni"]
                     )
                     # pathogen pollution
-                    self.pathogen = vos.readPCRmapClone(
-                        iniItems.routingOptions["pathogenIni"],
-                        self.tmpDir,
-                        self.inputDir,
+                    self.pathogen = self.reader.read(
+                        iniItems.routingOptions["pathogenIni"]
                     )
 
             # initial conditions needed for the water quality module
             if self.quality:
-                self.waterTemp = vos.readPCRmapClone(
-                    iniItems.routingOptions["waterTemperatureIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.waterTemp = self.reader.read(
+                    iniItems.routingOptions["waterTemperatureIni"]
                 )
-                self.iceThickness = vos.readPCRmapClone(
-                    iniItems.routingOptions["iceThicknessIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.iceThickness = self.reader.read(
+                    iniItems.routingOptions["iceThicknessIni"]
                 )
                 # salinity pollution
-                self.routedTDS = vos.readPCRmapClone(
-                    iniItems.routingOptions["routedTDSIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.routedTDS = self.reader.read(
+                    iniItems.routingOptions["routedTDSIni"]
                 )
                 # organic pollution
-                self.routedBOD = vos.readPCRmapClone(
-                    iniItems.routingOptions["routedBODIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.routedBOD = self.reader.read(
+                    iniItems.routingOptions["routedBODIni"]
                 )
                 # pathogen pollution
-                self.routedFC = vos.readPCRmapClone(
-                    iniItems.routingOptions["routedFCIni"],
-                    self.tmpDir,
-                    self.inputDir,
-                )
+                self.routedFC = self.reader.read(iniItems.routingOptions["routedFCIni"])
 
                 # initial average irrigation demand and net liquid water to the soil, for the irrigation return flows
                 if self.calculateLoads and not self.offlineRun:
-                    self.avg_irrGrossDemand = vos.readPCRmapClone(
-                        iniItems.routingOptions["avg_irrGrossDemandIni"],
-                        self.tmpDir,
-                        self.inputDir,
+                    self.avg_irrGrossDemand = self.reader.read(
+                        iniItems.routingOptions["avg_irrGrossDemandIni"]
                     )
-                    self.avg_netLqWaterToSoil = vos.readPCRmapClone(
-                        iniItems.routingOptions["avg_netLqWaterToSoilIni"],
-                        self.tmpDir,
-                        self.inputDir,
+                    self.avg_netLqWaterToSoil = self.reader.read(
+                        iniItems.routingOptions["avg_netLqWaterToSoilIni"]
                     )
 
                     # per water quality sector
                     if self.loadsPerSector:
-                        self.routedDomTDS = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedDomTDSIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedDomTDS = self.reader.read(
+                            iniItems.routingOptions["routedDomTDSIni"]
                         )
-                        self.routedDomBOD = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedDomBODIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedDomBOD = self.reader.read(
+                            iniItems.routingOptions["routedDomBODIni"]
                         )
-                        self.routedDomFC = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedDomFCIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedDomFC = self.reader.read(
+                            iniItems.routingOptions["routedDomFCIni"]
                         )
-                        self.routedManTDS = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedManTDSIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedManTDS = self.reader.read(
+                            iniItems.routingOptions["routedManTDSIni"]
                         )
-                        self.routedManBOD = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedManBODIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedManBOD = self.reader.read(
+                            iniItems.routingOptions["routedManBODIni"]
                         )
-                        self.routedManFC = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedManFCIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedManFC = self.reader.read(
+                            iniItems.routingOptions["routedManFCIni"]
                         )
-                        self.routedUSRTDS = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedUSRTDSIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedUSRTDS = self.reader.read(
+                            iniItems.routingOptions["routedUSRTDSIni"]
                         )
-                        self.routedUSRBOD = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedUSRBODIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedUSRBOD = self.reader.read(
+                            iniItems.routingOptions["routedUSRBODIni"]
                         )
-                        self.routedUSRFC = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedUSRFCIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedUSRFC = self.reader.read(
+                            iniItems.routingOptions["routedUSRFCIni"]
                         )
-                        self.routedintLivBOD = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedintLivBODIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedintLivBOD = self.reader.read(
+                            iniItems.routingOptions["routedintLivBODIni"]
                         )
-                        self.routedintLivFC = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedintLivFCIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedintLivFC = self.reader.read(
+                            iniItems.routingOptions["routedintLivFCIni"]
                         )
-                        self.routedextLivBOD = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedextLivBODIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedextLivBOD = self.reader.read(
+                            iniItems.routingOptions["routedextLivBODIni"]
                         )
-                        self.routedextLivFC = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedextLivFCIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedextLivFC = self.reader.read(
+                            iniItems.routingOptions["routedextLivFCIni"]
                         )
-                        self.routedIrrTDS = vos.readPCRmapClone(
-                            iniItems.routingOptions["routedIrrTDSIni"],
-                            self.tmpDir,
-                            self.inputDir,
+                        self.routedIrrTDS = self.reader.read(
+                            iniItems.routingOptions["routedIrrTDSIni"]
                         )
 
         else:
@@ -1192,21 +1077,15 @@ class Routing:
         # initial conditions of water bodies: short-term average inflow (m3/s) and long-term average outflow (m3/s)
         if iniConditions is None:
             # read the initial conditions from the PCRaster maps in the ini file (at the start of the model)
-            self.avgInflow = vos.readPCRmapClone(
-                iniItems.routingOptions["avgLakeReservoirInflowShortIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.avgInflow = self.reader.read(
+                iniItems.routingOptions["avgLakeReservoirInflowShortIni"]
             )
-            self.avgOutflow = vos.readPCRmapClone(
-                iniItems.routingOptions["avgLakeReservoirOutflowLongIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.avgOutflow = self.reader.read(
+                iniItems.routingOptions["avgLakeReservoirOutflowLongIni"]
             )
             if iniItems.routingOptions["waterBodyStorageIni"] is not None:
-                self.waterBodyStorage = vos.readPCRmapClone(
-                    iniItems.routingOptions["waterBodyStorageIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.waterBodyStorage = self.reader.read(
+                    iniItems.routingOptions["waterBodyStorageIni"]
                 )
                 self.waterBodyStorage = pcr.ifthen(
                     self.landmask, pcr.cover(self.waterBodyStorage, 0.0)
@@ -1280,7 +1159,7 @@ class Routing:
 
             if relativeElevationFileNC is None:
                 inputName = relZFileName % (areaFractions[iCnt] * 100)
-                relZ[iCnt] = vos.readPCRmapClone(inputName, self.tmpDir, self.inputDir)
+                relZ[iCnt] = self.reader.read(inputName)
             if relativeElevationFileNC is not None:
                 # TODO: use a netCDF file
                 pass
@@ -1925,10 +1804,10 @@ class Routing:
         if (
             (currTimeStep.day == 1) or (currTimeStep.timeStepPCR == 1)
         ) and self.no_zero_crop_water_coefficient:
-            waterKC = vos.netcdf2PCRobjClone(
+            waterKC = self.reader.read(
                 self.fileCropKC,
-                "kc",
-                currTimeStep.fulldate,
+                varName="kc",
+                dateInput=currTimeStep.fulldate,
                 useDoy="month",
             )
             self.waterKC = pcr.ifthen(self.landmask, pcr.cover(waterKC, 0.0))
@@ -2051,24 +1930,20 @@ class Routing:
         # wastewater treatment plants: ids
         if currTimeStep.doy == 1:
             # wastewater treatment plant (point) locations
-            self.WWt_plantID = vos.netcdf2PCRobjClone(
+            self.WWt_plantID = self.reader.read(
                 self.WWtPlantsNC,
-                "plant_id",
-                str(currTimeStep.fulldate),
+                varName="plant_id",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
-                specificFillValue=None,
             )
             self.WWt_plantID = pcr.nominal(self.WWt_plantID)
 
             # wastewater treatment plant service zones
-            self.WWt_zoneID = vos.netcdf2PCRobjClone(
+            self.WWt_zoneID = self.reader.read(
                 self.WWtPlantsNC,
-                "zone_id",
-                str(currTimeStep.fulldate),
+                varName="zone_id",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
-                specificFillValue=None,
             )
             self.WWt_zoneID = pcr.nominal(self.WWt_zoneID)
 
@@ -3083,39 +2958,35 @@ class Routing:
     def readExtensiveMeteo(self, currTimeStep):
         # read the meteorological input directly from netCDF files
         if currTimeStep.day == 1:
-            self.cloudCover = vos.netcdf2PCRobjClone(
+            self.cloudCover = self.reader.read(
                 self.cloudFileNC,
-                "cld",
-                str(currTimeStep.fulldate),
+                varName="cld",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy="monthly",
-                LatitudeLongitude=True,
                 specificFillValue=-999.0,
             ) / pcr.scalar(100)
 
-            self.vaporPressure = vos.netcdf2PCRobjClone(
+            self.vaporPressure = self.reader.read(
                 self.vapFileNC,
-                "vap",
-                str(currTimeStep.fulldate),
+                varName="vap",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy="monthly",
-                LatitudeLongitude=True,
                 specificFillValue=-999.0,
             )
 
-            self.annualT = vos.netcdf2PCRobjClone(
+            self.annualT = self.reader.read(
                 self.annualTFileNC,
-                "tas",
-                str(currTimeStep.fulldate),
+                varName="tas",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
                 specificFillValue=-999.0,
             ) + pcr.scalar(273.15)
 
-        self.radiation = vos.netcdf2PCRobjClone(
+        self.radiation = self.reader.read(
             self.radFileNC,
-            "rsds",
-            str(currTimeStep.fulldate),
+            varName="rsds",
+            dateInput=str(currTimeStep.fulldate),
             useDoy="daily",
-            LatitudeLongitude=True,
             specificFillValue=-999.0,
         )
 
@@ -3134,112 +3005,82 @@ class Routing:
 
         if currTimeStep.doy == 1:
             # domestic: gridded population (5 arcmin)
-            self.Population = vos.netcdf2PCRobjClone(
+            self.Population = self.reader.read(
                 self.PopulationNC,
-                "Population",
-                str(currTimeStep.fulldate),
-                useDoy=None,
-                LatitudeLongitude=True,
-                specificFillValue=None,
+                varName="Population",
+                dateInput=str(currTimeStep.fulldate),
             )
 
             # urban surface runoff: urban fraction (0-1)
-            self.urban_area_fraction = vos.netcdf2PCRobjClone(
+            self.urban_area_fraction = self.reader.read(
                 self.UrbanFractionNC,
-                "urban_fraction",
-                str(currTimeStep.fulldate),
-                useDoy=None,
-                LatitudeLongitude=True,
-                specificFillValue=None,
+                varName="urban_fraction",
+                dateInput=str(currTimeStep.fulldate),
             )
             # zero urban fraction if missing (e.g. for lakes)
             self.urban_area_fraction = pcr.cover(self.urban_area_fraction, 0)
 
             # livestock populations (5 arcmin): buffalo
-            self.BufalloPopulation = vos.netcdf2PCRobjClone(
+            self.BufalloPopulation = self.reader.read(
                 self.LivPopulationNC,
-                "BufalloPop",
-                str(currTimeStep.fulldate),
-                useDoy=None,
-                LatitudeLongitude=True,
-                specificFillValue=None,
+                varName="BufalloPop",
+                dateInput=str(currTimeStep.fulldate),
             )
             self.BufalloPopulation = pcr.cover(self.BufalloPopulation, 0.0)
 
             # chicken
-            self.ChickenPopulation = vos.netcdf2PCRobjClone(
+            self.ChickenPopulation = self.reader.read(
                 self.LivPopulationNC,
-                "ChickenPop",
-                str(currTimeStep.fulldate),
-                useDoy=None,
-                LatitudeLongitude=True,
-                specificFillValue=None,
+                varName="ChickenPop",
+                dateInput=str(currTimeStep.fulldate),
             )
             self.ChickenPopulation = pcr.cover(self.ChickenPopulation, 0.0)
 
             # cow
-            self.CowPopulation = vos.netcdf2PCRobjClone(
+            self.CowPopulation = self.reader.read(
                 self.LivPopulationNC,
-                "CowPop",
-                str(currTimeStep.fulldate),
-                useDoy=None,
-                LatitudeLongitude=True,
-                specificFillValue=None,
+                varName="CowPop",
+                dateInput=str(currTimeStep.fulldate),
             )
             self.CowPopulation = pcr.cover(self.CowPopulation, 0.0)
 
             # duck
-            self.DuckPopulation = vos.netcdf2PCRobjClone(
+            self.DuckPopulation = self.reader.read(
                 self.LivPopulationNC,
-                "DuckPop",
-                str(currTimeStep.fulldate),
-                useDoy=None,
-                LatitudeLongitude=True,
-                specificFillValue=None,
+                varName="DuckPop",
+                dateInput=str(currTimeStep.fulldate),
             )
             self.DuckPopulation = pcr.cover(self.DuckPopulation, 0.0)
 
             # goat
-            self.GoatPopulation = vos.netcdf2PCRobjClone(
+            self.GoatPopulation = self.reader.read(
                 self.LivPopulationNC,
-                "GoatPop",
-                str(currTimeStep.fulldate),
-                useDoy=None,
-                LatitudeLongitude=True,
-                specificFillValue=None,
+                varName="GoatPop",
+                dateInput=str(currTimeStep.fulldate),
             )
             self.GoatPopulation = pcr.cover(self.GoatPopulation, 0.0)
 
             # horse
-            self.HorsePopulation = vos.netcdf2PCRobjClone(
+            self.HorsePopulation = self.reader.read(
                 self.LivPopulationNC,
-                "HorsePop",
-                str(currTimeStep.fulldate),
-                useDoy=None,
-                LatitudeLongitude=True,
-                specificFillValue=None,
+                varName="HorsePop",
+                dateInput=str(currTimeStep.fulldate),
             )
             self.HorsePopulation = pcr.cover(self.HorsePopulation, 0.0)
 
             # pig
-            self.PigPopulation = vos.netcdf2PCRobjClone(
+            self.PigPopulation = self.reader.read(
                 self.LivPopulationNC,
-                "PigPop",
-                str(currTimeStep.fulldate),
-                useDoy=None,
-                LatitudeLongitude=True,
-                specificFillValue=None,
+                varName="PigPop",
+                dateInput=str(currTimeStep.fulldate),
             )
             self.PigPopulation = pcr.cover(self.PigPopulation, 0.0)
 
             # sheep
-            self.SheepPopulation = vos.netcdf2PCRobjClone(
+            self.SheepPopulation = self.reader.read(
                 self.LivPopulationNC,
-                "SheepPop",
-                str(currTimeStep.fulldate),
-                useDoy=None,
-                LatitudeLongitude=True,
-                specificFillValue=None,
+                varName="SheepPop",
+                dateInput=str(currTimeStep.fulldate),
             )
             self.SheepPopulation = pcr.cover(self.SheepPopulation, 0.0)
 
@@ -3257,63 +3098,51 @@ class Routing:
             self.SheepDensity = (self.SheepPopulation * 0.1) / self.cellArea_km2
 
             # wastewater treatment: fraction of wastewater that is collected and treated
-            self.WWt_ct = vos.netcdf2PCRobjClone(
+            self.WWt_ct = self.reader.read(
                 self.WWtPlantsNC,
-                "WW_ct",
-                str(currTimeStep.fulldate),
+                varName="WW_ct",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
-                specificFillValue=None,
             )
 
             # country-level fraction of uncollected wastewater with basic sanitation
-            self.WWt_bs = vos.netcdf2PCRobjClone(
+            self.WWt_bs = self.reader.read(
                 self.WWtPlantsNC,
-                "WW_bs",
-                str(currTimeStep.fulldate),
+                varName="WW_bs",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
-                specificFillValue=None,
             )
 
             # country-level fraction of uncollected wastewater that is open defecation
-            self.WWt_od = vos.netcdf2PCRobjClone(
+            self.WWt_od = self.reader.read(
                 self.WWtPlantsNC,
-                "WW_od",
-                str(currTimeStep.fulldate),
+                varName="WW_od",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
-                specificFillValue=None,
             )
 
             # fraction of TDS removed at each wastewater treatment plant
-            self.WWt_TDS_removal = vos.netcdf2PCRobjClone(
+            self.WWt_TDS_removal = self.reader.read(
                 self.WWtPlantsNC,
-                "TDS_removal",
-                str(currTimeStep.fulldate),
+                varName="TDS_removal",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
-                specificFillValue=None,
             )
 
             # fraction of BOD removed at each wastewater treatment plant
-            self.WWt_BOD_removal = vos.netcdf2PCRobjClone(
+            self.WWt_BOD_removal = self.reader.read(
                 self.WWtPlantsNC,
-                "BOD_removal",
-                str(currTimeStep.fulldate),
+                varName="BOD_removal",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
-                specificFillValue=None,
             )
 
             # fraction of FC removed at each wastewater treatment plant
-            self.WWt_FC_removal = vos.netcdf2PCRobjClone(
+            self.WWt_FC_removal = self.reader.read(
                 self.WWtPlantsNC,
-                "FC_removal",
-                str(currTimeStep.fulldate),
+                varName="FC_removal",
+                dateInput=str(currTimeStep.fulldate),
                 useDoy="yearly",
-                LatitudeLongitude=True,
-                specificFillValue=None,
             )
 
     def calculatePollutantLoadings(self, currTimeStep, landSurface, groundwater):
@@ -3821,32 +3650,20 @@ class Routing:
         logger.info("Reading loadings directly")
 
         # TDS loadings (all sectors combined)
-        self.TDSload = vos.netcdf2PCRobjClone(
-            self.TDSloadNC,
-            "TDSload",
-            str(currTimeStep.fulldate),
-            useDoy=None,
-            LatitudeLongitude=True,
+        self.TDSload = self.reader.read(
+            self.TDSloadNC, varName="TDSload", dateInput=str(currTimeStep.fulldate)
         )
         self.TDSload = pcr.ifthen(self.landmask, self.TDSload)
 
         # BOD loadings (all sectors combined)
-        self.BODload = vos.netcdf2PCRobjClone(
-            self.BODloadNC,
-            "BODload",
-            str(currTimeStep.fulldate),
-            useDoy=None,
-            LatitudeLongitude=True,
+        self.BODload = self.reader.read(
+            self.BODloadNC, varName="BODload", dateInput=str(currTimeStep.fulldate)
         )
         self.BODload = pcr.ifthen(self.landmask, self.BODload)
 
         # FC loadings (all sectors combined)
-        self.FCload = vos.netcdf2PCRobjClone(
-            self.FCloadNC,
-            "FCload",
-            str(currTimeStep.fulldate),
-            useDoy=None,
-            LatitudeLongitude=True,
+        self.FCload = self.reader.read(
+            self.FCloadNC, varName="FCload", dateInput=str(currTimeStep.fulldate)
         )
         self.FCload = pcr.ifthen(self.landmask, self.FCload)
 

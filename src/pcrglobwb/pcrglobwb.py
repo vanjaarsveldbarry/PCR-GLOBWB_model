@@ -10,7 +10,8 @@ logger = logging.getLogger(__name__)
 
 class PCRGlobWB:
 
-    def __init__(self, configuration, currTimeStep, initialState=None):
+    def __init__(self, configuration, currTimeStep, reader, initialState=None):
+        self.reader = reader
         self._configuration = configuration
         self._modelTime = currTimeStep
 
@@ -21,21 +22,14 @@ class PCRGlobWB:
             )
         )
 
-        self.lddMap = vos.readPCRmapClone(
-            configuration.routingOptions["lddMap"],
-            configuration.tmpDir,
-            configuration.globalOptions["inputDir"],
-            True,
+        self.lddMap = self.reader.read(
+            configuration.routingOptions["lddMap"], isLddMap=True
         )
         # make sure the ldd map is correct and of type ldd
         self.lddMap = pcr.lddrepair(pcr.ldd(self.lddMap))
 
         if configuration.globalOptions["landmask"] != "None":
-            self.landmask = vos.readPCRmapClone(
-                configuration.globalOptions["landmask"],
-                configuration.tmpDir,
-                configuration.globalOptions["inputDir"],
-            )
+            self.landmask = self.reader.read(configuration.globalOptions["landmask"])
         else:
             self.landmask = pcr.defined(self.lddMap)
 
@@ -59,14 +53,18 @@ class PCRGlobWB:
 
     def createSubmodels(self, initialState):
 
-        self.meteo = meteo.Meteo(self._configuration, self.landmask, initialState)
+        self.meteo = meteo.Meteo(
+            self._configuration, self.reader, self.landmask, initialState
+        )
         self.landSurface = landSurface.LandSurface(
-            self._configuration, self.landmask, initialState
+            self._configuration, self.reader, self.landmask, initialState
         )
         self.groundwater = groundwater.Groundwater(
-            self._configuration, self.landmask, initialState
+            self._configuration, self.reader, self.landmask, initialState
         )
-        self.routing = routing.Routing(self._configuration, initialState, self.lddMap)
+        self.routing = routing.Routing(
+            self._configuration, self.reader, initialState, self.lddMap
+        )
 
     def dumpState(self, outputDirectory, specific_date_string=None):
         # write all states to disk to allow restarting

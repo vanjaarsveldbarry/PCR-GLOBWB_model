@@ -13,14 +13,15 @@ class IrrigationWaterDemand:
     def __init__(
         self,
         iniItems,
+        reader,
         nameOfSectionInIniFileThatIsRellevantForThisIrrLC,
         landmask,
         landCoverObject,
     ):
 
+        self.reader = reader
         self.iniItems = iniItems
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -37,11 +38,7 @@ class IrrigationWaterDemand:
         # inundation height allowed within this land cover
         self.minTopWaterLayer = landCoverObject.minTopWaterLayer
 
-        self.cropDeplFactor = vos.readPCRmapClone(
-            self.iniItemsIrrLC["cropDeplFactor"],
-            self.tmpDir,
-            self.inputDir,
-        )
+        self.cropDeplFactor = self.reader.read(self.iniItemsIrrLC["cropDeplFactor"])
 
         self.numberOfLayers = landCoverObject.numberOfLayers
 
@@ -69,28 +66,23 @@ class IrrigationWaterDemand:
         # irrigation efficiency map (%); TODO: use a time series of efficiency (historical technological development)
         # PCRaster map
         if self.ini_items_for_irrigation_efficiency.endswith(".map"):
-            self.irrigationEfficiency = vos.readPCRmapClone(
-                self.ini_items_for_irrigation_efficiency,
-                self.tmpDir,
-                self.inputDir,
+            self.irrigationEfficiency = self.reader.read(
+                self.ini_items_for_irrigation_efficiency
             )
         # netCDF file
         elif "nc" in os.path.splitext(self.ini_items_for_irrigation_efficiency)[1]:
             ncFileIn = vos.getFullPath(
                 self.ini_items_for_irrigation_efficiency, self.inputDir
             )
-            if vos.checkVariableInNC(ncFileIn, "time"):
-                self.irrigationEfficiency = vos.netcdf2PCRobjClone(
-                    ncFileIn,
-                    "automatic",
-                    currTimeStep,
-                    useDoy="yearly",
-                )
-            else:
+            has_time = self.reader.has_variable(ncFileIn, "time")
+            if not has_time:
                 logger.info(f"{ncFileIn}: no time dimension, using constant values")
-                self.irrigationEfficiency = vos.netcdf2PCRobjCloneWithoutTime(
-                    ncFileIn, "automatic"
-                )
+            self.irrigationEfficiency = self.reader.read(
+                ncFileIn,
+                varName="automatic",
+                dateInput=currTimeStep if has_time else None,
+                useDoy="yearly",
+            )
         else:
             # constant value
             self.irrigationEfficiency = float(self.ini_items_for_irrigation_efficiency)

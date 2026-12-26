@@ -9,11 +9,11 @@ logger = logging.getLogger(__name__)
 
 class IndustryWaterDemand:
 
-    def __init__(self, iniItems, landmask):
+    def __init__(self, iniItems, reader, landmask):
 
+        self.reader = reader
         self.iniItems = iniItems
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -48,8 +48,8 @@ class IndustryWaterDemand:
                     self.industryGrossDemand = pcr.max(
                         0.0,
                         pcr.cover(
-                            vos.netcdf2PCRobjClone(
-                                ncFile=self.industryWaterDemandFile,
+                            self.reader.read(
+                                self.industryWaterDemandFile,
                                 varName="industryGrossDemand",
                                 dateInput=currTimeStep.fulldate,
                                 useDoy="monthly",
@@ -61,8 +61,8 @@ class IndustryWaterDemand:
                     self.industryNettoDemand = pcr.max(
                         0.0,
                         pcr.cover(
-                            vos.netcdf2PCRobjClone(
-                                ncFile=self.industryWaterDemandFile,
+                            self.reader.read(
+                                self.industryWaterDemandFile,
                                 varName="industryNettoDemand",
                                 dateInput=currTimeStep.fulldate,
                                 useDoy="monthly",
@@ -78,10 +78,7 @@ class IndustryWaterDemand:
                     self.industryGrossDemand = pcr.max(
                         0.0,
                         pcr.cover(
-                            vos.readPCRmapClone(
-                                v=grossFileName,
-                                tmpDir=self.tmpDir,
-                            ),
+                            self.reader.read(grossFileName),
                             0.0,
                         ),
                     )
@@ -92,10 +89,7 @@ class IndustryWaterDemand:
                     self.industryNettoDemand = pcr.max(
                         0.0,
                         pcr.cover(
-                            vos.readPCRmapClone(
-                                v=nettoFileName,
-                                tmpDir=self.tmpDir,
-                            ),
+                            self.reader.read(nettoFileName),
                             0.0,
                         ),
                     )

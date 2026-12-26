@@ -16,10 +16,11 @@ logger = logging.getLogger(__name__)
 
 class WaterDemand:
 
-    def __init__(self, iniItems, landmask, landCoverTypeNames, landCoverObjects):
+    def __init__(
+        self, iniItems, reader, landmask, landCoverTypeNames, landCoverObjects
+    ):
 
-        self.tmpDir = iniItems.tmpDir
-        self.inputDir = iniItems.globalOptions["inputDir"]
+        self.reader = reader
         self.landmask = landmask
 
         # check that the industry, manufacturing and thermoelectric sectors are consistent
@@ -37,20 +38,20 @@ class WaterDemand:
             )
 
         self.water_demand_domestic = domestic_water_demand.DomesticWaterDemand(
-            iniItems, self.landmask
+            iniItems, self.reader, self.landmask
         )
         self.water_demand_industry = industry_water_demand.IndustryWaterDemand(
-            iniItems, self.landmask
+            iniItems, self.reader, self.landmask
         )
         self.water_demand_livestock = livestock_water_demand.LivestockWaterDemand(
-            iniItems, self.landmask
+            iniItems, self.reader, self.landmask
         )
         self.water_demand_manufacture = manufacture_water_demand.ManufactureWaterDemand(
-            iniItems, self.landmask
+            iniItems, self.reader, self.landmask
         )
         self.water_demand_thermoelectric = (
             thermoelectric_water_demand.ThermoelectricWaterDemand(
-                iniItems, self.landmask
+                iniItems, self.reader, self.landmask
             )
         )
 
@@ -62,6 +63,7 @@ class WaterDemand:
                 self.water_demand_irrigation[coverType] = (
                     irrigation_water_demand.IrrigationWaterDemand(
                         iniItems,
+                        self.reader,
                         coverType + "Options",
                         self.landmask,
                         landCoverObjects[coverType],

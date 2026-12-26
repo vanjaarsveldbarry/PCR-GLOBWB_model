@@ -48,9 +48,9 @@ class Groundwater:
 
         return result
 
-    def __init__(self, iniItems, landmask, spinUp):
+    def __init__(self, iniItems, reader, landmask, spinUp):
 
-        self.tmpDir = iniItems.tmpDir
+        self.reader = reader
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -64,10 +64,8 @@ class Groundwater:
         # exponent of the baseflow reservoir formula (default one)
         if "baseflow_exponent" in iniItems.groundwaterOptions:
             logger.info("Reading baseflow_exponent from groundwaterOptions")
-            self.baseflow_exponent = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["baseflow_exponent"],
-                self.tmpDir,
-                self.inputDir,
+            self.baseflow_exponent = self.reader.read(
+                iniItems.groundwaterOptions["baseflow_exponent"]
             )
         else:
             self.baseflow_exponent = pcr.spatial(pcr.scalar(1.0))
@@ -130,14 +128,12 @@ class Groundwater:
             iniItems.groundwaterOptions["groundwaterPropertiesNC"] == "None"
             or "specificYield" in iniItems.groundwaterOptions
         ):
-            self.specificYield = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["specificYield"],
-                self.tmpDir,
-                self.inputDir,
+            self.specificYield = self.reader.read(
+                iniItems.groundwaterOptions["specificYield"]
             )
         else:
-            self.specificYield = vos.netcdf2PCRobjCloneWithoutTime(
-                groundwaterPropertiesNC, "specificYield"
+            self.specificYield = self.reader.read(
+                groundwaterPropertiesNC, varName="specificYield"
             )
         self.specificYield = pcr.cover(self.specificYield, 0.0)
         # TODO: set the minimum values of specific yield
@@ -149,36 +145,31 @@ class Groundwater:
             iniItems.groundwaterOptions["groundwaterPropertiesNC"] == "None"
             or "kSatAquifer" in iniItems.groundwaterOptions
         ):
-            self.kSatAquifer = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["kSatAquifer"],
-                self.tmpDir,
-                self.inputDir,
+            self.kSatAquifer = self.reader.read(
+                iniItems.groundwaterOptions["kSatAquifer"]
             )
         else:
-            self.kSatAquifer = vos.netcdf2PCRobjCloneWithoutTime(
-                groundwaterPropertiesNC, "kSatAquifer"
+            self.kSatAquifer = self.reader.read(
+                groundwaterPropertiesNC, varName="kSatAquifer"
             )
         self.kSatAquifer = pcr.cover(self.kSatAquifer, 0.0)
         self.kSatAquifer = pcr.max(0.010, self.kSatAquifer)
 
         # recession coefficient (day-1) from groundwaterPropertiesNC, if present
         self.recessionCoeff = None
-        if groundwaterPropertiesNC != "None" and vos.checkVariableInNC(
+        if groundwaterPropertiesNC != "None" and self.reader.has_variable(
             groundwaterPropertiesNC, "recessionCoeff"
         ):
             logger.info(f"Reading recessionCoeff from {groundwaterPropertiesNC}")
-            self.recessionCoeff = vos.netcdf2PCRobjCloneWithoutTime(
-                groundwaterPropertiesNC,
-                "recessionCoeff",
+            self.recessionCoeff = self.reader.read(
+                groundwaterPropertiesNC, varName="recessionCoeff"
             )
 
         # recession coefficient from the given PCRaster file
         if "recessionCoeff" in iniItems.groundwaterOptions:
             if iniItems.groundwaterOptions["recessionCoeff"] != "None":
-                self.recessionCoeff = vos.readPCRmapClone(
-                    iniItems.groundwaterOptions["recessionCoeff"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.recessionCoeff = self.reader.read(
+                    iniItems.groundwaterOptions["recessionCoeff"]
                 )
 
         # calculate the recession coefficient from the given parameters
@@ -191,28 +182,22 @@ class Groundwater:
 
             # aquifer width from the landSurfaceOptions (slopeLength)
             if iniItems.landSurfaceOptions["topographyNC"] == "None":
-                aquiferWidth = vos.readPCRmapClone(
-                    iniItems.landSurfaceOptions["slopeLength"],
-                    self.tmpDir,
-                    self.inputDir,
+                aquiferWidth = self.reader.read(
+                    iniItems.landSurfaceOptions["slopeLength"]
                 )
             else:
                 topoPropertiesNC = vos.getFullPath(
                     iniItems.landSurfaceOptions["topographyNC"], self.inputDir
                 )
-                aquiferWidth = vos.netcdf2PCRobjCloneWithoutTime(
-                    topoPropertiesNC, "slopeLength"
-                )
+                aquiferWidth = self.reader.read(topoPropertiesNC, varName="slopeLength")
             # fill missing aquiferWidth with its maximum value
             aquiferWidth = pcr.ifthen(
                 self.landmask, pcr.cover(aquiferWidth, pcr.mapmaximum(aquiferWidth))
             )
 
             # aquifer thickness (m) for the recession coefficient
-            aquiferThicknessForRecessionCoeff = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["aquiferThicknessForRecessionCoeff"],
-                self.tmpDir,
-                self.inputDir,
+            aquiferThicknessForRecessionCoeff = self.reader.read(
+                iniItems.groundwaterOptions["aquiferThicknessForRecessionCoeff"]
             )
 
             # recession coefficient (day-1)
@@ -239,10 +224,8 @@ class Groundwater:
         # from the given PCRaster file
         if "riverBedConductivity" in iniItems.groundwaterOptions:
             if iniItems.groundwaterOptions["riverBedConductivity"] != "None":
-                self.riverBedConductivity = vos.readPCRmapClone(
-                    iniItems.groundwaterOptions["riverBedConductivity"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.riverBedConductivity = self.reader.read(
+                    iniItems.groundwaterOptions["riverBedConductivity"]
                 )
 
         # total groundwater thickness (m), used to estimate the fossil groundwater capacity and the
@@ -253,10 +236,8 @@ class Groundwater:
             and self.limitFossilGroundwaterAbstraction
         ):
 
-            totalGroundwaterThickness = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["estimateOfTotalGroundwaterThickness"],
-                self.tmpDir,
-                self.inputDir,
+            totalGroundwaterThickness = self.reader.read(
+                iniItems.groundwaterOptions["estimateOfTotalGroundwaterThickness"]
             )
 
             extrapolateGroundwaterThickness = True
@@ -319,12 +300,10 @@ class Groundwater:
                 ]
                 not in ("None", "False")
             ):
-                minimumTransmissivityForProductiveAquifer = vos.readPCRmapClone(
+                minimumTransmissivityForProductiveAquifer = self.reader.read(
                     iniItems.groundwaterOptions[
                         "minimumTransmissivityForProductiveAquifer"
-                    ],
-                    self.tmpDir,
-                    self.inputDir,
+                    ]
                 )
                 self.productive_aquifer = pcr.cover(
                     pcr.ifthen(
@@ -355,12 +334,10 @@ class Groundwater:
                     "estimateOfRenewableGroundwaterCapacity"
                 ] = "0.0"
             storGroundwaterCap = pcr.cover(
-                vos.readPCRmapClone(
+                self.reader.read(
                     iniItems.groundwaterOptions[
                         "estimateOfRenewableGroundwaterCapacity"
-                    ],
-                    self.tmpDir,
-                    self.inputDir,
+                    ]
                 ),
                 0.0,
             )
@@ -402,17 +379,13 @@ class Groundwater:
                 iniItems.groundwaterOptions["storGroundwaterIni"]
                 != "ESTIMATE_FROM_GROUNDWATER_RECHARGE_RATE"
             ):
-                self.storGroundwater = vos.readPCRmapClone(
-                    iniItems.groundwaterOptions["storGroundwaterIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.storGroundwater = self.reader.read(
+                    iniItems.groundwaterOptions["storGroundwaterIni"]
                 )
             else:
                 logger.info("Estimating initial storGroundwater from daily recharge")
-                daily_gw_recharge = vos.readPCRmapClone(
-                    iniItems.groundwaterOptions["dailyGroundwaterRechargeIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                daily_gw_recharge = self.reader.read(
+                    iniItems.groundwaterOptions["dailyGroundwaterRechargeIni"]
                 )
                 daily_gw_recharge = pcr.max(
                     0.0, pcr.ifthen(self.landmask, pcr.cover(daily_gw_recharge, 0.0))
@@ -424,65 +397,43 @@ class Groundwater:
             self.storGroundwater = pcr.max(0.0, self.storGroundwater)
             self.storGroundwater = pcr.ifthen(self.landmask, self.storGroundwater)
 
-            self.avgAbstraction = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["avgTotalGroundwaterAbstractionIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.avgAbstraction = self.reader.read(
+                iniItems.groundwaterOptions["avgTotalGroundwaterAbstractionIni"]
             )
-            self.avgAllocation = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["avgTotalGroundwaterAllocationLongIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.avgAllocation = self.reader.read(
+                iniItems.groundwaterOptions["avgTotalGroundwaterAllocationLongIni"]
             )
-            self.avgAllocationShort = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["avgTotalGroundwaterAllocationShortIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.avgAllocationShort = self.reader.read(
+                iniItems.groundwaterOptions["avgTotalGroundwaterAllocationShortIni"]
             )
-            self.avgNonFossilAllocation = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["avgNonFossilGroundwaterAllocationLongIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.avgNonFossilAllocation = self.reader.read(
+                iniItems.groundwaterOptions["avgNonFossilGroundwaterAllocationLongIni"]
             )
-            self.avgNonFossilAllocationShort = vos.readPCRmapClone(
-                iniItems.groundwaterOptions[
-                    "avgNonFossilGroundwaterAllocationShortIni"
-                ],
-                self.tmpDir,
-                self.inputDir,
+            self.avgNonFossilAllocationShort = self.reader.read(
+                iniItems.groundwaterOptions["avgNonFossilGroundwaterAllocationShortIni"]
             )
 
             # additional initial conditions: relative groundwater head and baseflow
             if iniItems.groundwaterOptions["relativeGroundwaterHeadIni"] != "None":
-                self.relativeGroundwaterHead = vos.readPCRmapClone(
-                    iniItems.groundwaterOptions["relativeGroundwaterHeadIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.relativeGroundwaterHead = self.reader.read(
+                    iniItems.groundwaterOptions["relativeGroundwaterHeadIni"]
                 )
             else:
                 self.relativeGroundwaterHead = self.storGroundwater / self.specificYield
-            self.baseflow = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["baseflowIni"],
-                self.tmpDir,
-                self.inputDir,
-            )
+            self.baseflow = self.reader.read(iniItems.groundwaterOptions["baseflowIni"])
 
             # initial avgStorGroundwater (m), only relevant for a non-linear groundwater reservoir
             if "avgStorGroundwaterIni" in iniItems.groundwaterOptions:
-                self.avgStorGroundwater = vos.readPCRmapClone(
-                    iniItems.groundwaterOptions["avgStorGroundwaterIni"],
-                    self.tmpDir,
-                    self.inputDir,
+                self.avgStorGroundwater = self.reader.read(
+                    iniItems.groundwaterOptions["avgStorGroundwaterIni"]
                 )
             else:
                 logger.warning("No avgStorGroundwaterIni (non-linear reservoir only)")
                 logger.warning("Using avgStorGroundwaterIni = storGroundwaterIni")
                 self.avgStorGroundwater = self.storGroundwater
 
-            self.gwRecharge = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["gwRechargeIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.gwRecharge = self.reader.read(
+                iniItems.groundwaterOptions["gwRechargeIni"]
             )
 
         # during/after spin-up
@@ -532,10 +483,8 @@ class Groundwater:
             logger.info(
                 "Using a pre-defined initial condition for fossil groundwater storage."
             )
-            self.storGroundwaterFossil = vos.readPCRmapClone(
-                iniItems.groundwaterOptions["storGroundwaterFossilIni"],
-                self.tmpDir,
-                self.inputDir,
+            self.storGroundwaterFossil = self.reader.read(
+                iniItems.groundwaterOptions["storGroundwaterFossilIni"]
             )
         if (
             iniItems.groundwaterOptions["storGroundwaterFossilIni"] != "Maximum"

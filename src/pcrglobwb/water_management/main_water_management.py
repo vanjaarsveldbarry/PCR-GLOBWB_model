@@ -9,11 +9,11 @@ logger = logging.getLogger(__name__)
 
 class WaterManagement:
 
-    def __init__(self, iniItems, landmask):
+    def __init__(self, iniItems, reader, landmask):
 
+        self.reader = reader
         self.iniItems = iniItems
 
-        self.tmpDir = iniItems.tmpDir
         self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
@@ -64,11 +64,7 @@ class WaterManagement:
         self.surfaceWaterPiority = False
 
         # cell area (m2)
-        cellArea = vos.readPCRmapClone(
-            iniItems.routingOptions["cellAreaMap"],
-            self.tmpDir,
-            self.inputDir,
-        )
+        cellArea = self.reader.read(iniItems.routingOptions["cellAreaMap"])
         self.cellArea = pcr.ifthen(self.landmask, cellArea)
 
         # option to use desalinated water
@@ -172,12 +168,10 @@ class WaterManagement:
 
                 logger.info("Siebert et al. (2010) sw source for irrigation/livestock")
                 self.swAbstractionFractionData = pcr.cover(
-                    vos.readPCRmapClone(
+                    self.reader.read(
                         iniItems.waterManagementOptions[
                             "irrigationSurfaceWaterAbstractionFractionData"
-                        ],
-                        self.tmpDir,
-                        self.inputDir,
+                        ]
                     ),
                     0.0,
                 )
@@ -186,12 +180,10 @@ class WaterManagement:
                     self.swAbstractionFractionData,
                 )
                 self.swAbstractionFractionDataQuality = pcr.cover(
-                    vos.readPCRmapClone(
+                    self.reader.read(
                         iniItems.waterManagementOptions[
                             "irrigationSurfaceWaterAbstractionFractionDataQuality"
-                        ],
-                        self.tmpDir,
-                        self.inputDir,
+                        ]
                     ),
                     0.0,
                 )
@@ -214,12 +206,10 @@ class WaterManagement:
                 "threshold_to_maximize_irrigation_surface_water"
             ] = "1.0"
             # the default of 1.0 disables this threshold
-        self.threshold_to_maximize_irrigation_surface_water = vos.readPCRmapClone(
+        self.threshold_to_maximize_irrigation_surface_water = self.reader.read(
             iniItems.waterManagementOptions[
                 "threshold_to_maximize_irrigation_surface_water"
-            ],
-            self.tmpDir,
-            self.inputDir,
+            ]
         )
 
         # threshold_to_minimize_fossil_groundwater_irrigation
@@ -234,12 +224,10 @@ class WaterManagement:
                 "threshold_to_minimize_fossil_groundwater_irrigation"
             ] = "1.0"
             # the default of 1.0 disables this threshold
-        self.threshold_to_minimize_fossil_groundwater_irrigation = vos.readPCRmapClone(
+        self.threshold_to_minimize_fossil_groundwater_irrigation = self.reader.read(
             iniItems.waterManagementOptions[
                 "threshold_to_minimize_fossil_groundwater_irrigation"
-            ],
-            self.tmpDir,
-            self.inputDir,
+            ]
         )
 
         # maximum daily rate of groundwater abstraction (m/day)
@@ -250,10 +238,8 @@ class WaterManagement:
             iniItems.waterManagementOptions["maximumDailyGroundwaterAbstraction"] = (
                 "0.050"
             )
-        self.maximumDailyGroundwaterAbstraction = vos.readPCRmapClone(
-            iniItems.waterManagementOptions["maximumDailyGroundwaterAbstraction"],
-            self.tmpDir,
-            self.inputDir,
+        self.maximumDailyGroundwaterAbstraction = self.reader.read(
+            iniItems.waterManagementOptions["maximumDailyGroundwaterAbstraction"]
         )
 
         # maximum daily rate of fossil groundwater abstraction (m/day)
@@ -267,10 +253,8 @@ class WaterManagement:
             iniItems.waterManagementOptions[
                 "maximumDailyFossilGroundwaterAbstraction"
             ] = "0.020"
-        self.maximumDailyFossilGroundwaterAbstraction = vos.readPCRmapClone(
-            iniItems.waterManagementOptions["maximumDailyFossilGroundwaterAbstraction"],
-            self.tmpDir,
-            self.inputDir,
+        self.maximumDailyFossilGroundwaterAbstraction = self.reader.read(
+            iniItems.waterManagementOptions["maximumDailyFossilGroundwaterAbstraction"]
         )
 
         # maximum predefined surface water fraction to satisfy the industrial and domestic demand
@@ -288,12 +272,10 @@ class WaterManagement:
                 self.maximumNonIrrigationSurfaceWaterAbstractionFractionData = pcr.min(
                     1.0,
                     pcr.cover(
-                        vos.readPCRmapClone(
+                        self.reader.read(
                             iniItems.waterManagementOptions[
                                 "maximumNonIrrigationSurfaceWaterAbstractionFractionData"
-                            ],
-                            self.tmpDir,
-                            self.inputDir,
+                            ]
                         ),
                         1.0,
                     ),
@@ -316,12 +298,10 @@ class WaterManagement:
             self.predefinedNonIrrigationSurfaceWaterAbstractionFractionData = pcr.min(
                 1.0,
                 pcr.cover(
-                    vos.readPCRmapClone(
+                    self.reader.read(
                         iniItems.waterManagementOptions[
                             "predefinedNonIrrigationSurfaceWaterAbstractionFractionData"
-                        ],
-                        self.tmpDir,
-                        self.inputDir,
+                        ]
                     ),
                     1.0,
                 ),
@@ -335,14 +315,7 @@ class WaterManagement:
             )
 
     def get_allocation_zone(self, zonal_map_file_name):
-        allocSegments = vos.readPCRmapClone(
-            zonal_map_file_name,
-            self.tmpDir,
-            self.inputDir,
-            isLddMap=False,
-            cover=None,
-            isNomMap=True,
-        )
+        allocSegments = self.reader.read(zonal_map_file_name, isNomMap=True)
         allocSegments = pcr.ifthen(self.landmask, allocSegments)
         allocSegments = pcr.clump(allocSegments)
 
@@ -741,10 +714,10 @@ class WaterManagement:
                 desalinationWaterUse = pcr.ifthen(
                     self.landmask,
                     pcr.cover(
-                        vos.netcdf2PCRobjClone(
+                        self.reader.read(
                             self.desalinationWaterFile,
-                            "automatic",
-                            currTimeStep.fulldate,
+                            varName="automatic",
+                            dateInput=currTimeStep.fulldate,
                             useDoy="monthly",
                         ),
                         0.0,
@@ -1048,10 +1021,10 @@ class WaterManagement:
             logger.debug("Total groundwater abstraction capped by pumping capacity")
             if currTimeStep.doy == 1 or currTimeStep.timeStepPCR == 1:
 
-                self.groundwater_pumping_region_ids = vos.netcdf2PCRobjClone(
+                self.groundwater_pumping_region_ids = self.reader.read(
                     groundwater.pumpingCapacityNC,
-                    "region_ids",
-                    currTimeStep.fulldate,
+                    varName="region_ids",
+                    dateInput=currTimeStep.fulldate,
                     useDoy="yearly",
                 )
 
@@ -1070,10 +1043,10 @@ class WaterManagement:
                 self.regionalAnnualGroundwaterAbstractionLimit = pcr.ifthen(
                     self.landmask,
                     pcr.cover(
-                        vos.netcdf2PCRobjClone(
+                        self.reader.read(
                             groundwater.pumpingCapacityNC,
-                            "regional_pumping_limit",
-                            currTimeStep.fulldate,
+                            varName="regional_pumping_limit",
+                            dateInput=currTimeStep.fulldate,
                             useDoy="yearly",
                         ),
                         0.0,

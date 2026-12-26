@@ -190,7 +190,7 @@ class Groundwater:
             logger.info("Calculating the groundwater linear recession coefficient")
 
             # aquifer width from the landSurfaceOptions (slopeLength)
-            if iniItems.landSurfaceOptions["topographyNC"] is None:
+            if iniItems.landSurfaceOptions["topographyNC"] == "None":
                 aquiferWidth = vos.readPCRmapClone(
                     iniItems.landSurfaceOptions["slopeLength"],
                     self.tmpDir,

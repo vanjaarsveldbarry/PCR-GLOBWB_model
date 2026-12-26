@@ -14,6 +14,7 @@ pyinterp = "=2025.8.1"
 pcraster = ">=4.4.2,<5"
 rsync = ">=3.4.2,<4"
 gdal = "3.13.*"
+hdf5plugin = ">=7.0.0,<8"
 
 [pypi-dependencies]
 pcrglobwb = { path = ".", editable = true }

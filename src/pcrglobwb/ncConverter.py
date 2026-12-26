@@ -1,10 +1,14 @@
 import datetime
+import logging
 
+import hdf5plugin  # noqa: F401  registers zstd and other HDF5 filters
 import netCDF4 as nc
 import numpy as np
 import pcraster as pcr
 
 from pcrglobwb.common import virtualOS as vos
+
+logger = logging.getLogger(__name__)
 
 # TODO: use a file cache (e.g. filecache = dict()) to avoid opening and closing files
 
@@ -34,13 +38,26 @@ class PCR2netCDF:
         # general netCDF attributes from the ini file
         self.set_general_netcdf_attributes(iniItems, specificAttributeDictionary)
 
-        self.format = "NETCDF3_CLASSIC"
-        self.zlib = False
+        self.format = "NETCDF4"
+        self.compression = None
+        self.complevel = 4
         if "formatNetCDF" in iniItems.reportingOptions:
             self.format = str(iniItems.reportingOptions["formatNetCDF"])
-        if "zlib" in iniItems.reportingOptions:
-            if iniItems.reportingOptions["zlib"] == "True":
-                self.zlib = True
+        if "compression" in iniItems.reportingOptions:
+            if iniItems.reportingOptions["compression"] != "None":
+                self.compression = iniItems.reportingOptions["compression"]
+        # older ini files only switch zlib on or off
+        elif iniItems.reportingOptions.get("zlib") == "True":
+            self.compression = "zlib"
+        if "complevel" in iniItems.reportingOptions:
+            self.complevel = int(iniItems.reportingOptions["complevel"])
+
+        compression = (
+            f"{self.compression} (level {self.complevel})"
+            if self.compression
+            else "none"
+        )
+        logger.info(f"netCDF output: format {self.format}, compression {compression}")
 
         # use the attributes given in the ini section 'specific_attributes_for_netcdf_output_files'
         if "specific_attributes_for_netcdf_output_files" in iniItems.allSections:
@@ -133,7 +150,8 @@ class PCR2netCDF:
             "f4",
             ("lat", "lon") if static else ("time", "lat", "lon"),
             fill_value=vos.MV,
-            zlib=self.zlib,
+            compression=self.compression,
+            complevel=self.complevel,
         )
         var.standard_name = standardVarName
         var.long_name = longVarName

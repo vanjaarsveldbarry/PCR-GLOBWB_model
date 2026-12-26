@@ -432,24 +432,12 @@ class Groundwater:
                 daily_gw_recharge = pcr.max(
                     0.0, pcr.ifthen(self.landmask, pcr.cover(daily_gw_recharge, 0.0))
                 )
-                pcr.report(
-                    daily_gw_recharge,
-                    "daily_gw_recharge_m_per_day_used_to_estimate_initial_stor_groundwater_when_the_model_just_start_without_spinup.map",
-                )
-                pcr.report(
-                    self.recessionCoeff,
-                    "gw_recession_coeff_day-1_used_to_estimate_initial_stor_groundwater_when_the_model_just_start_without_spinup.map",
-                )
                 self.storGroundwater = daily_gw_recharge / self.recessionCoeff
                 self.storGroundwater = pcr.max(0.0, self.storGroundwater)
 
             self.storGroundwater = pcr.cover(self.storGroundwater, 0.0)
             self.storGroundwater = pcr.max(0.0, self.storGroundwater)
             self.storGroundwater = pcr.ifthen(self.landmask, self.storGroundwater)
-            pcr.report(
-                self.storGroundwater,
-                "initial_stor_groundwater_when_the_model_just_start_without_spinup.map",
-            )
 
             self.avgAbstraction = vos.readPCRmapClone(
                 iniItems.groundwaterOptions["avgTotalGroundwaterAbstractionIni"],
@@ -620,7 +608,6 @@ class Groundwater:
         self.storGroundwaterFossil = pcr.ifthen(
             self.landmask, self.storGroundwaterFossil
         )
-        pcr.report(self.storGroundwaterFossil, "initial_fossil_gw_water.map")
 
     def update(self, landSurface, routing, currTimeStep):
 

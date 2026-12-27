@@ -386,30 +386,24 @@ class Routing:
                 "upstream_discharge_input_files"
             ].split(",")
 
-        # DynQual
-        self.quality = False
-        if (
-            "quality" in iniItems.routingOptions
-            and iniItems.routingOptions["quality"] == "True"
-        ):
-            self.quality = True
-            logger.info("Water quality modelling initiated.")
-        else:
-            logger.info("Water quality modelling not initiated.")
+        self.quality = iniItems.waterQualityOptions["quality"] == "True"
+        logger.info(
+            f"Water quality modelling {'initiated' if self.quality else 'not initiated'}."
+        )
 
-        self.WWtPlants = False
-        if "WWtPlantsNC" in iniItems.routingOptions:
-            self.WWtPlants = True
+        # the redirect of return flows to the treatment plants is part of DynQual
+        self.WWtPlants = self.quality and "WWtPlantsNC" in iniItems.waterQualityOptions
+        if self.WWtPlants:
             # wastewater pathways and removal efficiencies (treatment: tertiary, secondary, primary; collected but untreated; basic sanitation; open defecation; direct)
-            self.WWtPlantsNC = iniItems.routingOptions["WWtPlantsNC"]
+            self.WWtPlantsNC = iniItems.waterQualityOptions["WWtPlantsNC"]
 
         if self.quality:
 
             # discharge threshold for estimating concentrations (default: 0.1 m3/s)
             self.WQ_discharge_threshold = 0.1
-            if "WQ_discharge_threshold" in iniItems.routingOptions:
+            if "WQ_discharge_threshold" in iniItems.waterQualityOptions:
                 self.WQ_discharge_threshold = float(
-                    iniItems.routingOptions["WQ_discharge_threshold"]
+                    iniItems.waterQualityOptions["WQ_discharge_threshold"]
                 )
 
             # water temperature parameters: temperature threshold for snowmelt (K)
@@ -443,9 +437,9 @@ class Routing:
             self.maxIceThickness = 3.0
             self.deltaIceThickness = 0.0
 
-            if iniItems.meteoOptions["sunhoursTable"] != "Default":
+            if iniItems.waterQualityOptions["sunhoursTable"] != "Default":
                 # convert cloud cover to sunshine hours (Doornkamp & Pruitt)
-                self.sunFracTBL = iniItems.meteoOptions["sunhoursTable"]
+                self.sunFracTBL = iniItems.waterQualityOptions["sunhoursTable"]
             else:
                 # TODO: remove defualt is no longer presnet in the code base
                 self.sunFracTBL = os.path.join(
@@ -457,21 +451,23 @@ class Routing:
                 )
 
             # paths to additional meteorological variables
-            self.cloudFileNC = iniItems.meteoOptions["cloudcoverNC"]
-            self.radFileNC = iniItems.meteoOptions["radiationNC"]
-            self.vapFileNC = iniItems.meteoOptions["vaporNC"]
-            self.annualTFileNC = iniItems.meteoOptions["annualAvgTNC"]
+            self.cloudFileNC = iniItems.waterQualityOptions["cloudcoverNC"]
+            self.radFileNC = iniItems.waterQualityOptions["radiationNC"]
+            self.vapFileNC = iniItems.waterQualityOptions["vaporNC"]
+            self.annualTFileNC = iniItems.waterQualityOptions["annualAvgTNC"]
 
             # paths to power plant data
-            self.TlmaxNC = iniItems.routingOptions["TlmaxNC"]
-            self.powerplants_fwNC = iniItems.routingOptions["powerplants_fwNC"]
-            self.powerplants_fwfixedNC = iniItems.routingOptions[
+            self.TlmaxNC = iniItems.waterQualityOptions["TlmaxNC"]
+            self.powerplants_fwNC = iniItems.waterQualityOptions["powerplants_fwNC"]
+            self.powerplants_fwfixedNC = iniItems.waterQualityOptions[
                 "powerplants_fwfixedNC"
             ]
-            self.powerplants_swNC = iniItems.routingOptions["powerplants_swNC"]
+            self.powerplants_swNC = iniItems.waterQualityOptions["powerplants_swNC"]
 
             # salinity: background TDS concentration (mg/L)
-            self.backgroundSalinityNC = iniItems.routingOptions["backgroundSalinity"]
+            self.backgroundSalinityNC = iniItems.waterQualityOptions[
+                "backgroundSalinity"
+            ]
             # (mg/L)
             self.backgroundSalinity = self.reader.read(
                 self.backgroundSalinityNC, varName="bgTDS"
@@ -495,7 +491,7 @@ class Routing:
             self.watertempcorrection_FC = pcr.scalar(1.07)
 
             # solar radiation dependent decay: total suspended solids (Beusen et al., 2005)
-            self.tss = self.reader.read(iniItems.routingOptions["TSSmap"])
+            self.tss = self.reader.read(iniItems.waterQualityOptions["TSSmap"])
             # (m2/W; Reder et al., 2015)
             self.sunlightinactivation_FC = pcr.scalar(0.0068)
             # (m-1; Reder et al., 2015)
@@ -507,16 +503,16 @@ class Routing:
             self.settlingvelocity_FC = pcr.scalar(1.656)
 
             # options for offline runs
-            if iniItems.routingOptions["offlineRun"] == "True":
+            if iniItems.waterQualityOptions["offlineRun"] == "True":
                 self.offlineRun = True
                 logger.info("DynQual running in offline configuration")
 
                 # baseflow, interflow and direct runoff, required for offline DynQual runs
-                self.baseflowNC = iniItems.routingOptions["baseflowNC"]
-                self.interflowNC = iniItems.routingOptions["interflowNC"]
-                self.directRunoffNC = iniItems.routingOptions["directRunoffNC"]
+                self.baseflowNC = iniItems.waterQualityOptions["baseflowNC"]
+                self.interflowNC = iniItems.waterQualityOptions["interflowNC"]
+                self.directRunoffNC = iniItems.waterQualityOptions["directRunoffNC"]
 
-                if iniItems.routingOptions["calculateLoads"] == "True":
+                if iniItems.waterQualityOptions["calculateLoads"] == "True":
                     logger.info(
                         "WARNING: Cannot calculate pollutant loadings in offline configuration."
                     )
@@ -530,13 +526,13 @@ class Routing:
 
             # calculate the loadings within the model run
             if (
-                iniItems.routingOptions["calculateLoads"] == "True"
+                iniItems.waterQualityOptions["calculateLoads"] == "True"
                 and not self.offlineRun
             ):
                 self.calculateLoads = True
                 logger.info("Loadings calculated within model run.")
 
-                if iniItems.routingOptions["loadsPerSector"] == "True":
+                if iniItems.waterQualityOptions["loadsPerSector"] == "True":
                     self.loadsPerSector = True
                     logger.info("Option to report loads per sector enabled")
                 else:
@@ -553,9 +549,9 @@ class Routing:
 
                 # pollutant loading input data: domestic, gridded annual population at 5 arcmin (Lange & Geiger, 2020)
 
-                self.PopulationNC = iniItems.routingOptions["PopulationNC"]
+                self.PopulationNC = iniItems.waterQualityOptions["PopulationNC"]
                 # average (regional) excretion rates
-                self.Dom_ExcrLoadNC = iniItems.routingOptions["Dom_ExcrLoadNC"]
+                self.Dom_ExcrLoadNC = iniItems.waterQualityOptions["Dom_ExcrLoadNC"]
                 # (g/capita/day)
                 self.DomTDS_ExcrLoad = self.reader.read(
                     self.Dom_ExcrLoadNC, varName="Dom_Fixed_TDSload"
@@ -570,7 +566,7 @@ class Routing:
                 )
 
                 # manufacturing: average (regional) effluent concentrations
-                self.Man_EfflConcNC = iniItems.routingOptions["Man_EfflConcNC"]
+                self.Man_EfflConcNC = iniItems.waterQualityOptions["Man_EfflConcNC"]
                 # (mg/L, i.e. g/m3)
                 self.ManTDS_EfflConc = self.reader.read(
                     self.Man_EfflConcNC, varName="Man_Fixed_TDSload"
@@ -585,9 +581,9 @@ class Routing:
                 )
 
                 # urban surface runoff: urban fraction, from 0 (no urban) to 1 (all urban)
-                self.UrbanFractionNC = iniItems.routingOptions["UrbanFractionNC"]
+                self.UrbanFractionNC = iniItems.waterQualityOptions["UrbanFractionNC"]
                 # average (regional) effluent concentrations
-                self.USR_EfflConcNC = iniItems.routingOptions["USR_EfflConcNC"]
+                self.USR_EfflConcNC = iniItems.waterQualityOptions["USR_EfflConcNC"]
                 # (mg/L, i.e. g/m3)
                 self.USRTDS_EfflConc = self.reader.read(
                     self.USR_EfflConcNC, varName="USR_Fixed_TDSload"
@@ -602,9 +598,9 @@ class Routing:
                 )
 
                 # livestock: gridded populations, 2010, 5 arcmin (Gilbert et al., 2018)
-                self.LivPopulationNC = iniItems.routingOptions["LivPopulationNC"]
+                self.LivPopulationNC = iniItems.waterQualityOptions["LivPopulationNC"]
                 # average (regional) excretion rates
-                self.Liv_ExcrLoadNC = iniItems.routingOptions["Liv_ExcrLoadNC"]
+                self.Liv_ExcrLoadNC = iniItems.waterQualityOptions["Liv_ExcrLoadNC"]
                 # (g/stock/day)
                 self.Bufallo_BODload = self.reader.read(
                     self.Liv_ExcrLoadNC, varName="bufallo_BODload"
@@ -671,7 +667,7 @@ class Routing:
                 )
 
                 # irrigation: soil concentration averaged over the topsoil and subsoil
-                self.Irr_EfflConcNC = iniItems.routingOptions["Irr_EfflConcNC"]
+                self.Irr_EfflConcNC = iniItems.waterQualityOptions["Irr_EfflConcNC"]
                 # (mg/L)
                 self.IrrTDS_EfflConc = self.reader.read(
                     self.Irr_EfflConcNC, varName="soil_TDS"
@@ -679,9 +675,9 @@ class Routing:
 
             else:
                 # paths to (non-natural) TDS, BOD and FC loading inputs
-                self.TDSloadNC = iniItems.routingOptions["TDSloadNC"]
-                self.BODloadNC = iniItems.routingOptions["BODloadNC"]
-                self.FCloadNC = iniItems.routingOptions["FCloadNC"]
+                self.TDSloadNC = iniItems.waterQualityOptions["TDSloadNC"]
+                self.BODloadNC = iniItems.waterQualityOptions["BODloadNC"]
+                self.FCloadNC = iniItems.waterQualityOptions["FCloadNC"]
 
         else:
             self.calculateLoads = False
@@ -746,88 +742,90 @@ class Routing:
                 if self.quality:
                     # salinity pollution
                     self.salinity = self.reader.read(
-                        iniItems.routingOptions["salinityIni"]
+                        iniItems.waterQualityOptions["salinityIni"]
                     )
                     # organic pollution
                     self.organic = self.reader.read(
-                        iniItems.routingOptions["organicIni"]
+                        iniItems.waterQualityOptions["organicIni"]
                     )
                     # pathogen pollution
                     self.pathogen = self.reader.read(
-                        iniItems.routingOptions["pathogenIni"]
+                        iniItems.waterQualityOptions["pathogenIni"]
                     )
 
             # initial conditions needed for the water quality module
             if self.quality:
                 self.waterTemp = self.reader.read(
-                    iniItems.routingOptions["waterTemperatureIni"]
+                    iniItems.waterQualityOptions["waterTemperatureIni"]
                 )
                 self.iceThickness = self.reader.read(
-                    iniItems.routingOptions["iceThicknessIni"]
+                    iniItems.waterQualityOptions["iceThicknessIni"]
                 )
                 # salinity pollution
                 self.routedTDS = self.reader.read(
-                    iniItems.routingOptions["routedTDSIni"]
+                    iniItems.waterQualityOptions["routedTDSIni"]
                 )
                 # organic pollution
                 self.routedBOD = self.reader.read(
-                    iniItems.routingOptions["routedBODIni"]
+                    iniItems.waterQualityOptions["routedBODIni"]
                 )
                 # pathogen pollution
-                self.routedFC = self.reader.read(iniItems.routingOptions["routedFCIni"])
+                self.routedFC = self.reader.read(
+                    iniItems.waterQualityOptions["routedFCIni"]
+                )
 
                 # initial average irrigation demand and net liquid water to the soil, for the irrigation return flows
                 if self.calculateLoads and not self.offlineRun:
                     self.avg_irrGrossDemand = self.reader.read(
-                        iniItems.routingOptions["avg_irrGrossDemandIni"]
+                        iniItems.waterQualityOptions["avg_irrGrossDemandIni"]
                     )
                     self.avg_netLqWaterToSoil = self.reader.read(
-                        iniItems.routingOptions["avg_netLqWaterToSoilIni"]
+                        iniItems.waterQualityOptions["avg_netLqWaterToSoilIni"]
                     )
 
                     # per water quality sector
                     if self.loadsPerSector:
                         self.routedDomTDS = self.reader.read(
-                            iniItems.routingOptions["routedDomTDSIni"]
+                            iniItems.waterQualityOptions["routedDomTDSIni"]
                         )
                         self.routedDomBOD = self.reader.read(
-                            iniItems.routingOptions["routedDomBODIni"]
+                            iniItems.waterQualityOptions["routedDomBODIni"]
                         )
                         self.routedDomFC = self.reader.read(
-                            iniItems.routingOptions["routedDomFCIni"]
+                            iniItems.waterQualityOptions["routedDomFCIni"]
                         )
                         self.routedManTDS = self.reader.read(
-                            iniItems.routingOptions["routedManTDSIni"]
+                            iniItems.waterQualityOptions["routedManTDSIni"]
                         )
                         self.routedManBOD = self.reader.read(
-                            iniItems.routingOptions["routedManBODIni"]
+                            iniItems.waterQualityOptions["routedManBODIni"]
                         )
                         self.routedManFC = self.reader.read(
-                            iniItems.routingOptions["routedManFCIni"]
+                            iniItems.waterQualityOptions["routedManFCIni"]
                         )
                         self.routedUSRTDS = self.reader.read(
-                            iniItems.routingOptions["routedUSRTDSIni"]
+                            iniItems.waterQualityOptions["routedUSRTDSIni"]
                         )
                         self.routedUSRBOD = self.reader.read(
-                            iniItems.routingOptions["routedUSRBODIni"]
+                            iniItems.waterQualityOptions["routedUSRBODIni"]
                         )
                         self.routedUSRFC = self.reader.read(
-                            iniItems.routingOptions["routedUSRFCIni"]
+                            iniItems.waterQualityOptions["routedUSRFCIni"]
                         )
                         self.routedintLivBOD = self.reader.read(
-                            iniItems.routingOptions["routedintLivBODIni"]
+                            iniItems.waterQualityOptions["routedintLivBODIni"]
                         )
                         self.routedintLivFC = self.reader.read(
-                            iniItems.routingOptions["routedintLivFCIni"]
+                            iniItems.waterQualityOptions["routedintLivFCIni"]
                         )
                         self.routedextLivBOD = self.reader.read(
-                            iniItems.routingOptions["routedextLivBODIni"]
+                            iniItems.waterQualityOptions["routedextLivBODIni"]
                         )
                         self.routedextLivFC = self.reader.read(
-                            iniItems.routingOptions["routedextLivFCIni"]
+                            iniItems.waterQualityOptions["routedextLivFCIni"]
                         )
                         self.routedIrrTDS = self.reader.read(
-                            iniItems.routingOptions["routedIrrTDSIni"]
+                            iniItems.waterQualityOptions["routedIrrTDSIni"]
                         )
 
         else:

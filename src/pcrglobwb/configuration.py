@@ -131,6 +131,29 @@ class Configuration:
                 f"{new_name}_input_in_w_per_m2",
             )
 
+        for section, keys in [
+            (
+                "routingOptions",
+                "quality offlineRun calculateLoads loadsPerSector WQ_discharge_threshold "
+                "TlmaxNC powerplants_fwNC powerplants_fwfixedNC powerplants_swNC "
+                "TDSloadNC BODloadNC FCloadNC PopulationNC UrbanFractionNC LivPopulationNC "
+                "Dom_ExcrLoadNC Man_EfflConcNC USR_EfflConcNC Liv_ExcrLoadNC Irr_EfflConcNC "
+                "backgroundSalinity TSSmap baseflowNC interflowNC directRunoffNC WWtPlantsNC "
+                "waterTemperatureIni iceThicknessIni routedTDSIni routedBODIni routedFCIni "
+                "salinityIni organicIni pathogenIni routedDomTDSIni routedManTDSIni "
+                "routedUSRTDSIni routedIrrTDSIni routedDomBODIni routedManBODIni "
+                "routedUSRBODIni routedintLivBODIni routedextLivBODIni routedDomFCIni "
+                "routedManFCIni routedUSRFCIni routedintLivFCIni routedextLivFCIni "
+                "avg_irrGrossDemandIni avg_netLqWaterToSoilIni",
+            ),
+            (
+                "meteoOptions",
+                "sunhoursTable cloudcoverNC radiationNC vaporNC annualAvgTNC",
+            ),
+        ]:
+            for key in keys.split():
+                renamed_keys[(section, key)] = ("waterQualityOptions", key)
+
         errors = [
             f"[{old_section}] {old_key} is now [{new_section}] {new_key}"
             for (old_section, old_key), (new_section, new_key) in renamed_keys.items()

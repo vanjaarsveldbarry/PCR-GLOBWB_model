@@ -293,10 +293,7 @@ class LandSurface:
             if iniItems.waterManagementOptions["using_qualloc"] == "True":
                 self.using_qualloc = True
 
-        self.using_dynqual = False
-        if "quality" in iniItems.routingOptions:
-            if iniItems.routingOptions["quality"] == "True":
-                self.using_dynqual = True
+        self.using_dynqual = iniItems.waterQualityOptions["quality"] == "True"
 
         # with a historical/dynamic irrigation file (changing every year), we need the fraction over the
         # irrigation area to calculate the irrigation area per irrigation type:

@@ -16,6 +16,8 @@ class CloneGrid:
         self.cols = clone.nrCols()
         self.lon = pcr.pcr2numpy(pcr.xcoordinate(pcr.boolean(1.0)), np.nan)[0, :]
         self.lat = pcr.pcr2numpy(pcr.ycoordinate(pcr.boolean(1.0)), np.nan)[:, 0]
+        # (first, last and number of lat, the same of lon, regridding method): regridder
+        self._regridders = {}
 
     @functools.cached_property
     def cell_centres(self):
@@ -29,6 +31,23 @@ class CloneGrid:
         Only for square cells that are not finer than those of the clone.
         """
         lat, lon = np.ma.getdata(lat), np.ma.getdata(lon)
+        grid = (
+            float(lat[0]),
+            float(lat[-1]),
+            len(lat),
+            float(lon[0]),
+            float(lon[-1]),
+            len(lon),
+            method,
+        )
+        regridder = self._regridders.get(grid)
+        if regridder is None:
+            regridder = self._regridders[grid] = self._regridder(
+                lat, lon, method, source
+            )
+        return regridder
+
+    def _regridder(self, lat, lon, method, source):
         if lat[0] < lat[-1]:
             raise ValueError(f"{source}: latitudes must be descending")
         cellsize = float(lon[-1] - lon[0]) / (len(lon) - 1)

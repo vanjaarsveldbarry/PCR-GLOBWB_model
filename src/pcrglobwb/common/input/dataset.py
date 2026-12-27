@@ -81,8 +81,6 @@ class InputFile:
         if "latitude" in self.variables:
             self.variables["lat"] = self.variables["latitude"]
             self.variables["lon"] = self.variables["longitude"]
-        # regridding method: regridder from the grid of this file to the clone
-        self.regridders = {}
         # variable name: (selection, map or None) of the last read
         self.last_read = {}
 
@@ -108,6 +106,11 @@ class InputFile:
         if name not in self.variables and ALTERNATIVE_NAMES.get(name) in self.variables:
             name = ALTERNATIVE_NAMES[name]
         return name
+
+    @functools.cached_property
+    def grid(self):
+        # (lat, lon) of the cell centres
+        return self.variables["lat"][:], self.variables["lon"][:]
 
     @functools.cached_property
     def time_axis(self):

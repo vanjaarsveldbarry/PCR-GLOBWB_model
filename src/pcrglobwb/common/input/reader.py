@@ -26,8 +26,6 @@ class InputReader:
     def __init__(self, inputDir, cloneMap):
         self.inputDir = inputDir
         self._files = {}
-        # (geotransform, columns, rows, regridding method) of a PCRaster map: regridder
-        self._map_regridders = {}
 
         cloneMap = self._full_path(cloneMap)
         pcr.setclone(cloneMap)
@@ -179,11 +177,7 @@ class InputReader:
         if selected == last_selected and PCRmap is not None:
             return PCRmap
 
-        regridder = f.regridders.get(method)
-        if regridder is None:
-            regridder = f.regridders[method] = self.clone.regridder(
-                f.variables["lat"][:], f.variables["lon"][:], method, path
-            )
+        regridder = self.clone.regridder(*f.grid, method, path)
         index["lat"] = regridder.row_slice
         index["lon"] = regridder.col_slice
         values = var[tuple(index[dim] for dim in dims)]
@@ -204,16 +198,10 @@ class InputReader:
 
     def _read_pcrmap(self, mapFile, method):
         dataset = gdal.Open(mapFile)
-        geotransform = dataset.GetGeoTransform()
-        grid = (geotransform, dataset.RasterXSize, dataset.RasterYSize, method)
-        regridder = self._map_regridders.get(grid)
-        if regridder is None:
-            xUL, cellsize, _, yUL, _, _ = geotransform
-            lat = yUL - (np.arange(dataset.RasterYSize) + 0.5) * cellsize
-            lon = xUL + (np.arange(dataset.RasterXSize) + 0.5) * cellsize
-            regridder = self._map_regridders[grid] = self.clone.regridder(
-                lat, lon, method, mapFile
-            )
+        xUL, cellsize, _, yUL, _, _ = dataset.GetGeoTransform()
+        lat = yUL - (np.arange(dataset.RasterYSize) + 0.5) * cellsize
+        lon = xUL + (np.arange(dataset.RasterXSize) + 0.5) * cellsize
+        regridder = self.clone.regridder(lat, lon, method, mapFile)
         row_slice, col_slice = regridder.row_slice, regridder.col_slice
         band = dataset.GetRasterBand(1)
         values = band.ReadAsArray(

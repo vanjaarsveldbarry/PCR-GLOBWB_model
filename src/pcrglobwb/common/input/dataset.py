@@ -6,8 +6,6 @@ import netCDF4 as nc
 import numpy as np
 import zarr
 
-from pcrglobwb.common import virtualOS as vos
-
 # PCR-GLOBWB variable names and the names they may have in the netCDF file
 ALTERNATIVE_NAMES = {
     "evapotranspiration": "referencePotET",
@@ -58,10 +56,7 @@ def _open_zarr(path):
     variables = dict(zarr.open_group(path, mode="r").arrays())
     # zarr keeps the fill value outside the attributes
     attrs = {
-        name: {
-            **var.attrs,
-            "_FillValue": vos.MV if var.fill_value is None else var.fill_value,
-        }
+        name: {**var.attrs, "_FillValue": var.fill_value}
         for name, var in variables.items()
     }
     dims = {name: attrs[name]["_ARRAY_DIMENSIONS"] for name in variables}
@@ -75,6 +70,10 @@ class InputFile:
         self.path = path
         open_file = _open_zarr if input_type(path) == "zarr" else _open_netcdf
         self.variables, self.attrs, dims = open_file(path)
+        # a zarr array may have no fill value
+        for attrs in self.attrs.values():
+            if attrs.get("_FillValue", 0) is None:
+                attrs["_FillValue"] = 1e20
         # variable name: its dimensions, with latitude and longitude as lat and lon
         short = {"latitude": "lat", "longitude": "lon"}
         self.dims = {name: [short.get(dim, dim) for dim in dims[name]] for name in dims}

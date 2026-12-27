@@ -5,7 +5,7 @@ set -euo pipefail
 # their fluxes are merged for one MODFLOW model that covers all clones.
 
 CONFIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$CONFIG_DIR/../.." && pwd)"
+REPO_ROOT="$(cd "$CONFIG_DIR/../../.." && pwd)"
 
 # do not run from within OUTPUT_DIR, as it is deleted below
 cd "$REPO_ROOT"
@@ -25,7 +25,7 @@ END_DATE=2000-12-31
 # (PCR-GLOBWB and MODFLOW together; set START_DATE to 1 January to repeat full years)
 SPINUP_YEARS=0
 
-INPUT_DIR="$DATA_DIR/aqueduct/input"
+INPUT_DIR="$DATA_DIR/input/aqueduct/input"
 OUTPUT_DIR="$DATA_DIR/output/aqueduct_dev/5arcminutes_modflow_M33_M34_test"
 
 # M33 and M34: Scandinavia and the Baltic, the smallest two clones with a long shared border
@@ -37,7 +37,7 @@ MASK_DIR="$INPUT_DIR/general/cloneMaps/global_parallelization"
 FORCING_DIR=/scratch/depfg/7006713/isimip_data_catalogue/isimip_parameterization/data_catalogue/CATALOGUE/GLOBAL_INPUTS/forcing/gswp3-w5e5
 
 # states at the end of the day before START_DATE (see aqueduct/states/notes.txt for available dates)
-STATE_DIR="$DATA_DIR/aqueduct/states/gswp3-w5e5/historical-reference/begin_from_1960/global/states"
+STATE_DIR="$DATA_DIR/input/aqueduct/states/gswp3-w5e5/historical-reference/begin_from_1960/global/states"
 STATE_DATE=1999-12-31
 
 INI_FILE="$CONFIG_DIR/pcrglobwb_modflow_aqueduct_5arcminutes.ini"

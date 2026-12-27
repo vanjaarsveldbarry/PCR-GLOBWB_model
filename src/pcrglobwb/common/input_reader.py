@@ -1,11 +1,11 @@
 import calendar
-import contextlib
+import collections
 import datetime
+import functools
 import logging
 import math
 import os
 import re
-import types
 from typing import NamedTuple
 
 import netCDF4 as nc
@@ -52,14 +52,74 @@ def input_type(source, map_suffix=None):
     return kind
 
 
-class Grid(NamedTuple):
-    # lat is descending; values may be cropped, lat and lon are cropped alike
-    values: np.ndarray
+class Crop(NamedTuple):
+    # the part of an input grid that covers the clone; lat is descending
+    yslice: slice
+    xslice: slice
     lat: np.ndarray
     lon: np.ndarray
-    cellsize: float
+    # for the clone rows and columns: the cell within the crop, and whether they lie in it
+    y: np.ndarray
+    y_inside: np.ndarray
+    x: np.ndarray
+    x_inside: np.ndarray
+
+
+class Grid(NamedTuple):
+    values: np.ndarray
+    crop: Crop
     fill_value: float
     valuescale: object = pcr.Scalar
+
+
+class InputFile:
+    """An open netCDF file or zarr store with the metadata that every read needs."""
+
+    def __init__(self, path):
+        self.path = path
+        self.is_zarr = input_type(path) == "zarr"
+        if self.is_zarr:
+            group = zarr.open_group(path, mode="r")
+            self.variables = dict(group.arrays())
+            self.dimensions = {
+                dim
+                for var in self.variables.values()
+                for dim in var.attrs["_ARRAY_DIMENSIONS"]
+            }
+            self.close = group.store.close
+        else:
+            dataset = nc.Dataset(path)
+            self.variables = dict(dataset.variables)
+            self.dimensions = set(dataset.dimensions)
+            self.close = dataset.close
+            for var in self.variables.values():
+                chunks = var.chunking()
+                # a chunk with a single time step is never needed again
+                if var.ndim > 2 and chunks != "contiguous" and chunks[0] == 1:
+                    var.set_var_chunk_cache(size=0)
+        if "latitude" in self.variables:
+            self.variables["lat"] = self.variables["latitude"]
+            self.variables["lon"] = self.variables["longitude"]
+        self.crops = {}
+        # variable name: (selection, map or None) of the last read
+        self.last_read = {}
+
+    @functools.cached_property
+    def times(self):
+        return np.ma.getdata(self.variables["time"][:])
+
+    @functools.cached_property
+    def time_units(self):
+        # (units, calendar)
+        nctime = self.variables["time"]
+        attributes = nctime.attrs if self.is_zarr else nctime.__dict__
+        return attributes["units"], attributes.get("calendar", "standard")
+
+    @functools.cached_property
+    def year_range(self):
+        return tuple(
+            stamp.year for stamp in nc.num2date(self.times[[0, -1]], *self.time_units)
+        )
 
 
 class InputReader:
@@ -69,8 +129,12 @@ class InputReader:
     change afterwards: its attributes are read once.
     """
 
+    # least recently used files are closed beyond this, as forcing may have a file per month
+    MAX_OPEN_FILES = 32
+
     def __init__(self, inputDir, cloneMap):
         self.inputDir = inputDir
+        self._files = collections.OrderedDict()
 
         cloneMap = self._full_path(cloneMap)
         pcr.setclone(cloneMap)
@@ -134,18 +198,8 @@ class InputReader:
         elif kind == "tbl":
             PCRmap = self._read_tbl(self._full_path(source), tbl_keys)
 
-        elif kind == "netcdf":
-            grid = self._read_netcdf(
-                self._full_path(source),
-                varName,
-                dateInput,
-                time_index_method,
-                specificFillValue,
-                method,
-            )
-
-        elif kind == "zarr":
-            grid = self._read_zarr(
+        elif kind in ("netcdf", "zarr"):
+            PCRmap = self._read_variable(
                 self._full_path(source),
                 varName,
                 dateInput,
@@ -199,8 +253,7 @@ class InputReader:
 
     # TODO: variable names should be handled by configuration/ini
     def has_variable(self, ncFile, varName):
-        with self._open(self._full_path(ncFile)) as f:
-            return str(varName) in f.variables
+        return str(varName) in self._open(self._full_path(ncFile)).variables
 
     def _full_path(self, path):
         if not path:
@@ -213,29 +266,15 @@ class InputReader:
             )
         return full_path
 
-    @contextlib.contextmanager
     def _open(self, path):
-        if input_type(path) == "zarr":
-            group = zarr.open_group(path, mode="r")
-            variables = dict(group.arrays())
-            dimensions = {
-                dim
-                for var in variables.values()
-                for dim in var.attrs["_ARRAY_DIMENSIONS"]
-            }
-            # same attributes as nc.Dataset, so callers can treat both alike
-            f = types.SimpleNamespace(
-                variables=variables, dimensions=dimensions, close=group.store.close
-            )
+        f = self._files.get(path)
+        if f is None:
+            f = self._files[path] = InputFile(path)
+            if len(self._files) > self.MAX_OPEN_FILES:
+                self._files.popitem(last=False)[1].close()
         else:
-            f = nc.Dataset(path)
-        try:
-            if "latitude" in f.variables:
-                f.variables["lat"] = f.variables["latitude"]
-                f.variables["lon"] = f.variables["longitude"]
-            yield f
-        finally:
-            f.close()
+            self._files.move_to_end(path)
+        return f
 
     @staticmethod
     def _variable_name(f, varName):
@@ -250,7 +289,8 @@ class InputReader:
         return varName
 
     @staticmethod
-    def _get_time_index(f, varName, n_steps, dateInput, time_index_method, path):
+    def _get_time_index(f, varName, n_steps, dateInput, time_index_method):
+        path = f.path
         if dateInput is None:
             if n_steps != 1:
                 raise ValueError(
@@ -274,11 +314,8 @@ class InputReader:
         else:
             date = datetime.datetime(date.year, date.month, date.day)
 
-        nctime = f.variables["time"]
-        times = nctime[:]
-        attributes = nctime.attrs if input_type(path) == "zarr" else nctime.__dict__
-        units = attributes["units"]
-        calendar_name = attributes.get("calendar", "standard")
+        times = f.times
+        units, calendar_name = f.time_units
         if time_index_method in (
             "yearly",
             "monthly",
@@ -286,10 +323,7 @@ class InputReader:
             "daily",
         ):
             # if the desired year is not available, use the first or last available year
-            first_year, last_year = (
-                stamp.year
-                for stamp in nc.num2date(times[[0, -1]], units, calendar_name)
-            )
+            first_year, last_year = f.year_range
             year = min(max(date.year, first_year), last_year)
             if year != date.year:
                 is_leap_day = date.month == 2 and date.day == 29
@@ -328,90 +362,73 @@ class InputReader:
         )
         return idx
 
-    def _read_netcdf(
-        self, ncFile, varName, dateInput, time_index_method, specificFillValue, method
-    ):
-        # only works for square cells and if cellsizeClone <= cellsizeInput
-        with self._open(ncFile) as f:
-            varName = self._variable_name(f, varName)
-            logger.debug(f"reading variable: {varName} from the file: {ncFile}")
-
-            var = f.variables[varName]
-            if var.ndim == 2:
-                if dateInput is not None:
-                    raise ValueError(
-                        f"{ncFile} (variable: {varName}) has no time dimension, "
-                        f"but date {dateInput} was requested"
-                    )
-                leading_idx = ()
-            else:
-                leading_idx = (
-                    self._get_time_index(
-                        f, varName, var.shape[0], dateInput, time_index_method, ncFile
-                    ),
-                )
-                if var.ndim == 4:
-                    logger.warning(
-                        f"{ncFile} ({varName}) is 4D; last two dims read as lat/lon"
-                    )
-                    leading_idx += (0,)
-
-            yslice, xslice, lat, lon, cellsize = self._crop_to_clone(
-                f.variables["lat"][:], f.variables["lon"][:], method, ncFile
-            )
-            cropData = var[leading_idx + (yslice, xslice)]
-
-            if specificFillValue is not None:
-                fill_value = float(specificFillValue)
-            else:
-                fill_value = float(
-                    var._FillValue if hasattr(var, "_FillValue") else var.missing_value
-                )
-
-        return Grid(cropData, lat, lon, cellsize, fill_value)
-
-    def _read_zarr(
+    def _read_variable(
         self, path, varName, dateInput, time_index_method, specificFillValue, method
     ):
-        with self._open(path) as f:
-            varName = self._variable_name(f, varName)
-            logger.debug(f"reading variable: {varName} from the file: {path}")
+        # only works for square cells and if cellsizeClone <= cellsizeInput
+        f = self._open(path)
+        varName = self._variable_name(f, varName)
+        logger.debug(f"reading variable: {varName} from the file: {path}")
 
-            var = f.variables[varName]
+        var = f.variables[varName]
+        if f.is_zarr:
             dims = [
                 {"latitude": "lat", "longitude": "lon"}.get(dim, dim)
                 for dim in var.attrs["_ARRAY_DIMENSIONS"]
             ]
-            yslice, xslice, lat, lon, cellsize = self._crop_to_clone(
+        else:
+            dims = {2: [], 3: ["time"], 4: ["time", "level"]}[var.ndim] + ["lat", "lon"]
+            if var.ndim == 4:
+                logger.warning(
+                    f"{path} ({varName}) is 4D; last two dims read as lat/lon"
+                )
+
+        time_index = None
+        if "time" in dims:
+            time_index = self._get_time_index(
+                f,
+                varName,
+                var.shape[dims.index("time")],
+                dateInput,
+                time_index_method,
+            )
+        elif dateInput is not None:
+            raise ValueError(
+                f"{path} (variable: {varName}) has no time dimension, "
+                f"but date {dateInput} was requested"
+            )
+
+        selected = (time_index, specificFillValue, method)
+        last_selected, PCRmap = f.last_read.get(varName, (None, None))
+        if selected == last_selected and PCRmap is not None:
+            return PCRmap
+
+        if method not in f.crops:
+            f.crops[method] = self._crop_to_clone(
                 f.variables["lat"][:], f.variables["lon"][:], method, path
             )
-            selection = {"lat": yslice, "lon": xslice}
-            if "time" in dims:
-                selection["time"] = self._get_time_index(
-                    f,
-                    varName,
-                    var.shape[dims.index("time")],
-                    dateInput,
-                    time_index_method,
-                    path,
-                )
-            elif dateInput is not None:
-                raise ValueError(
-                    f"{path} (variable: {varName}) has no time dimension, "
-                    f"but date {dateInput} was requested"
-                )
-            cropData = var[tuple(selection[dim] for dim in dims)]
-            fill_value = (
-                var.fill_value if specificFillValue is None else specificFillValue
-            )
-
-        if fill_value is None:
-            fill_value = vos.MV
+        crop = f.crops[method]
+        index = {"time": time_index, "level": 0, "lat": crop.yslice, "lon": crop.xslice}
+        values = var[tuple(index[dim] for dim in dims)]
         if dims.index("lon") < dims.index("lat"):
             # numpy2pcr ignores strides, so it would misread a transposed view
-            cropData = np.ascontiguousarray(cropData.T)
+            values = np.ascontiguousarray(values.T)
 
-        return Grid(cropData, lat, lon, cellsize, float(fill_value))
+        fill_value = specificFillValue
+        if fill_value is None and f.is_zarr:
+            fill_value = vos.MV if var.fill_value is None else var.fill_value
+        elif fill_value is None:
+            fill_value = (
+                var._FillValue if hasattr(var, "_FillValue") else var.missing_value
+            )
+
+        PCRmap = self._regrid_to_clone(Grid(values, crop, float(fill_value)), method)
+        # keep the map only once it is asked for again, so that daily inputs hold no memory
+        f.last_read[varName] = (
+            selected,
+            PCRmap if selected == last_selected else None,
+        )
+        return PCRmap
 
     def _read_tbl(self, table, tbl_keys):
         return pcr.lookupscalar(table, tbl_keys)
@@ -421,9 +438,8 @@ class InputReader:
         xUL, cellsize, _, yUL, _, _ = dataset.GetGeoTransform()
         lat = yUL - (np.arange(dataset.RasterYSize) + 0.5) * cellsize
         lon = xUL + (np.arange(dataset.RasterXSize) + 0.5) * cellsize
-        yslice, xslice, lat, lon, cellsize = self._crop_to_clone(
-            lat, lon, method, mapFile
-        )
+        crop = self._crop_to_clone(lat, lon, method, mapFile)
+        yslice, xslice = crop.yslice, crop.xslice
         band = dataset.GetRasterBand(1)
         values = band.ReadAsArray(
             xslice.start,
@@ -439,7 +455,7 @@ class InputReader:
             "VS_DIRECTION": pcr.Directional,
             "VS_LDD": pcr.Ldd,
         }[dataset.GetMetadataItem("PCRASTER_VALUESCALE")]
-        return Grid(values, lat, lon, cellsize, band.GetNoDataValue(), valuescale)
+        return Grid(values, crop, band.GetNoDataValue(), valuescale)
 
     def _map_clone_to_input_cells(self, lat, lon, cellsize):
         # for the clone rows, then the clone columns: the input cell of each and whether it lies in that cell
@@ -457,7 +473,6 @@ class InputReader:
         return cells
 
     def _crop_to_clone(self, lat, lon, method, source):
-        # (lat slice, lon slice, cropped lat, cropped lon, input cell size) of the part of the input needed to cover the clone
         lat, lon = np.ma.getdata(lat), np.ma.getdata(lon)
         if lat[0] < lat[-1]:
             raise ValueError(f"{source}: latitudes must be descending")
@@ -475,7 +490,16 @@ class InputReader:
         pad = 1 if method == "bilinear" else 0
         yslice = slice(max(int(y[0]) - pad, 0), min(int(y[-1]) + 1 + pad, len(lat)))
         xslice = slice(max(int(x[0]) - pad, 0), min(int(x[-1]) + 1 + pad, len(lon)))
-        return yslice, xslice, lat[yslice], lon[xslice], cellsize
+        return Crop(
+            yslice,
+            xslice,
+            lat[yslice],
+            lon[xslice],
+            y - yslice.start,
+            y_inside,
+            x - xslice.start,
+            x_inside,
+        )
 
     def _regrid_to_clone(self, grid, method):
         if method == "bilinear":
@@ -486,8 +510,8 @@ class InputReader:
             values = np.ma.filled(values, np.nan)
             values = np.where(values == grid.fill_value, np.nan, values)
             interpolator = pyinterp.Grid2D(
-                pyinterp.Axis(np.asarray(grid.lon, dtype=np.float64)),
-                pyinterp.Axis(np.asarray(grid.lat[::-1], dtype=np.float64)),
+                pyinterp.Axis(np.asarray(grid.crop.lon, dtype=np.float64)),
+                pyinterp.Axis(np.asarray(grid.crop.lat[::-1], dtype=np.float64)),
                 values[::-1].T,
             )
             clone_lon, clone_lat = np.meshgrid(self.clone["lon"], self.clone["lat"])
@@ -504,9 +528,7 @@ class InputReader:
             # clone cells outside the input become missing
             # masked cells keep their fill value, which numpy2pcr turns into missing values
             values = np.ma.getdata(grid.values)
-            y, y_inside, x, x_inside = self._map_clone_to_input_cells(
-                grid.lat, grid.lon, grid.cellsize
-            )
+            _, _, _, _, y, y_inside, x, x_inside = grid.crop
             if not (
                 np.array_equal(y, np.arange(values.shape[0]))
                 and np.array_equal(x, np.arange(values.shape[1]))

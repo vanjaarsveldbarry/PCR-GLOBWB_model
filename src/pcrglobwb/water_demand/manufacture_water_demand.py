@@ -14,7 +14,6 @@ class ManufactureWaterDemand:
         self.reader = reader
         self.iniItems = iniItems
 
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         # file information for manufacture water demand (m/day)
@@ -26,11 +25,9 @@ class ManufactureWaterDemand:
             logger.info("Manufacture water demand is NOT included in the calculation.")
 
         if self.manufactureWaterDemandOption:
-            self.manufactureWaterDemandFile = vos.getFullPath(
-                inputPath=iniItems.waterDemandOptions["manufactureWaterDemandFile"],
-                absolutePath=self.inputDir,
-                completeFileName=False,
-            )
+            self.manufactureWaterDemandFile = iniItems.waterDemandOptions[
+                "manufactureWaterDemandFile"
+            ]
 
     def update(self, currTimeStep, read_file=True):
 
@@ -50,7 +47,7 @@ class ManufactureWaterDemand:
                             self.manufactureWaterDemandFile,
                             varName="manufactureGrossDemand",
                             dateInput=currTimeStep.fulldate,
-                            useDoy="monthly",
+                            time_index_method="monthly",
                         ),
                         0.0,
                     ),
@@ -63,7 +60,7 @@ class ManufactureWaterDemand:
                             self.manufactureWaterDemandFile,
                             varName="manufactureNettoDemand",
                             dateInput=currTimeStep.fulldate,
-                            useDoy="monthly",
+                            time_index_method="monthly",
                         ),
                         0.0,
                     ),

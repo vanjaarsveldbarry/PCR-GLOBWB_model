@@ -14,7 +14,6 @@ class IndustryWaterDemand:
         self.reader = reader
         self.iniItems = iniItems
 
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         # file information for industry water demand (m/day)
@@ -26,11 +25,9 @@ class IndustryWaterDemand:
             logger.info("Industry water demand is NOT included in the calculation.")
 
         if self.industryWaterDemandOption:
-            self.industryWaterDemandFile = vos.getFullPath(
-                inputPath=iniItems.waterDemandOptions["industryWaterDemandFile"],
-                absolutePath=self.inputDir,
-                completeFileName=False,
-            )
+            self.industryWaterDemandFile = iniItems.waterDemandOptions[
+                "industryWaterDemandFile"
+            ]
 
     def update(self, currTimeStep, read_file=True):
 
@@ -44,55 +41,32 @@ class IndustryWaterDemand:
         if currTimeStep.timeStepPCR == 1 or currTimeStep.day == 1:
             if self.industryWaterDemandOption:
 
-                if self.industryWaterDemandFile.endswith(vos.netcdf_suffixes):
-                    self.industryGrossDemand = pcr.max(
-                        0.0,
-                        pcr.cover(
-                            self.reader.read(
-                                self.industryWaterDemandFile,
-                                varName="industryGrossDemand",
-                                dateInput=currTimeStep.fulldate,
-                                useDoy="monthly",
-                            ),
-                            0.0,
+                self.industryGrossDemand = pcr.max(
+                    0.0,
+                    pcr.cover(
+                        self.reader.read(
+                            self.industryWaterDemandFile,
+                            varName="industryGrossDemand",
+                            dateInput=currTimeStep.fulldate,
+                            time_index_method="monthly",
+                            map_suffix=f"w{currTimeStep.year}.map",
                         ),
-                    )
-
-                    self.industryNettoDemand = pcr.max(
                         0.0,
-                        pcr.cover(
-                            self.reader.read(
-                                self.industryWaterDemandFile,
-                                varName="industryNettoDemand",
-                                dateInput=currTimeStep.fulldate,
-                                useDoy="monthly",
-                            ),
-                            0.0,
+                    ),
+                )
+                self.industryNettoDemand = pcr.max(
+                    0.0,
+                    pcr.cover(
+                        self.reader.read(
+                            self.industryWaterDemandFile,
+                            varName="industryNettoDemand",
+                            dateInput=currTimeStep.fulldate,
+                            time_index_method="monthly",
+                            map_suffix=f"n{currTimeStep.year}.map",
                         ),
-                    )
-
-                else:
-                    grossFileName = (
-                        f"{self.industryWaterDemandFile}w{currTimeStep.year}.map"
-                    )
-                    self.industryGrossDemand = pcr.max(
                         0.0,
-                        pcr.cover(
-                            self.reader.read(grossFileName),
-                            0.0,
-                        ),
-                    )
-
-                    nettoFileName = (
-                        f"{self.industryWaterDemandFile}n{currTimeStep.year}.map"
-                    )
-                    self.industryNettoDemand = pcr.max(
-                        0.0,
-                        pcr.cover(
-                            self.reader.read(nettoFileName),
-                            0.0,
-                        ),
-                    )
+                    ),
+                )
             else:
                 self.industryGrossDemand = pcr.spatial(pcr.scalar(0.0))
                 self.industryNettoDemand = pcr.spatial(pcr.scalar(0.0))

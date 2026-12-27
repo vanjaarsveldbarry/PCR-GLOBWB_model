@@ -14,7 +14,6 @@ class ThermoelectricWaterDemand:
         self.reader = reader
         self.iniItems = iniItems
 
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         # file information for thermoelectric water demand (m/day)
@@ -28,11 +27,9 @@ class ThermoelectricWaterDemand:
             )
 
         if self.thermoelectricWaterDemandOption:
-            self.thermoelectricWaterDemandFile = vos.getFullPath(
-                inputPath=iniItems.waterDemandOptions["thermoelectricWaterDemandFile"],
-                absolutePath=self.inputDir,
-                completeFileName=False,
-            )
+            self.thermoelectricWaterDemandFile = iniItems.waterDemandOptions[
+                "thermoelectricWaterDemandFile"
+            ]
 
     def update(self, currTimeStep, routing=None, read_file=True):
 
@@ -51,7 +48,7 @@ class ThermoelectricWaterDemand:
                             self.thermoelectricWaterDemandFile,
                             varName="thermoelectricGrossDemand",
                             dateInput=currTimeStep.fulldate,
-                            useDoy="monthly",
+                            time_index_method="monthly",
                         ),
                         0.0,
                     ),
@@ -64,7 +61,7 @@ class ThermoelectricWaterDemand:
                             self.thermoelectricWaterDemandFile,
                             varName="thermoelectricNettoDemand",
                             dateInput=currTimeStep.fulldate,
-                            useDoy="monthly",
+                            time_index_method="monthly",
                         ),
                         0.0,
                     ),
@@ -110,70 +107,70 @@ class ThermoelectricWaterDemand:
             routing.powerplants_fwNC,
             varName="capacity",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_fw_ntotal = self.reader.read(
             routing.powerplants_fwNC,
             varName="ntotal",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_fw_nelec = self.reader.read(
             routing.powerplants_fwNC,
             varName="nelec",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_fw_alpha = self.reader.read(
             routing.powerplants_fwNC,
             varName="alpha",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_fw_beta = self.reader.read(
             routing.powerplants_fwNC,
             varName="beta",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_fw_omega = self.reader.read(
             routing.powerplants_fwNC,
             varName="omega",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_fw_EZ = self.reader.read(
             routing.powerplants_fwNC,
             varName="EZ",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_fw_gamma = self.reader.read(
             routing.powerplants_fwNC,
             varName="gamma",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_fw_lambda = self.reader.read(
             routing.powerplants_fwNC,
             varName="lambda",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_fw_ratio = self.reader.read(
             routing.powerplants_fwNC,
             varName="con_ratio",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
         self.powerplants_fw_ratio = pcr.cover(self.powerplants_fw_ratio, 0.0)
 
@@ -182,21 +179,21 @@ class ThermoelectricWaterDemand:
             routing.powerplants_fwfixedNC,
             varName="capacity",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_fwfixed_q = self.reader.read(
             routing.powerplants_fwfixedNC,
             varName="withdrawals",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_fwfixed_ratio = self.reader.read(
             routing.powerplants_fwfixedNC,
             varName="con_ratio",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
         self.powerplants_fwfixed_ratio = pcr.cover(self.powerplants_fwfixed_ratio, 0.0)
 
@@ -205,21 +202,21 @@ class ThermoelectricWaterDemand:
             routing.powerplants_swNC,
             varName="capacity",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_sw_q = self.reader.read(
             routing.powerplants_swNC,
             varName="withdrawals",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
         self.powerplants_sw_ratio = self.reader.read(
             routing.powerplants_swNC,
             varName="con_ratio",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
         self.powerplants_sw_ratio = pcr.cover(self.powerplants_sw_ratio, 0.0)
 
@@ -229,7 +226,7 @@ class ThermoelectricWaterDemand:
             routing.TlmaxNC,
             varName="waterTemperature",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="yearly",
+            time_index_method="yearly",
         )
 
     def calculatePowerplantDemands(self, currTimeStep, routing):

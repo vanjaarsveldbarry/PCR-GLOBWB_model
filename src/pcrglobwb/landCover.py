@@ -3,6 +3,7 @@ import logging
 import pcraster as pcr
 
 from pcrglobwb.common import virtualOS as vos
+from pcrglobwb.common.input_reader import input_type
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +22,6 @@ class LandCover:
     ):
 
         self.reader = reader
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         # number of soil layers
@@ -259,18 +259,12 @@ class LandCover:
             )
 
         # crop coefficient files
-        self.cropCoefficientNC = vos.getFullPath(
-            self.iniItemsLC["cropCoefficientNC"], self.inputDir
-        )
+        self.cropCoefficientNC = self.iniItemsLC["cropCoefficientNC"]
 
         # interception capacity and cover fraction files
         if "interceptCapNC" in self.iniItemsLC and "coverFractionNC" in self.iniItemsLC:
-            self.interceptCapNC = vos.getFullPath(
-                self.iniItemsLC["interceptCapNC"], self.inputDir
-            )
-            self.coverFractionNC = vos.getFullPath(
-                self.iniItemsLC["coverFractionNC"], self.inputDir
-            )
+            self.interceptCapNC = self.iniItemsLC["interceptCapNC"]
+            self.coverFractionNC = self.iniItemsLC["coverFractionNC"]
         else:
             logger.warning(
                 f"The netcdf files for interceptCapNC (interception capacity) and/or coverFraction (canopy cover fraction) are NOT defined for the landCover type: {self.name}\n"
@@ -331,9 +325,7 @@ class LandCover:
                         lc_parameters[var] = pcr.cover(lc_parameters[var], 0.0)
             else:
                 # netCDF file
-                landCoverPropertiesNC = vos.getFullPath(
-                    self.iniItemsLC["landCoverMapsNC"], self.inputDir
-                )
+                landCoverPropertiesNC = self.iniItemsLC["landCoverMapsNC"]
                 for var in landCovParams:
                     lc_parameters[var] = pcr.cover(
                         self.reader.read(landCoverPropertiesNC, varName=var),
@@ -407,14 +399,13 @@ class LandCover:
                 # read the parameter from the netCDF file in the ini file
                 ini_option = self.iniItemsLC[f"{var}NC"]
 
-                if ini_option.endswith(vos.netcdf_suffixes):
-                    netcdf_file = vos.getFullPath(ini_option, self.inputDir)
+                if input_type(ini_option) == "netcdf":
                     lc_parameters[var] = pcr.cover(
                         self.reader.read(
-                            netcdf_file,
+                            ini_option,
                             varName=var,
                             dateInput=date_in_string,
-                            useDoy="yearly",
+                            time_index_method="yearly",
                         ),
                         0.0,
                     )
@@ -867,7 +858,7 @@ class LandCover:
                     self.cropCoefficientNC,
                     varName="kc",
                     dateInput=currTimeStep.fulldate,
-                    useDoy="daily_seasonal",
+                    time_index_method="daily_seasonal",
                 ),
                 0.0,
             )
@@ -889,7 +880,7 @@ class LandCover:
                     self.interceptCapNC,
                     varName="interceptCapInput",
                     dateInput=currTimeStep.fulldate,
-                    useDoy="daily_seasonal",
+                    time_index_method="daily_seasonal",
                 ),
                 0.0,
             )
@@ -900,7 +891,7 @@ class LandCover:
                     self.coverFractionNC,
                     varName="coverFractionInput",
                     dateInput=currTimeStep.fulldate,
-                    useDoy="daily_seasonal",
+                    time_index_method="daily_seasonal",
                 ),
                 0.0,
             )

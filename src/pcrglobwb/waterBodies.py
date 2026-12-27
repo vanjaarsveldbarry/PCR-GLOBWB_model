@@ -14,7 +14,6 @@ class WaterBodies:
     ):
 
         self.reader = reader
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         self.iniItems = iniItems
@@ -47,20 +46,19 @@ class WaterBodies:
             # a natural run only uses this date
             self.dateForNaturalCondition = "1900-01-01"
 
-        # files with water body parameters
-        self.useNetCDF = True
-        if iniItems.routingOptions["waterBodyInputNC"] == "None":
-            self.useNetCDF = False
-            self.fracWaterInp = iniItems.routingOptions["fracWaterInp"]
-            self.waterBodyIdsInp = iniItems.routingOptions["waterBodyIds"]
-            self.waterBodyTypInp = iniItems.routingOptions["waterBodyTyp"]
-            self.resMaxCapInp = iniItems.routingOptions["resMaxCapInp"]
-            self.resSfAreaInp = iniItems.routingOptions["resSfAreaInp"]
+        # sources of the water body parameters: one netCDF file, or a series of yearly maps per parameter
+        options = iniItems.routingOptions
+        names = [
+            "fracWaterInp",
+            "waterBodyIds",
+            "waterBodyTyp",
+            "resMaxCapInp",
+            "resSfAreaInp",
+        ]
+        if options["waterBodyInputNC"] != "None":
+            self.parameter_sources = dict.fromkeys(names, options["waterBodyInputNC"])
         else:
-            self.useNetCDF = True
-            self.ncFileInp = vos.getFullPath(
-                iniItems.routingOptions["waterBodyInputNC"], self.inputDir
-            )
+            self.parameter_sources = {name: options[name] for name in names}
 
         # minimum width (m) in the weir formula; TODO: base minWeirWidth on GLWD, GRanD and/or the bankfull discharge formula
         self.minWeirWidth = 10.0
@@ -75,6 +73,19 @@ class WaterBodies:
         if "maxResvrFrac" in iniItems.routingOptions:
             maxResvrFrac = iniItems.routingOptions["maxResvrFrac"]
             self.maxResvrFrac = self.reader.read(maxResvrFrac)
+
+    def read_parameter(self, name, date, map_suffix, default, isNomMap=False):
+        source = self.parameter_sources[name]
+        if source == "None":
+            return default
+        return self.reader.read(
+            source,
+            varName=name,
+            dateInput=date,
+            time_index_method="yearly",
+            map_suffix=map_suffix,
+            isNomMap=isNomMap,
+        )
 
     def getParameterFiles(
         self,
@@ -101,40 +112,29 @@ class WaterBodies:
             date_used = self.dateForNaturalCondition
             year_used = self.dateForNaturalCondition[0:4]
 
+        map_suffix = f"{year_used}.map"
+
         # fraction of surface water bodies (-)
-        self.fracWat = pcr.spatial(pcr.scalar(0.0))
-
-        if self.useNetCDF:
-            self.fracWat = self.reader.read(
-                self.ncFileInp,
-                varName="fracWaterInp",
-                dateInput=date_used,
-                useDoy="yearly",
-            )
-        else:
-            if self.fracWaterInp != "None":
-                self.fracWat = self.reader.read(f"{self.fracWaterInp}{year_used}.map")
-
+        self.fracWat = self.read_parameter(
+            "fracWaterInp",
+            date_used,
+            map_suffix,
+            default=pcr.spatial(pcr.scalar(0.0)),
+        )
         self.fracWat = pcr.cover(self.fracWat, pcr.spatial(pcr.scalar(0.0)))
         self.fracWat = pcr.max(0.0, self.fracWat)
         self.fracWat = pcr.min(1.0, self.fracWat)
 
-        self.waterBodyIds = pcr.spatial(pcr.nominal(0))
         self.waterBodyOut = pcr.spatial(pcr.boolean(0))
         self.waterBodyArea = pcr.spatial(pcr.scalar(0.0))
 
-        if self.useNetCDF:
-            self.waterBodyIds = self.reader.read(
-                self.ncFileInp,
-                varName="waterBodyIds",
-                dateInput=date_used,
-                useDoy="yearly",
-            )
-        else:
-            if self.waterBodyIdsInp != "None":
-                self.waterBodyIds = self.reader.read(
-                    f"{self.waterBodyIdsInp}{year_used}.map", isNomMap=True
-                )
+        self.waterBodyIds = self.read_parameter(
+            "waterBodyIds",
+            date_used,
+            map_suffix,
+            default=pcr.spatial(pcr.nominal(0)),
+            isNomMap=True,
+        )
         self.waterBodyIds = pcr.ifthen(
             pcr.scalar(self.waterBodyIds) > 0.0, pcr.nominal(self.waterBodyIds)
         )
@@ -167,26 +167,16 @@ class WaterBodies:
         )
 
         # reservoir surface area (m2)
-        if self.useNetCDF:
-            resSfArea = (
-                1000.0
-                * 1000.0
-                * self.reader.read(
-                    self.ncFileInp,
-                    varName="resSfAreaInp",
-                    dateInput=date_used,
-                    useDoy="yearly",
-                )
+        resSfArea = (
+            1000.0
+            * 1000.0
+            * self.read_parameter(
+                "resSfAreaInp",
+                date_used,
+                map_suffix,
+                default=pcr.spatial(pcr.scalar(0.0)),
             )
-        else:
-            if self.resSfAreaInp != "None":
-                resSfArea = (
-                    1000.0
-                    * 1000.0
-                    * self.reader.read(f"{self.resSfAreaInp}{year_used}.map")
-                )
-            else:
-                resSfArea = pcr.spatial(pcr.scalar(0.0))
+        )
         resSfArea = pcr.areaaverage(resSfArea, self.waterBodyIds)
         resSfArea = pcr.cover(resSfArea, 0.0)
 
@@ -207,20 +197,13 @@ class WaterBodies:
 
         # water body types: 2 = reservoir (regulated discharge), 1 = lake (weir formula),
         # 0 = neither (e.g. wetland)
-        self.waterBodyTyp = pcr.nominal(0)
-
-        if self.useNetCDF:
-            self.waterBodyTyp = self.reader.read(
-                self.ncFileInp,
-                varName="waterBodyTyp",
-                dateInput=date_used,
-                useDoy="yearly",
-            )
-        else:
-            if self.waterBodyTypInp != "None":
-                self.waterBodyTyp = self.reader.read(
-                    f"{self.waterBodyTypInp}{year_used}.map", isNomMap=True
-                )
+        self.waterBodyTyp = self.read_parameter(
+            "waterBodyTyp",
+            date_used,
+            map_suffix,
+            default=pcr.nominal(0),
+            isNomMap=True,
+        )
 
         # exclude wetlands (type 0) from all lake/reservoir functions
         self.waterBodyTyp = pcr.ifthen(
@@ -247,27 +230,15 @@ class WaterBodies:
         )
 
         # reservoir maximum capacity (m3)
-        self.resMaxCap = pcr.scalar(0.0)
         self.waterBodyCap = pcr.scalar(0.0)
 
-        if self.useNetCDF:
-            self.resMaxCap = (
-                1000.0
-                * 1000.0
-                * self.reader.read(
-                    self.ncFileInp,
-                    varName="resMaxCapInp",
-                    dateInput=date_used,
-                    useDoy="yearly",
-                )
+        self.resMaxCap = (
+            1000.0
+            * 1000.0
+            * self.read_parameter(
+                "resMaxCapInp", date_used, map_suffix, default=pcr.scalar(0.0)
             )
-        else:
-            if self.resMaxCapInp != "None":
-                self.resMaxCap = (
-                    1000.0
-                    * 1000.0
-                    * self.reader.read(f"{self.resMaxCapInp}{year_used}.map")
-                )
+        )
 
         self.resMaxCap = pcr.ifthen(self.resMaxCap > 0.0, self.resMaxCap)
         self.resMaxCap = pcr.areaaverage(self.resMaxCap, self.waterBodyIds)

@@ -1,41 +1,18 @@
 import calendar
 import logging
 import math
-import os
+import re
 
 import numpy as np
 import pcraster as pcr
 
 from pcrglobwb.common import virtualOS as vos
+from pcrglobwb.common.input_reader import input_type
 from pcrglobwb.evaporation import hamonETPFunctions as hamon_et0
 from pcrglobwb.evaporation import ref_pot_et_penman_monteith as penman_monteith
 from pcrglobwb.evaporation import shortwave_radiation as sw_rad
 
 logger = logging.getLogger(__name__)
-
-
-def monthly_file_name(template, year, month):
-    # positional fields cannot say which one is the year, so the order is taken from the file that exists
-    n_fields = template.count("%") - 2 * template.count("%%")
-    if n_fields == 2:
-        orders = [(year, month), (month, year)]
-    elif n_fields == 4:
-        orders = [(year, month, month, year), (month, year, year, month)]
-    else:
-        raise ValueError(
-            f"{template}: a monthly file name needs 2 or 4 fields (year and month), found {n_fields}"
-        )
-    candidates = list(dict.fromkeys(template % order for order in orders))
-    existing = [name for name in candidates if os.path.exists(name)]
-    if not existing:
-        raise FileNotFoundError(
-            f"no monthly file for {year}-{month:02d}; tried: {', '.join(candidates)}"
-        )
-    if len(existing) > 1:
-        raise ValueError(
-            f"ambiguous monthly file for {year}-{month:02d}: {', '.join(existing)}"
-        )
-    return existing[0]
 
 
 class Meteo:
@@ -113,7 +90,6 @@ class Meteo:
     def __init__(self, iniItems, reader, landmask, spinUp):
 
         self.reader = reader
-        self.inputDir = iniItems.globalOptions["inputDir"]
 
         self.landmask = landmask
         if iniItems.globalOptions["landmask"] != "None":
@@ -129,12 +105,8 @@ class Meteo:
             self.ignore_snow = True
 
         # only netCDF input files are supported (since 19 Feb 2014)
-        self.preFileNC = vos.getFullPath(
-            iniItems.meteoOptions["precipitationNC"], self.inputDir
-        )
-        self.tmpFileNC = vos.getFullPath(
-            iniItems.meteoOptions["temperatureNC"], self.inputDir
-        )
+        self.preFileNC = iniItems.meteoOptions["precipitationNC"]
+        self.tmpFileNC = iniItems.meteoOptions["temperatureNC"]
 
         self.refETPotMethod = iniItems.meteoOptions["referenceETPotMethod"]
         logger.info(f"Reference potential evaporation method: {self.refETPotMethod}")
@@ -146,9 +118,7 @@ class Meteo:
             # TODO: make windHeight flexible
 
         if self.refETPotMethod == "Input":
-            self.etpFileNC = vos.getFullPath(
-                iniItems.meteoOptions["refETPotFileNC"], self.inputDir
-            )
+            self.etpFileNC = iniItems.meteoOptions["refETPotFileNC"]
 
         # extra meteo variables needed for the Penman-Monteith method
         self.extra_meteo_var_names = [
@@ -167,6 +137,19 @@ class Meteo:
             "dewpoint_temperature_avg",
             "vapour_pressure",
         ]
+
+        self.extra_meteo_files = {}
+        for name in self.extra_meteo_var_names:
+            value = iniItems.meteoOptions.get(name, "None")
+            if input_type(value) == "netcdf":
+                self.extra_meteo_files[name] = value
+            elif value != "None" and (name, value) != (
+                "down_shortwave_radiation",
+                "Bristow-Campbell",
+            ):
+                raise ValueError(
+                    f"meteoOptions: {name} = {value} must be a netCDF file or None"
+                )
 
         # RvB (13 Jul 2016): conversion constants and factors and variable names for easier use of netCDF
         # climate input files; modified by EHS (20 Aug 2016)
@@ -214,16 +197,14 @@ class Meteo:
 
         self.forcingDownscalingOptions(iniItems)
 
-        # option to use one netCDF file per year
-        self.precipitation_set_per_year = (
-            iniItems.meteoOptions["precipitation_set_per_year"] == "True"
-        )
-        self.temperature_set_per_year = (
-            iniItems.meteoOptions["temperature_set_per_year"] == "True"
-        )
-        self.refETPotFileNC_set_per_year = (
-            iniItems.meteoOptions["refETPotFileNC_set_per_year"] == "True"
-        )
+        # {year} and {month} in the forcing file names are filled in at each time step
+        for option in ("precipitationNC", "temperatureNC", "refETPotFileNC"):
+            file_name = iniItems.meteoOptions.get(option, "None")
+            if re.search(r"%\d*[id]", file_name):
+                raise ValueError(
+                    f"meteoOptions: {option} = {file_name}: use {{year}} and {{month:02d}} "
+                    "instead of % fields"
+                )
 
         # option to downscale meteo with a daily climatological factor
         self.using_daily_factor_for_downscaling = False
@@ -233,21 +214,18 @@ class Meteo:
             == "True"
         ):
             self.using_daily_factor_for_downscaling = True
-            self.precip_downscaling_factor_file = vos.getFullPath(
-                iniItems.meteoDownscalingOptions["precip_downscaling_factor_file"],
-                self.inputDir,
-            )
-            self.precip_drydays_file = vos.getFullPath(
-                iniItems.meteoDownscalingOptions["precip_drydays_file"], self.inputDir
-            )
-            self.temp_downscaling_factor_file = vos.getFullPath(
-                iniItems.meteoDownscalingOptions["temp_downscaling_factor_file"],
-                self.inputDir,
-            )
-            self.evap_downscaling_factor_file = vos.getFullPath(
-                iniItems.meteoDownscalingOptions["evap_downscaling_factor_file"],
-                self.inputDir,
-            )
+            self.precip_downscaling_factor_file = iniItems.meteoDownscalingOptions[
+                "precip_downscaling_factor_file"
+            ]
+            self.precip_drydays_file = iniItems.meteoDownscalingOptions[
+                "precip_drydays_file"
+            ]
+            self.temp_downscaling_factor_file = iniItems.meteoDownscalingOptions[
+                "temp_downscaling_factor_file"
+            ]
+            self.evap_downscaling_factor_file = iniItems.meteoDownscalingOptions[
+                "evap_downscaling_factor_file"
+            ]
 
             # TODO: expand this for T and ET0
         self.iniItems = iniItems
@@ -365,22 +343,18 @@ class Meteo:
             self.anomalyDEM = highResolutionDEM - loweResolutionDEM
 
             # temperature lapse rate (netCDF) file
-            self.temperLapseRateNC = vos.getFullPath(
-                iniItems.meteoDownscalingOptions["temperLapseRateNC"], self.inputDir
-            )
+            self.temperLapseRateNC = iniItems.meteoDownscalingOptions[
+                "temperLapseRateNC"
+            ]
             # TODO: remove this criterion
-            self.temperatCorrelNC = vos.getFullPath(
-                iniItems.meteoDownscalingOptions["temperatCorrelNC"], self.inputDir
-            )
+            self.temperatCorrelNC = iniItems.meteoDownscalingOptions["temperatCorrelNC"]
 
             # precipitation lapse rate (netCDF) file
-            self.precipLapseRateNC = vos.getFullPath(
-                iniItems.meteoDownscalingOptions["precipLapseRateNC"], self.inputDir
-            )
+            self.precipLapseRateNC = iniItems.meteoDownscalingOptions[
+                "precipLapseRateNC"
+            ]
             # TODO: remove this criterion
-            self.precipitCorrelNC = vos.getFullPath(
-                iniItems.meteoDownscalingOptions["precipitCorrelNC"], self.inputDir
-            )
+            self.precipitCorrelNC = iniItems.meteoDownscalingOptions["precipitCorrelNC"]
 
         else:
             logger.info("No forcing downscaling is implemented.")
@@ -556,9 +530,7 @@ class Meteo:
                 )
 
             # down_shortwave_radiation: incoming (downward) shortwave radiation at the surface, e.g. ERA5 ssrd or W5E5 rsds
-            if self.iniItems.meteoOptions["down_shortwave_radiation"].endswith(
-                (".nc", ".nc4", ".nc3")
-            ):
+            if "down_shortwave_radiation" in self.extra_meteo_files:
 
                 logger.info(
                     "Shortwave (solar) radiation is obtained from the input file."
@@ -630,12 +602,7 @@ class Meteo:
             # net_longwave_radiation: net OUTGOING longwave radiation (upward positive, FAO-56 Rnl), i.e. emitted minus
             # downward longwave; ERA5 str (surface net thermal radiation) is downward positive and needs
             # factor_for_net_longwave_radiation = -1; downward longwave alone (ERA5 strd, W5E5 rlds) cannot be used
-            if (
-                "net_longwave_radiation" in self.iniItems.meteoOptions
-                and self.iniItems.meteoOptions["net_longwave_radiation"].endswith(
-                    (".nc", ".nc4", ".nc3")
-                )
-            ):
+            if "net_longwave_radiation" in self.extra_meteo_files:
 
                 logger.info("Longwave radiation is obtained from the input file.")
 
@@ -776,15 +743,17 @@ class Meteo:
             doyStep = currTimeStep.doy
             if calendar.isleap(currTimeStep.year) and doyStep > 59:
                 doyStep = doyStep - 1
-            factor = vos.readDownscalingZarr(
+            factor = self.reader.read(
                 self.precip_downscaling_factor_file,
-                doyStep,
-                useDoy="Yes",
+                dateInput=doyStep,
+                time_index_method="Yes",
+                cover=0.0,
             )
-            drizzle_limit = vos.readDownscalingZarr(
+            drizzle_limit = self.reader.read(
                 self.precip_drydays_file,
-                currTimeStep.month,
-                useDoy="Yes",
+                dateInput=currTimeStep.month,
+                time_index_method="Yes",
+                cover=0.0,
             )
 
             self.precipitation = pcr.ifthenelse(
@@ -796,13 +765,17 @@ class Meteo:
 
         else:
             preSlope = 0.001 * self.reader.read(
-                self.precipLapseRateNC, dateInput=currTimeStep.month, useDoy="Yes"
+                self.precipLapseRateNC,
+                dateInput=currTimeStep.month,
+                time_index_method="Yes",
             )
             preSlope = pcr.cover(preSlope, 0.0)
             preSlope = pcr.max(0.0, preSlope)
 
             preCriteria = self.reader.read(
-                self.precipitCorrelNC, dateInput=currTimeStep.month, useDoy="Yes"
+                self.precipitCorrelNC,
+                dateInput=currTimeStep.month,
+                time_index_method="Yes",
             )
             preSlope = pcr.ifthenelse(
                 preCriteria > minCorrelationCriteria, preSlope, 0.0
@@ -849,21 +822,26 @@ class Meteo:
             doyStep = currTimeStep.doy
             if calendar.isleap(currTimeStep.year) and doyStep > 59:
                 doyStep = doyStep - 1
-            factor = vos.readDownscalingZarr(
+            factor = self.reader.read(
                 self.temp_downscaling_factor_file,
-                doyStep,
-                useDoy="Yes",
+                dateInput=doyStep,
+                time_index_method="Yes",
+                cover=0.0,
             )
             self.temperature = self.temperature + factor
 
         else:
             tmpSlope = 1.000 * self.reader.read(
-                self.temperLapseRateNC, dateInput=currTimeStep.month, useDoy="Yes"
+                self.temperLapseRateNC,
+                dateInput=currTimeStep.month,
+                time_index_method="Yes",
             )
             # must be negative
             tmpSlope = pcr.min(0.0, tmpSlope)
             tmpCriteria = self.reader.read(
-                self.temperatCorrelNC, dateInput=currTimeStep.month, useDoy="Yes"
+                self.temperatCorrelNC,
+                dateInput=currTimeStep.month,
+                time_index_method="Yes",
             )
             tmpSlope = pcr.ifthenelse(
                 tmpCriteria < maxCorrelationCriteria, tmpSlope, 0.0
@@ -895,12 +873,14 @@ class Meteo:
         # TODO: add CorrelationCriteria to the config file
 
         tmpSlope = 1.000 * self.reader.read(
-            self.temperLapseRateNC, dateInput=currTimeStep.month, useDoy="Yes"
+            self.temperLapseRateNC,
+            dateInput=currTimeStep.month,
+            time_index_method="Yes",
         )
         # must be negative
         tmpSlope = pcr.min(0.0, tmpSlope)
         tmpCriteria = self.reader.read(
-            self.temperatCorrelNC, dateInput=currTimeStep.month, useDoy="Yes"
+            self.temperatCorrelNC, dateInput=currTimeStep.month, time_index_method="Yes"
         )
         tmpSlope = pcr.ifthenelse(tmpCriteria < maxCorrelationCriteria, tmpSlope, 0.0)
         tmpSlope = pcr.cover(tmpSlope, 0.0)
@@ -931,10 +911,11 @@ class Meteo:
             doyStep = currTimeStep.doy
             if calendar.isleap(currTimeStep.year) and doyStep > 59:
                 doyStep = doyStep - 1
-            factor = vos.readDownscalingZarr(
+            factor = self.reader.read(
                 self.evap_downscaling_factor_file,
-                doyStep,
-                useDoy="Yes",
+                dateInput=doyStep,
+                time_index_method="Yes",
+                cover=0.0,
             )
             self.referencePotET = self.referencePotET * factor
 
@@ -983,31 +964,20 @@ class Meteo:
                 "time_index_method_for_precipitation_netcdf"
             ]
 
-        netcdf_file_name = self.preFileNC
-
-        if ("precipitation_file_per_month" in self.iniItems.meteoOptions) and (
-            self.iniItems.meteoOptions["precipitation_file_per_month"] == "True"
-        ):
-            netcdf_file_name = monthly_file_name(
-                self.preFileNC, int(currTimeStep.year), int(currTimeStep.month)
-            )
-            method_for_time_index = "daily_per_monthly_file"
-
-        if self.precipitation_set_per_year:
-            netcdf_file_name = self.preFileNC % (
-                int(currTimeStep.year),
-                int(currTimeStep.year),
-            )
+        netcdf_file_name = self.preFileNC.format(
+            year=currTimeStep.year, month=currTimeStep.month
+        )
 
         if (
             self.using_daily_factor_for_downscaling
             and self.downscalePrecipitationOption
         ):
-            self.precipitation = self.reader.read_downscaled_meteo(
+            self.precipitation = self.reader.read(
                 netcdf_file_name,
                 "automatic",
                 str(currTimeStep.fulldate),
-                useDoy=method_for_time_index,
+                time_index_method=method_for_time_index,
+                method="bilinear",
             )
 
         else:
@@ -1015,7 +985,7 @@ class Meteo:
                 netcdf_file_name,
                 varName="automatic",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy=method_for_time_index,
+                time_index_method=method_for_time_index,
             )
 
         # RvB (13 Jul 2016): apply the conversion constant and factor
@@ -1040,28 +1010,17 @@ class Meteo:
                 "time_index_method_for_temperature_netcdf"
             ]
 
-        netcdf_file_name = self.tmpFileNC
-
-        if ("temperature_file_per_month" in self.iniItems.meteoOptions) and (
-            self.iniItems.meteoOptions["temperature_file_per_month"] == "True"
-        ):
-            netcdf_file_name = monthly_file_name(
-                self.tmpFileNC, int(currTimeStep.year), int(currTimeStep.month)
-            )
-            method_for_time_index = "daily_per_monthly_file"
-
-        if self.temperature_set_per_year:
-            netcdf_file_name = self.tmpFileNC % (
-                int(currTimeStep.year),
-                int(currTimeStep.year),
-            )
+        netcdf_file_name = self.tmpFileNC.format(
+            year=currTimeStep.year, month=currTimeStep.month
+        )
 
         if self.using_daily_factor_for_downscaling and self.downscaleTemperatureOption:
-            self.temperature = self.reader.read_downscaled_meteo(
+            self.temperature = self.reader.read(
                 netcdf_file_name,
                 "automatic",
                 str(currTimeStep.fulldate),
-                useDoy=method_for_time_index,
+                time_index_method=method_for_time_index,
+                method="bilinear",
             )
 
         else:
@@ -1069,7 +1028,7 @@ class Meteo:
                 netcdf_file_name,
                 varName="automatic",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy=method_for_time_index,
+                time_index_method=method_for_time_index,
             )
 
         # RvB (13 Jul 2016): apply the conversion constant and factor
@@ -1091,31 +1050,20 @@ class Meteo:
                     "time_index_method_for_ref_pot_et_netcdf"
                 ]
 
-            netcdf_file_name = self.etpFileNC
-
-            if ("refETPotFileNC_file_per_month" in self.iniItems.meteoOptions) and (
-                self.iniItems.meteoOptions["refETPotFileNC_file_per_month"] == "True"
-            ):
-                netcdf_file_name = monthly_file_name(
-                    self.etpFileNC, int(currTimeStep.year), int(currTimeStep.month)
-                )
-                method_for_time_index = "daily_per_monthly_file"
-
-            if self.refETPotFileNC_set_per_year:
-                netcdf_file_name = self.etpFileNC % (
-                    int(currTimeStep.year),
-                    int(currTimeStep.year),
-                )
+            netcdf_file_name = self.etpFileNC.format(
+                year=currTimeStep.year, month=currTimeStep.month
+            )
 
             if (
                 self.using_daily_factor_for_downscaling
                 and self.downscaleReferenceETPotOption
             ):
-                self.referencePotET = self.reader.read_downscaled_meteo(
+                self.referencePotET = self.reader.read(
                     netcdf_file_name,
                     "automatic",
                     str(currTimeStep.fulldate),
-                    useDoy=method_for_time_index,
+                    time_index_method=method_for_time_index,
+                    method="bilinear",
                 )
 
             else:
@@ -1123,7 +1071,7 @@ class Meteo:
                     netcdf_file_name,
                     varName="automatic",
                     dateInput=str(currTimeStep.fulldate),
-                    useDoy=method_for_time_index,
+                    time_index_method=method_for_time_index,
                 )
 
             # RvB (13 Jul 2016): apply the conversion constant and factor
@@ -1134,23 +1082,16 @@ class Meteo:
         # extra meteo variables (needed for the Penman-Monteith method)
         for meteo_var_name in self.extra_meteo_var_names:
             vars(self)[meteo_var_name] = None
-            if (
-                meteo_var_name in self.iniItems.meteoOptions
-                and self.iniItems.meteoOptions[meteo_var_name].endswith(
-                    (".nc", ".nc4", ".nc3")
-                )
-            ):
+            if meteo_var_name in self.extra_meteo_files:
 
                 method_for_time_index = None
                 method_for_time_index = "daily"
-                netcdf_file_name = vos.getFullPath(
-                    self.iniItems.meteoOptions[meteo_var_name], self.inputDir
-                )
+                netcdf_file_name = self.extra_meteo_files[meteo_var_name]
                 vars(self)[meteo_var_name] = self.reader.read(
                     netcdf_file_name,
                     varName="automatic",
                     dateInput=str(currTimeStep.fulldate),
-                    useDoy=method_for_time_index,
+                    time_index_method=method_for_time_index,
                 )
 
                 # apply the conversion factor and constant

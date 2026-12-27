@@ -14,7 +14,6 @@ class LivestockWaterDemand:
         self.reader = reader
         self.iniItems = iniItems
 
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         # file information for livestock water demand (m/day)
@@ -26,11 +25,9 @@ class LivestockWaterDemand:
             logger.info("Livestock water demand is NOT included in the calculation.")
 
         if self.livestockWaterDemandOption:
-            self.livestockWaterDemandFile = vos.getFullPath(
-                inputPath=iniItems.waterDemandOptions["livestockWaterDemandFile"],
-                absolutePath=self.inputDir,
-                completeFileName=False,
-            )
+            self.livestockWaterDemandFile = iniItems.waterDemandOptions[
+                "livestockWaterDemandFile"
+            ]
 
     def update(self, currTimeStep, read_file=True):
 
@@ -44,65 +41,32 @@ class LivestockWaterDemand:
         if currTimeStep.timeStepPCR == 1 or currTimeStep.day == 1:
             if self.livestockWaterDemandOption:
 
-                if self.livestockWaterDemandFile.endswith(vos.netcdf_suffixes):
-                    self.livestockGrossDemand = pcr.max(
-                        0.0,
-                        pcr.cover(
-                            self.reader.read(
-                                self.livestockWaterDemandFile,
-                                varName="livestockGrossDemand",
-                                dateInput=currTimeStep.fulldate,
-                                useDoy="monthly",
-                            ),
-                            0.0,
+                self.livestockGrossDemand = pcr.max(
+                    0.0,
+                    pcr.cover(
+                        self.reader.read(
+                            self.livestockWaterDemandFile,
+                            varName="livestockGrossDemand",
+                            dateInput=currTimeStep.fulldate,
+                            time_index_method="monthly",
+                            map_suffix=f"w{currTimeStep.year}.0{currTimeStep.month:02d}",
                         ),
-                    )
-
-                    self.livestockNettoDemand = pcr.max(
                         0.0,
-                        pcr.cover(
-                            self.reader.read(
-                                self.livestockWaterDemandFile,
-                                varName="livestockNettoDemand",
-                                dateInput=currTimeStep.fulldate,
-                                useDoy="monthly",
-                            ),
-                            0.0,
+                    ),
+                )
+                self.livestockNettoDemand = pcr.max(
+                    0.0,
+                    pcr.cover(
+                        self.reader.read(
+                            self.livestockWaterDemandFile,
+                            varName="livestockNettoDemand",
+                            dateInput=currTimeStep.fulldate,
+                            time_index_method="monthly",
+                            map_suffix=f"n{currTimeStep.year}.0{currTimeStep.month:02d}",
                         ),
-                    )
-
-                else:
-                    string_month = f"{currTimeStep.month:02d}"
-
-                    grossFileName = (
-                        self.livestockWaterDemandFile
-                        + "w"
-                        + str(currTimeStep.year)
-                        + ".0"
-                        + string_month
-                    )
-                    self.livestockGrossDemand = pcr.max(
                         0.0,
-                        pcr.cover(
-                            self.reader.read(grossFileName),
-                            0.0,
-                        ),
-                    )
-
-                    nettoFileName = (
-                        self.livestockWaterDemandFile
-                        + "n"
-                        + str(currTimeStep.year)
-                        + ".0"
-                        + string_month
-                    )
-                    self.livestockNettoDemand = pcr.max(
-                        0.0,
-                        pcr.cover(
-                            self.reader.read(nettoFileName),
-                            0.0,
-                        ),
-                    )
+                    ),
+                )
             else:
                 self.livestockGrossDemand = pcr.spatial(pcr.scalar(0.0))
                 self.livestockNettoDemand = pcr.spatial(pcr.scalar(0.0))

@@ -93,7 +93,6 @@ class LandSurface:
     def __init__(self, iniItems, reader, landmask, initialState=None):
 
         self.reader = reader
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         self.iniItems = iniItems
@@ -495,11 +494,9 @@ class LandSurface:
             self.dynamicIrrigationArea = True
 
         if self.dynamicIrrigationArea:
-            self.dynamicIrrigationAreaFile = vos.getFullPath(
-                iniItems.landSurfaceOptions["historicalIrrigationArea"],
-                self.inputDir,
-                False,
-            )
+            self.dynamicIrrigationAreaFile = iniItems.landSurfaceOptions[
+                "historicalIrrigationArea"
+            ]
 
     def scaleNaturalLandCoverFractions(self):
         """rescales natural land cover fractions (make sure the total = 1)"""
@@ -679,38 +676,13 @@ class LandSurface:
         if currTimeStep.timeStepPCR > 1:
             FRACWAT = pcr.cover(routing.WaterBodies.fracWat, 0.0)
         else:
-            if routing.includeWaterBodies:
-                if routing.WaterBodies.useNetCDF:
-                    routing.WaterBodies.fracWat = self.reader.read(
-                        routing.WaterBodies.ncFileInp,
-                        varName="fracWaterInp",
-                        dateInput=currTimeStep.fulldate,
-                        useDoy="yearly",
-                    )
-                else:
-                    if routing.WaterBodies.fracWaterInp != "None":
-                        routing.WaterBodies.fracWat = self.reader.read(
-                            routing.WaterBodies.fracWaterInp
-                            + str(currTimeStep.year)
-                            + ".map"
-                        )
-                    else:
-                        routing.WaterBodies.fracWat = pcr.spatial(pcr.scalar(0.0))
-            else:
-                if routing.WaterBodies.useNetCDF:
-                    routing.WaterBodies.fracWat = self.reader.read(
-                        routing.WaterBodies.ncFileInp,
-                        varName="fracWaterInp",
-                        dateInput=currTimeStep.fulldate,
-                        useDoy="yearly",
-                    )
-                else:
-                    if routing.WaterBodies.fracWaterInp != "None":
-                        routing.WaterBodies.fracWat = self.reader.read(
-                            routing.WaterBodies.fracWaterInp
-                        )
-                    else:
-                        routing.WaterBodies.fracWat = pcr.spatial(pcr.scalar(0.0))
+            # without water bodies, fracWaterInp is the name of a single map
+            routing.WaterBodies.fracWat = routing.WaterBodies.read_parameter(
+                "fracWaterInp",
+                currTimeStep.fulldate,
+                f"{currTimeStep.year}.map" if routing.includeWaterBodies else "",
+                default=pcr.spatial(pcr.scalar(0.0)),
+            )
             # note: FRACWAT is used here (possibly a small bug fix relative to the GMD paper version)
             FRACWAT = pcr.cover(routing.WaterBodies.fracWat, 0.0)
         FRACWAT = pcr.cover(FRACWAT, 0.0)
@@ -891,30 +863,17 @@ class LandSurface:
 
         yearInString = str(yearInInteger)
 
-        if self.dynamicIrrigationAreaFile.endswith((".nc4", ".nc")):
-            fulldateInString = f"{yearInString}-01-01"
-            # (m2; the input file is in hectare)
-            self.irrigationArea = 10000.0 * pcr.cover(
-                self.reader.read(
-                    self.dynamicIrrigationAreaFile,
-                    varName="irrigationArea",
-                    dateInput=fulldateInString,
-                    useDoy="yearly",
-                ),
-                0.0,
-            )
-        else:
-            irrigation_pcraster_file = (
-                f"{self.dynamicIrrigationAreaFile}{yearInString}.map"
-            )
-            logger.debug(
-                f"reading irrigation area map from : {irrigation_pcraster_file}"
-            )
-            # (m2; the input file is in hectare)
-            self.irrigationArea = 10000.0 * pcr.cover(
-                self.reader.read(irrigation_pcraster_file),
-                0.0,
-            )
+        # (m2; the input file is in hectare)
+        self.irrigationArea = 10000.0 * pcr.cover(
+            self.reader.read(
+                self.dynamicIrrigationAreaFile,
+                varName="irrigationArea",
+                dateInput=f"{yearInString}-01-01",
+                time_index_method="yearly",
+                map_suffix=f"{yearInString}.map",
+            ),
+            0.0,
+        )
 
         # TODO: convert the input file from hectare to percentage, to avoid errors when 30 arcmin input
         # is used for a 5 arcmin model

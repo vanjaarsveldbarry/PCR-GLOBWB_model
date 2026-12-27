@@ -1,9 +1,9 @@
 import logging
-import os
 
 import pcraster as pcr
 
 from pcrglobwb.common import virtualOS as vos
+from pcrglobwb.common.input_reader import input_type
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +22,6 @@ class IrrigationWaterDemand:
         self.reader = reader
         self.iniItems = iniItems
 
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         self.iniItemsIrrLC = iniItems.__getattribute__(
@@ -58,34 +57,25 @@ class IrrigationWaterDemand:
         if self.ini_items_for_irrigation_efficiency is None:
             logger.info("'irrigationEfficiency' is not defined, we set this to 1.0")
             self.ini_items_for_irrigation_efficiency = "1.0"
+        if self.ini_items_for_irrigation_efficiency == "None":
+            raise ValueError(
+                f"irrigationEfficiency of {self.name} must be a number or a file, not None"
+            )
 
         # needed in updateLC
         self.includeIrrigation = True
 
     def get_irrigation_efficiency(self, currTimeStep):
         # irrigation efficiency map (%); TODO: use a time series of efficiency (historical technological development)
-        # PCRaster map
-        if self.ini_items_for_irrigation_efficiency.endswith(".map"):
-            self.irrigationEfficiency = self.reader.read(
-                self.ini_items_for_irrigation_efficiency
-            )
-        # netCDF file
-        elif "nc" in os.path.splitext(self.ini_items_for_irrigation_efficiency)[1]:
-            ncFileIn = vos.getFullPath(
-                self.ini_items_for_irrigation_efficiency, self.inputDir
-            )
-            has_time = self.reader.has_variable(ncFileIn, "time")
-            if not has_time:
-                logger.info(f"{ncFileIn}: no time dimension, using constant values")
-            self.irrigationEfficiency = self.reader.read(
-                ncFileIn,
-                varName="automatic",
-                dateInput=currTimeStep if has_time else None,
-                useDoy="yearly",
-            )
-        else:
-            # constant value
-            self.irrigationEfficiency = float(self.ini_items_for_irrigation_efficiency)
+        value = self.ini_items_for_irrigation_efficiency
+        has_time = input_type(value) == "netcdf" and self.reader.has_variable(
+            value, "time"
+        )
+        self.irrigationEfficiency = self.reader.read(
+            value,
+            dateInput=currTimeStep if has_time else None,
+            time_index_method="yearly",
+        )
 
         extrapolate = True
         if (

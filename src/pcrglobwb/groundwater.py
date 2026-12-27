@@ -51,7 +51,6 @@ class Groundwater:
     def __init__(self, iniItems, reader, landmask, spinUp):
 
         self.reader = reader
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         self.iniItems = iniItems
@@ -102,11 +101,9 @@ class Groundwater:
                     "Limit for annual regional groundwater abstraction is used."
                 )
                 self.limitRegionalAnnualGroundwaterAbstraction = True
-                self.pumpingCapacityNC = vos.getFullPath(
-                    iniItems.waterManagementOptions["pumpingCapacityNC"],
-                    self.inputDir,
-                    False,
-                )
+                self.pumpingCapacityNC = iniItems.waterManagementOptions[
+                    "pumpingCapacityNC"
+                ]
             else:
                 logger.warning(
                     "NO LIMIT for regional groundwater (annual) pumping. It may result too high groundwater abstraction."
@@ -114,14 +111,7 @@ class Groundwater:
                 self.limitRegionalAnnualGroundwaterAbstraction = False
 
         # netCDF file with the groundwater properties
-        if iniItems.groundwaterOptions["groundwaterPropertiesNC"] != "None":
-            groundwaterPropertiesNC = vos.getFullPath(
-                iniItems.groundwaterOptions["groundwaterPropertiesNC"], self.inputDir
-            )
-        else:
-            groundwaterPropertiesNC = iniItems.groundwaterOptions[
-                "groundwaterPropertiesNC"
-            ]
+        groundwaterPropertiesNC = iniItems.groundwaterOptions["groundwaterPropertiesNC"]
 
         # aquifer specific yield (-)
         if (
@@ -186,9 +176,7 @@ class Groundwater:
                     iniItems.landSurfaceOptions["slopeLength"]
                 )
             else:
-                topoPropertiesNC = vos.getFullPath(
-                    iniItems.landSurfaceOptions["topographyNC"], self.inputDir
-                )
+                topoPropertiesNC = iniItems.landSurfaceOptions["topographyNC"]
                 aquiferWidth = self.reader.read(topoPropertiesNC, varName="slopeLength")
             # fill missing aquiferWidth with its maximum value
             aquiferWidth = pcr.ifthen(

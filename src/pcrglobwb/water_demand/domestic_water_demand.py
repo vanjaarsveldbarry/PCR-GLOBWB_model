@@ -14,7 +14,6 @@ class DomesticWaterDemand:
         self.reader = reader
         self.iniItems = iniItems
 
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         # file information for domestic water demand (m/day)
@@ -26,11 +25,9 @@ class DomesticWaterDemand:
             logger.info("Domestic water demand is NOT included in the calculation.")
 
         if self.domesticWaterDemandOption:
-            self.domesticWaterDemandFile = vos.getFullPath(
-                inputPath=iniItems.waterDemandOptions["domesticWaterDemandFile"],
-                absolutePath=self.inputDir,
-                completeFileName=False,
-            )
+            self.domesticWaterDemandFile = iniItems.waterDemandOptions[
+                "domesticWaterDemandFile"
+            ]
 
     def update(self, currTimeStep, read_file=True):
 
@@ -45,65 +42,32 @@ class DomesticWaterDemand:
         if currTimeStep.timeStepPCR == 1 or currTimeStep.day == 1:
             if self.domesticWaterDemandOption:
 
-                if self.domesticWaterDemandFile.endswith(vos.netcdf_suffixes):
-                    self.domesticGrossDemand = pcr.max(
-                        0.0,
-                        pcr.cover(
-                            self.reader.read(
-                                self.domesticWaterDemandFile,
-                                varName="domesticGrossDemand",
-                                dateInput=currTimeStep.fulldate,
-                                useDoy="monthly",
-                            ),
-                            0.0,
+                self.domesticGrossDemand = pcr.max(
+                    0.0,
+                    pcr.cover(
+                        self.reader.read(
+                            self.domesticWaterDemandFile,
+                            varName="domesticGrossDemand",
+                            dateInput=currTimeStep.fulldate,
+                            time_index_method="monthly",
+                            map_suffix=f"w{currTimeStep.year}.0{currTimeStep.month:02d}",
                         ),
-                    )
-
-                    self.domesticNettoDemand = pcr.max(
                         0.0,
-                        pcr.cover(
-                            self.reader.read(
-                                self.domesticWaterDemandFile,
-                                varName="domesticNettoDemand",
-                                dateInput=currTimeStep.fulldate,
-                                useDoy="monthly",
-                            ),
-                            0.0,
+                    ),
+                )
+                self.domesticNettoDemand = pcr.max(
+                    0.0,
+                    pcr.cover(
+                        self.reader.read(
+                            self.domesticWaterDemandFile,
+                            varName="domesticNettoDemand",
+                            dateInput=currTimeStep.fulldate,
+                            time_index_method="monthly",
+                            map_suffix=f"n{currTimeStep.year}.0{currTimeStep.month:02d}",
                         ),
-                    )
-
-                else:
-                    string_month = f"{currTimeStep.month:02d}"
-
-                    grossFileName = (
-                        self.domesticWaterDemandFile
-                        + "w"
-                        + str(currTimeStep.year)
-                        + ".0"
-                        + string_month
-                    )
-                    self.domesticGrossDemand = pcr.max(
                         0.0,
-                        pcr.cover(
-                            self.reader.read(grossFileName),
-                            0.0,
-                        ),
-                    )
-
-                    nettoFileName = (
-                        self.domesticWaterDemandFile
-                        + "n"
-                        + str(currTimeStep.year)
-                        + ".0"
-                        + string_month
-                    )
-                    self.domesticNettoDemand = pcr.max(
-                        0.0,
-                        pcr.cover(
-                            self.reader.read(nettoFileName),
-                            0.0,
-                        ),
-                    )
+                    ),
+                )
             else:
                 self.domesticGrossDemand = pcr.spatial(pcr.scalar(0.0))
                 self.domesticNettoDemand = pcr.spatial(pcr.scalar(0.0))

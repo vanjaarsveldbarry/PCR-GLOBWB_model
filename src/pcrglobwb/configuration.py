@@ -143,7 +143,6 @@ class Configuration:
 
     def set_output_paths(self):
         outputDir = self.globalOptions["outputDir"]
-        self.tmpDir = vos.getFullPath("tmp/", outputDir)
         self.outNCDir = vos.getFullPath("netcdf/", outputDir)
         self.scriptDir = vos.getFullPath("scripts/", outputDir)
         self.logFileDir = vos.getFullPath("log/", outputDir)
@@ -186,14 +185,6 @@ class Configuration:
                 'No historicalIrrigationArea in landSurfaceOptions; using "None"'
             )
             self.landSurfaceOptions["historicalIrrigationArea"] = "None"
-
-        # options to read a different forcing file for each year
-        if "precipitation_set_per_year" not in self.meteoOptions:
-            self.meteoOptions["precipitation_set_per_year"] = "False"
-        if "temperature_set_per_year" not in self.meteoOptions:
-            self.meteoOptions["temperature_set_per_year"] = "False"
-        if "refETPotFileNC_set_per_year" not in self.meteoOptions:
-            self.meteoOptions["refETPotFileNC_set_per_year"] = "False"
 
         # ignoring this option would wipe the output the user meant to append to
         if self.reportingOptions.get("is_sub_run") == "True":

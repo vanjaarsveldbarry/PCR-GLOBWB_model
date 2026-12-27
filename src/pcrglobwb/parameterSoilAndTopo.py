@@ -8,7 +8,6 @@ class SoilAndTopoParameters:
     def __init__(self, iniItems, reader, landmask):
 
         self.reader = reader
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         # number of soil layers (excluding groundwater)
@@ -36,9 +35,7 @@ class SoilAndTopoParameters:
                 if var != "slopeLength":
                     vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
         else:
-            topoPropertiesNC = vos.getFullPath(
-                optionDict["topographyNC"], self.inputDir
-            )
+            topoPropertiesNC = optionDict["topographyNC"]
             for var in topoParams:
                 vars(self)[var] = self.reader.read(topoPropertiesNC, varName=var)
                 if var != "slopeLength":
@@ -124,9 +121,7 @@ class SoilAndTopoParameters:
                 vars(self)[var] = pcr.cover(vars(self)[var], 0.0)
 
         else:
-            soilPropertiesNC = vos.getFullPath(
-                optionDict["soilPropertiesNC"], self.inputDir
-            )
+            soilPropertiesNC = optionDict["soilPropertiesNC"]
             for var in soilParameters:
                 vars(self)[var] = self.reader.read(soilPropertiesNC, varName=var)
 
@@ -220,9 +215,7 @@ class SoilAndTopoParameters:
                 vars(self)[temp] = pcr.cover(vars(self)[temp], 0.0)
 
         else:
-            soilPropertiesNC = vos.getFullPath(
-                optionDict["soilPropertiesNC"], self.inputDir
-            )
+            soilPropertiesNC = optionDict["soilPropertiesNC"]
             for var in soilStorages:
                 temp = f"{var}Inp"
                 vars(self)[temp] = self.reader.read(soilPropertiesNC, varName=var)

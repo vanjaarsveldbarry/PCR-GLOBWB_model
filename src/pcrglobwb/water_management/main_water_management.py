@@ -14,7 +14,6 @@ class WaterManagement:
         self.reader = reader
         self.iniItems = iniItems
 
-        self.inputDir = iniItems.globalOptions["inputDir"]
         self.landmask = landmask
 
         # groundwater abstraction options: if limitAbstraction, only renewable groundwater is used
@@ -35,11 +34,9 @@ class WaterManagement:
         if iniItems.waterManagementOptions["pumpingCapacityNC"] != "None":
             logger.info("Limit for annual regional groundwater abstraction is used.")
             self.limitRegionalAnnualGroundwaterAbstraction = True
-            self.pumpingCapacityNC = vos.getFullPath(
-                iniItems.waterManagementOptions["pumpingCapacityNC"],
-                self.inputDir,
-                False,
-            )
+            self.pumpingCapacityNC = iniItems.waterManagementOptions[
+                "pumpingCapacityNC"
+            ]
         else:
             logger.warning(
                 "NO LIMIT for regional groundwater (annual) pumping. It may result too high groundwater abstraction."
@@ -75,9 +72,9 @@ class WaterManagement:
         ]:
             logger.info("Monthly desalination water use is included.")
             self.includeDesalination = True
-            self.desalinationWaterFile = vos.getFullPath(
-                iniItems.waterManagementOptions["desalinationWater"], self.inputDir
-            )
+            self.desalinationWaterFile = iniItems.waterManagementOptions[
+                "desalinationWater"
+            ]
         else:
             logger.info("Monthly desalination water is NOT included.")
 
@@ -718,7 +715,7 @@ class WaterManagement:
                             self.desalinationWaterFile,
                             varName="automatic",
                             dateInput=currTimeStep.fulldate,
-                            useDoy="monthly",
+                            time_index_method="monthly",
                         ),
                         0.0,
                     ),
@@ -1025,7 +1022,7 @@ class WaterManagement:
                     groundwater.pumpingCapacityNC,
                     varName="region_ids",
                     dateInput=currTimeStep.fulldate,
-                    useDoy="yearly",
+                    time_index_method="yearly",
                 )
 
                 other_ids = (
@@ -1047,7 +1044,7 @@ class WaterManagement:
                             groundwater.pumpingCapacityNC,
                             varName="regional_pumping_limit",
                             dateInput=currTimeStep.fulldate,
-                            useDoy="yearly",
+                            time_index_method="yearly",
                         ),
                         0.0,
                     ),

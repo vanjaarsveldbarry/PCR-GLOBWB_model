@@ -119,7 +119,6 @@ def main():
 
     os.makedirs(configuration.globalOptions["outputDir"], exist_ok=True)
     for path in (
-        configuration.tmpDir,
         configuration.outNCDir,
         configuration.scriptDir,
         configuration.logFileDir,
@@ -153,7 +152,10 @@ def main():
 
     spin_up = SpinUp(configuration)
     # one reader for the whole run, so input files stay open across spin-up years
-    reader = InputReader(configuration.globalOptions["inputDir"], configuration.tmpDir)
+    reader = InputReader(
+        configuration.globalOptions["inputDir"],
+        configuration.globalOptions["cloneMap"],
+    )
 
     # spin-up
     noSpinUps = int(configuration.globalOptions["maxSpinUpsInYears"])

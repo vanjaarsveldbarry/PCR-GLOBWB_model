@@ -129,8 +129,6 @@ class Routing:
         self.reader = reader
         self.lddMap = lddMap
 
-        self.inputDir = iniItems.globalOptions["inputDir"]
-
         # option to activate the water balance check
         self.debugWaterBalance = True
         if iniItems.routingOptions["debugWaterBalance"] == "False":
@@ -177,7 +175,7 @@ class Routing:
         self.cellArea = self.reader.read(iniItems.routingOptions["cellAreaMap"])
 
         # model resolution (arc-degree)
-        self.cellSizeInArcDeg = vos.getCloneAttributes()["cellsize"]
+        self.cellSizeInArcDeg = self.reader.clone["cellsize"]
 
         # maximum number of time steps for long-term average flows (default: 5 years = 1825 days)
         self.maxTimestepsToAvgDischargeLong = 1825.0
@@ -266,9 +264,7 @@ class Routing:
         if iniItems.routingOptions["cropCoefficientWaterNC"] == "None":
             self.no_zero_crop_water_coefficient = False
         else:
-            self.fileCropKC = vos.getFullPath(
-                iniItems.routingOptions["cropCoefficientWaterNC"], self.inputDir
-            )
+            self.fileCropKC = iniItems.routingOptions["cropCoefficientWaterNC"]
 
         # Courant number criterion for numerical stability in the kinematic wave methods
         self.courantNumber = 0.50
@@ -403,9 +399,7 @@ class Routing:
         if "WWtPlantsNC" in iniItems.routingOptions:
             self.WWtPlants = True
             # wastewater pathways and removal efficiencies (treatment: tertiary, secondary, primary; collected but untreated; basic sanitation; open defecation; direct)
-            self.WWtPlantsNC = vos.getFullPath(
-                iniItems.routingOptions["WWtPlantsNC"], self.inputDir
-            )
+            self.WWtPlantsNC = iniItems.routingOptions["WWtPlantsNC"]
 
         if self.quality:
 
@@ -449,12 +443,11 @@ class Routing:
 
             if iniItems.meteoOptions["sunhoursTable"] != "Default":
                 # convert cloud cover to sunshine hours (Doornkamp & Pruitt)
-                self.sunFracTBL = vos.getFullPath(
-                    iniItems.meteoOptions["sunhoursTable"], self.inputDir
-                )
+                self.sunFracTBL = iniItems.meteoOptions["sunhoursTable"]
             else:
-                self.sunFracTBL = vos.getFullPath(
-                    "sunhoursfrac.tbl", os.path.abspath(os.path.dirname(__file__))
+                # TODO: remove defualt is no longer presnet in the code base
+                self.sunFracTBL = os.path.join(
+                    os.path.abspath(os.path.dirname(__file__)), "sunhoursfrac.tbl"
                 )
                 # sunshine fraction table
                 logger.info(
@@ -462,37 +455,21 @@ class Routing:
                 )
 
             # paths to additional meteorological variables
-            self.cloudFileNC = vos.getFullPath(
-                iniItems.meteoOptions["cloudcoverNC"], self.inputDir
-            )
-            self.radFileNC = vos.getFullPath(
-                iniItems.meteoOptions["radiationNC"], self.inputDir
-            )
-            self.vapFileNC = vos.getFullPath(
-                iniItems.meteoOptions["vaporNC"], self.inputDir
-            )
-            self.annualTFileNC = vos.getFullPath(
-                iniItems.meteoOptions["annualAvgTNC"], self.inputDir
-            )
+            self.cloudFileNC = iniItems.meteoOptions["cloudcoverNC"]
+            self.radFileNC = iniItems.meteoOptions["radiationNC"]
+            self.vapFileNC = iniItems.meteoOptions["vaporNC"]
+            self.annualTFileNC = iniItems.meteoOptions["annualAvgTNC"]
 
             # paths to power plant data
-            self.TlmaxNC = vos.getFullPath(
-                iniItems.routingOptions["TlmaxNC"], self.inputDir
-            )
-            self.powerplants_fwNC = vos.getFullPath(
-                iniItems.routingOptions["powerplants_fwNC"], self.inputDir
-            )
-            self.powerplants_fwfixedNC = vos.getFullPath(
-                iniItems.routingOptions["powerplants_fwfixedNC"], self.inputDir
-            )
-            self.powerplants_swNC = vos.getFullPath(
-                iniItems.routingOptions["powerplants_swNC"], self.inputDir
-            )
+            self.TlmaxNC = iniItems.routingOptions["TlmaxNC"]
+            self.powerplants_fwNC = iniItems.routingOptions["powerplants_fwNC"]
+            self.powerplants_fwfixedNC = iniItems.routingOptions[
+                "powerplants_fwfixedNC"
+            ]
+            self.powerplants_swNC = iniItems.routingOptions["powerplants_swNC"]
 
             # salinity: background TDS concentration (mg/L)
-            self.backgroundSalinityNC = vos.getFullPath(
-                iniItems.routingOptions["backgroundSalinity"], self.inputDir
-            )
+            self.backgroundSalinityNC = iniItems.routingOptions["backgroundSalinity"]
             # (mg/L)
             self.backgroundSalinity = self.reader.read(
                 self.backgroundSalinityNC, varName="bgTDS"
@@ -504,9 +481,7 @@ class Routing:
             self.watertempcorrection_BOD = pcr.scalar(1.047)
 
             # dissolved oxygen: elevation data
-            self.elevation_path = vos.getFullPath(
-                iniItems.landSurfaceOptions["topographyNC"], self.inputDir
-            )
+            self.elevation_path = iniItems.landSurfaceOptions["topographyNC"]
             self.elevation = self.reader.read(
                 self.elevation_path, varName="dem_average"
             )
@@ -535,15 +510,9 @@ class Routing:
                 logger.info("DynQual running in offline configuration")
 
                 # baseflow, interflow and direct runoff, required for offline DynQual runs
-                self.baseflowNC = vos.getFullPath(
-                    iniItems.routingOptions["baseflowNC"], self.inputDir
-                )
-                self.interflowNC = vos.getFullPath(
-                    iniItems.routingOptions["interflowNC"], self.inputDir
-                )
-                self.directRunoffNC = vos.getFullPath(
-                    iniItems.routingOptions["directRunoffNC"], self.inputDir
-                )
+                self.baseflowNC = iniItems.routingOptions["baseflowNC"]
+                self.interflowNC = iniItems.routingOptions["interflowNC"]
+                self.directRunoffNC = iniItems.routingOptions["directRunoffNC"]
 
                 if iniItems.routingOptions["calculateLoads"] == "True":
                     logger.info(
@@ -582,13 +551,9 @@ class Routing:
 
                 # pollutant loading input data: domestic, gridded annual population at 5 arcmin (Lange & Geiger, 2020)
 
-                self.PopulationNC = vos.getFullPath(
-                    iniItems.routingOptions["PopulationNC"], self.inputDir
-                )
+                self.PopulationNC = iniItems.routingOptions["PopulationNC"]
                 # average (regional) excretion rates
-                self.Dom_ExcrLoadNC = vos.getFullPath(
-                    iniItems.routingOptions["Dom_ExcrLoadNC"], self.inputDir
-                )
+                self.Dom_ExcrLoadNC = iniItems.routingOptions["Dom_ExcrLoadNC"]
                 # (g/capita/day)
                 self.DomTDS_ExcrLoad = self.reader.read(
                     self.Dom_ExcrLoadNC, varName="Dom_Fixed_TDSload"
@@ -603,9 +568,7 @@ class Routing:
                 )
 
                 # manufacturing: average (regional) effluent concentrations
-                self.Man_EfflConcNC = vos.getFullPath(
-                    iniItems.routingOptions["Man_EfflConcNC"], self.inputDir
-                )
+                self.Man_EfflConcNC = iniItems.routingOptions["Man_EfflConcNC"]
                 # (mg/L, i.e. g/m3)
                 self.ManTDS_EfflConc = self.reader.read(
                     self.Man_EfflConcNC, varName="Man_Fixed_TDSload"
@@ -620,13 +583,9 @@ class Routing:
                 )
 
                 # urban surface runoff: urban fraction, from 0 (no urban) to 1 (all urban)
-                self.UrbanFractionNC = vos.getFullPath(
-                    iniItems.routingOptions["UrbanFractionNC"], self.inputDir
-                )
+                self.UrbanFractionNC = iniItems.routingOptions["UrbanFractionNC"]
                 # average (regional) effluent concentrations
-                self.USR_EfflConcNC = vos.getFullPath(
-                    iniItems.routingOptions["USR_EfflConcNC"], self.inputDir
-                )
+                self.USR_EfflConcNC = iniItems.routingOptions["USR_EfflConcNC"]
                 # (mg/L, i.e. g/m3)
                 self.USRTDS_EfflConc = self.reader.read(
                     self.USR_EfflConcNC, varName="USR_Fixed_TDSload"
@@ -641,13 +600,9 @@ class Routing:
                 )
 
                 # livestock: gridded populations, 2010, 5 arcmin (Gilbert et al., 2018)
-                self.LivPopulationNC = vos.getFullPath(
-                    iniItems.routingOptions["LivPopulationNC"], self.inputDir
-                )
+                self.LivPopulationNC = iniItems.routingOptions["LivPopulationNC"]
                 # average (regional) excretion rates
-                self.Liv_ExcrLoadNC = vos.getFullPath(
-                    iniItems.routingOptions["Liv_ExcrLoadNC"], self.inputDir
-                )
+                self.Liv_ExcrLoadNC = iniItems.routingOptions["Liv_ExcrLoadNC"]
                 # (g/stock/day)
                 self.Bufallo_BODload = self.reader.read(
                     self.Liv_ExcrLoadNC, varName="bufallo_BODload"
@@ -714,9 +669,7 @@ class Routing:
                 )
 
                 # irrigation: soil concentration averaged over the topsoil and subsoil
-                self.Irr_EfflConcNC = vos.getFullPath(
-                    iniItems.routingOptions["Irr_EfflConcNC"], self.inputDir
-                )
+                self.Irr_EfflConcNC = iniItems.routingOptions["Irr_EfflConcNC"]
                 # (mg/L)
                 self.IrrTDS_EfflConc = self.reader.read(
                     self.Irr_EfflConcNC, varName="soil_TDS"
@@ -724,15 +677,9 @@ class Routing:
 
             else:
                 # paths to (non-natural) TDS, BOD and FC loading inputs
-                self.TDSloadNC = vos.getFullPath(
-                    iniItems.routingOptions["TDSloadNC"], self.inputDir
-                )
-                self.BODloadNC = vos.getFullPath(
-                    iniItems.routingOptions["BODloadNC"], self.inputDir
-                )
-                self.FCloadNC = vos.getFullPath(
-                    iniItems.routingOptions["FCloadNC"], self.inputDir
-                )
+                self.TDSloadNC = iniItems.routingOptions["TDSloadNC"]
+                self.BODloadNC = iniItems.routingOptions["BODloadNC"]
+                self.FCloadNC = iniItems.routingOptions["FCloadNC"]
 
         else:
             self.calculateLoads = False
@@ -1135,10 +1082,7 @@ class Routing:
 
         if relativeElevationFileNC is None:
 
-            relZFileName = vos.getFullPath(
-                iniItems.routingOptions["relativeElevationFiles"],
-                iniItems.globalOptions["inputDir"],
-            )
+            relZFileName = iniItems.routingOptions["relativeElevationFiles"]
 
             # fractions of flooded areas (-)
             areaFractions = list(
@@ -1808,7 +1752,7 @@ class Routing:
                 self.fileCropKC,
                 varName="kc",
                 dateInput=currTimeStep.fulldate,
-                useDoy="month",
+                time_index_method="month",
             )
             self.waterKC = pcr.ifthen(self.landmask, pcr.cover(waterKC, 0.0))
             self.waterKC = pcr.max(self.minCropWaterKC, self.waterKC)
@@ -1934,7 +1878,7 @@ class Routing:
                 self.WWtPlantsNC,
                 varName="plant_id",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy="yearly",
+                time_index_method="yearly",
             )
             self.WWt_plantID = pcr.nominal(self.WWt_plantID)
 
@@ -1943,7 +1887,7 @@ class Routing:
                 self.WWtPlantsNC,
                 varName="zone_id",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy="yearly",
+                time_index_method="yearly",
             )
             self.WWt_zoneID = pcr.nominal(self.WWt_zoneID)
 
@@ -2006,11 +1950,8 @@ class Routing:
                 upstream_discharge_input_file = self.upstream_discharge_input_files[
                     i_ups_file
                 ]
-                self.upstream_discharge = vos.readUpstreamDischarge(
-                    upstream_discharge_input_file,
-                    "automatic",
-                    str(currTimeStep.fulldate),
-                    useDoy=None,
+                self.upstream_discharge = self.reader.read_upstream_discharge(
+                    upstream_discharge_input_file, str(currTimeStep.fulldate)
                 )
                 total_upstream_discharge = total_upstream_discharge + pcr.cover(
                     self.upstream_discharge, 0.0
@@ -2962,7 +2903,7 @@ class Routing:
                 self.cloudFileNC,
                 varName="cld",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy="monthly",
+                time_index_method="monthly",
                 specificFillValue=-999.0,
             ) / pcr.scalar(100)
 
@@ -2970,7 +2911,7 @@ class Routing:
                 self.vapFileNC,
                 varName="vap",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy="monthly",
+                time_index_method="monthly",
                 specificFillValue=-999.0,
             )
 
@@ -2978,7 +2919,7 @@ class Routing:
                 self.annualTFileNC,
                 varName="tas",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy="yearly",
+                time_index_method="yearly",
                 specificFillValue=-999.0,
             ) + pcr.scalar(273.15)
 
@@ -2986,7 +2927,7 @@ class Routing:
             self.radFileNC,
             varName="rsds",
             dateInput=str(currTimeStep.fulldate),
-            useDoy="daily",
+            time_index_method="daily",
             specificFillValue=-999.0,
         )
 
@@ -2995,8 +2936,9 @@ class Routing:
         self.atmosEmis = pcr.scalar(1.0)
         cld1 = pcr.roundoff(10 * self.cloudCover + 0.5)
         cld0 = cld1 - 1
-        sun0 = pcr.lookupscalar(self.sunFracTBL, cld0)
-        deltaSun = (pcr.lookupscalar(self.sunFracTBL, cld1) - sun0) / (cld1 - cld0)
+        sun0 = self.reader.read(self.sunFracTBL, tbl_keys=cld0)
+        sun1 = self.reader.read(self.sunFracTBL, tbl_keys=cld1)
+        deltaSun = (sun1 - sun0) / (cld1 - cld0)
         sunFrac = sun0 + (10 * self.cloudCover - cld0) * deltaSun
         radFrac = self.radCon + self.radSlope * sunFrac
         self.rsw = radFrac * self.radiation
@@ -3102,7 +3044,7 @@ class Routing:
                 self.WWtPlantsNC,
                 varName="WW_ct",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy="yearly",
+                time_index_method="yearly",
             )
 
             # country-level fraction of uncollected wastewater with basic sanitation
@@ -3110,7 +3052,7 @@ class Routing:
                 self.WWtPlantsNC,
                 varName="WW_bs",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy="yearly",
+                time_index_method="yearly",
             )
 
             # country-level fraction of uncollected wastewater that is open defecation
@@ -3118,7 +3060,7 @@ class Routing:
                 self.WWtPlantsNC,
                 varName="WW_od",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy="yearly",
+                time_index_method="yearly",
             )
 
             # fraction of TDS removed at each wastewater treatment plant
@@ -3126,7 +3068,7 @@ class Routing:
                 self.WWtPlantsNC,
                 varName="TDS_removal",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy="yearly",
+                time_index_method="yearly",
             )
 
             # fraction of BOD removed at each wastewater treatment plant
@@ -3134,7 +3076,7 @@ class Routing:
                 self.WWtPlantsNC,
                 varName="BOD_removal",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy="yearly",
+                time_index_method="yearly",
             )
 
             # fraction of FC removed at each wastewater treatment plant
@@ -3142,7 +3084,7 @@ class Routing:
                 self.WWtPlantsNC,
                 varName="FC_removal",
                 dateInput=str(currTimeStep.fulldate),
-                useDoy="yearly",
+                time_index_method="yearly",
             )
 
     def calculatePollutantLoadings(self, currTimeStep, landSurface, groundwater):

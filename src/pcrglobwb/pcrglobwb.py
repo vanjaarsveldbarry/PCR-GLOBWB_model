@@ -15,13 +15,6 @@ class PCRGlobWB:
         self._configuration = configuration
         self._modelTime = currTimeStep
 
-        vos.set_clone(
-            vos.getFullPath(
-                configuration.globalOptions["cloneMap"],
-                configuration.globalOptions["inputDir"],
-            )
-        )
-
         self.lddMap = self.reader.read(
             configuration.routingOptions["lddMap"], isLddMap=True
         )

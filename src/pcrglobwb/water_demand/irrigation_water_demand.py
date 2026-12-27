@@ -3,7 +3,7 @@ import logging
 import pcraster as pcr
 
 from pcrglobwb.common import virtualOS as vos
-from pcrglobwb.common.input_reader import input_type
+from pcrglobwb.common.input import input_type
 
 logger = logging.getLogger(__name__)
 

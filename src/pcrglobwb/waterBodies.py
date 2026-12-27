@@ -20,7 +20,7 @@ class WaterBodies:
 
         if lddMap is None:
             self.lddMap = self.reader.read(
-                iniItems.routingOptions["lddMap"], isLddMap=True
+                iniItems.routingOptions["lddMap"], valuescale="ldd"
             )
             self.lddMap = pcr.lddrepair(pcr.ldd(self.lddMap))
             self.lddMap = pcr.lddrepair(self.lddMap)
@@ -74,7 +74,7 @@ class WaterBodies:
             maxResvrFrac = iniItems.routingOptions["maxResvrFrac"]
             self.maxResvrFrac = self.reader.read(maxResvrFrac)
 
-    def read_parameter(self, name, date, map_suffix, default, isNomMap=False):
+    def read_parameter(self, name, date, map_suffix, default, valuescale=None):
         source = self.parameter_sources[name]
         if source == "None":
             return default
@@ -84,7 +84,7 @@ class WaterBodies:
             dateInput=date,
             time_index_method="yearly",
             map_suffix=map_suffix,
-            isNomMap=isNomMap,
+            valuescale=valuescale,
         )
 
     def getParameterFiles(
@@ -133,7 +133,7 @@ class WaterBodies:
             date_used,
             map_suffix,
             default=pcr.spatial(pcr.nominal(0)),
-            isNomMap=True,
+            valuescale="nominal",
         )
         self.waterBodyIds = pcr.ifthen(
             pcr.scalar(self.waterBodyIds) > 0.0, pcr.nominal(self.waterBodyIds)
@@ -202,7 +202,7 @@ class WaterBodies:
             date_used,
             map_suffix,
             default=pcr.nominal(0),
-            isNomMap=True,
+            valuescale="nominal",
         )
 
         # exclude wetlands (type 0) from all lake/reservoir functions

@@ -16,7 +16,7 @@ class PCRGlobWB:
         self._modelTime = currTimeStep
 
         self.lddMap = self.reader.read(
-            configuration.routingOptions["lddMap"], isLddMap=True
+            configuration.routingOptions["lddMap"], valuescale="ldd"
         )
         # make sure the ldd map is correct and of type ldd
         self.lddMap = pcr.lddrepair(pcr.ldd(self.lddMap))

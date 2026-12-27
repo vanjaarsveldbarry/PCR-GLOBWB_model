@@ -154,7 +154,9 @@ class Routing:
         elif iniItems.waterDemandOptions["includeManufactureWaterDemand"] == "True":
             self.includeSectors["manufacture"] = True
 
-        self.lddMap = self.reader.read(iniItems.routingOptions["lddMap"], isLddMap=True)
+        self.lddMap = self.reader.read(
+            iniItems.routingOptions["lddMap"], valuescale="ldd"
+        )
         self.lddMap = pcr.lddrepair(pcr.ldd(self.lddMap))
         self.lddMap = pcr.lddrepair(self.lddMap)
 
@@ -175,7 +177,7 @@ class Routing:
         self.cellArea = self.reader.read(iniItems.routingOptions["cellAreaMap"])
 
         # model resolution (arc-degree)
-        self.cellSizeInArcDeg = self.reader.clone["cellsize"]
+        self.cellSizeInArcDeg = self.reader.clone.cellsize
 
         # maximum number of time steps for long-term average flows (default: 5 years = 1825 days)
         self.maxTimestepsToAvgDischargeLong = 1825.0
@@ -1752,7 +1754,7 @@ class Routing:
                 self.fileCropKC,
                 varName="kc",
                 dateInput=currTimeStep.fulldate,
-                time_index_method="month",
+                time_index_method="climatology",
             )
             self.waterKC = pcr.ifthen(self.landmask, pcr.cover(waterKC, 0.0))
             self.waterKC = pcr.max(self.minCropWaterKC, self.waterKC)
@@ -2936,8 +2938,8 @@ class Routing:
         self.atmosEmis = pcr.scalar(1.0)
         cld1 = pcr.roundoff(10 * self.cloudCover + 0.5)
         cld0 = cld1 - 1
-        sun0 = self.reader.read(self.sunFracTBL, tbl_keys=cld0)
-        sun1 = self.reader.read(self.sunFracTBL, tbl_keys=cld1)
+        sun0 = self.reader.lookup(self.sunFracTBL, cld0)
+        sun1 = self.reader.lookup(self.sunFracTBL, cld1)
         deltaSun = (sun1 - sun0) / (cld1 - cld0)
         sunFrac = sun0 + (10 * self.cloudCover - cld0) * deltaSun
         radFrac = self.radCon + self.radSlope * sunFrac

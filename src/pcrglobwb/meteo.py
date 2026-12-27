@@ -7,7 +7,7 @@ import numpy as np
 import pcraster as pcr
 
 from pcrglobwb.common import virtualOS as vos
-from pcrglobwb.common.input_reader import input_type
+from pcrglobwb.common.input import input_type
 from pcrglobwb.evaporation import hamonETPFunctions as hamon_et0
 from pcrglobwb.evaporation import ref_pot_et_penman_monteith as penman_monteith
 from pcrglobwb.evaporation import shortwave_radiation as sw_rad
@@ -141,12 +141,14 @@ class Meteo:
         self.extra_meteo_files = {}
         for name in self.extra_meteo_var_names:
             value = iniItems.meteoOptions.get(name, "None")
-            if input_type(value) == "netcdf":
-                self.extra_meteo_files[name] = value
-            elif value != "None" and (name, value) != (
+            if value == "None" or (name, value) == (
                 "down_shortwave_radiation",
                 "Bristow-Campbell",
             ):
+                continue
+            if input_type(value) == "netcdf":
+                self.extra_meteo_files[name] = value
+            else:
                 raise ValueError(
                     f"meteoOptions: {name} = {value} must be a netCDF file or None"
                 )
@@ -332,7 +334,8 @@ class Meteo:
             highResolutionDEM = pcr.cover(highResolutionDEM, 0.0)
             highResolutionDEM = pcr.max(highResolutionDEM, 0.0)
             self.meteoDownscaleIds = self.reader.read(
-                iniItems.meteoDownscalingOptions["meteoDownscaleIds"], isNomMap=True
+                iniItems.meteoDownscalingOptions["meteoDownscaleIds"],
+                valuescale="nominal",
             )
             self.cellArea = self.reader.read(iniItems.routingOptions["cellAreaMap"])
             loweResolutionDEM = pcr.areatotal(
@@ -740,19 +743,16 @@ class Meteo:
         # TODO: add CorrelationCriteria to the config file
         if read_factor_from_file:
 
-            doyStep = currTimeStep.doy
-            if calendar.isleap(currTimeStep.year) and doyStep > 59:
-                doyStep = doyStep - 1
             factor = self.reader.read(
                 self.precip_downscaling_factor_file,
-                dateInput=doyStep,
-                time_index_method="Yes",
+                dateInput=currTimeStep.fulldate,
+                time_index_method="climatology",
                 cover=0.0,
             )
             drizzle_limit = self.reader.read(
                 self.precip_drydays_file,
-                dateInput=currTimeStep.month,
-                time_index_method="Yes",
+                dateInput=currTimeStep.fulldate,
+                time_index_method="climatology",
                 cover=0.0,
             )
 
@@ -766,16 +766,16 @@ class Meteo:
         else:
             preSlope = 0.001 * self.reader.read(
                 self.precipLapseRateNC,
-                dateInput=currTimeStep.month,
-                time_index_method="Yes",
+                dateInput=currTimeStep.fulldate,
+                time_index_method="climatology",
             )
             preSlope = pcr.cover(preSlope, 0.0)
             preSlope = pcr.max(0.0, preSlope)
 
             preCriteria = self.reader.read(
                 self.precipitCorrelNC,
-                dateInput=currTimeStep.month,
-                time_index_method="Yes",
+                dateInput=currTimeStep.fulldate,
+                time_index_method="climatology",
             )
             preSlope = pcr.ifthenelse(
                 preCriteria > minCorrelationCriteria, preSlope, 0.0
@@ -819,13 +819,10 @@ class Meteo:
 
         # TODO: add CorrelationCriteria to the config file
         if read_factor_from_file:
-            doyStep = currTimeStep.doy
-            if calendar.isleap(currTimeStep.year) and doyStep > 59:
-                doyStep = doyStep - 1
             factor = self.reader.read(
                 self.temp_downscaling_factor_file,
-                dateInput=doyStep,
-                time_index_method="Yes",
+                dateInput=currTimeStep.fulldate,
+                time_index_method="climatology",
                 cover=0.0,
             )
             self.temperature = self.temperature + factor
@@ -833,15 +830,15 @@ class Meteo:
         else:
             tmpSlope = 1.000 * self.reader.read(
                 self.temperLapseRateNC,
-                dateInput=currTimeStep.month,
-                time_index_method="Yes",
+                dateInput=currTimeStep.fulldate,
+                time_index_method="climatology",
             )
             # must be negative
             tmpSlope = pcr.min(0.0, tmpSlope)
             tmpCriteria = self.reader.read(
                 self.temperatCorrelNC,
-                dateInput=currTimeStep.month,
-                time_index_method="Yes",
+                dateInput=currTimeStep.fulldate,
+                time_index_method="climatology",
             )
             tmpSlope = pcr.ifthenelse(
                 tmpCriteria < maxCorrelationCriteria, tmpSlope, 0.0
@@ -874,13 +871,15 @@ class Meteo:
 
         tmpSlope = 1.000 * self.reader.read(
             self.temperLapseRateNC,
-            dateInput=currTimeStep.month,
-            time_index_method="Yes",
+            dateInput=currTimeStep.fulldate,
+            time_index_method="climatology",
         )
         # must be negative
         tmpSlope = pcr.min(0.0, tmpSlope)
         tmpCriteria = self.reader.read(
-            self.temperatCorrelNC, dateInput=currTimeStep.month, time_index_method="Yes"
+            self.temperatCorrelNC,
+            dateInput=currTimeStep.fulldate,
+            time_index_method="climatology",
         )
         tmpSlope = pcr.ifthenelse(tmpCriteria < maxCorrelationCriteria, tmpSlope, 0.0)
         tmpSlope = pcr.cover(tmpSlope, 0.0)
@@ -908,13 +907,10 @@ class Meteo:
         min_limit=0.001,
     ):
         if read_factor_from_file:
-            doyStep = currTimeStep.doy
-            if calendar.isleap(currTimeStep.year) and doyStep > 59:
-                doyStep = doyStep - 1
             factor = self.reader.read(
                 self.evap_downscaling_factor_file,
-                dateInput=doyStep,
-                time_index_method="Yes",
+                dateInput=currTimeStep.fulldate,
+                time_index_method="climatology",
                 cover=0.0,
             )
             self.referencePotET = self.referencePotET * factor

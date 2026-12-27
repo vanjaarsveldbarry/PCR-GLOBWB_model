@@ -312,7 +312,7 @@ class WaterManagement:
             )
 
     def get_allocation_zone(self, zonal_map_file_name):
-        allocSegments = self.reader.read(zonal_map_file_name, isNomMap=True)
+        allocSegments = self.reader.read(zonal_map_file_name, valuescale="nominal")
         allocSegments = pcr.ifthen(self.landmask, allocSegments)
         allocSegments = pcr.clump(allocSegments)
 

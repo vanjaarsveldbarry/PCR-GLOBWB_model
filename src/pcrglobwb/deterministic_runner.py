@@ -11,7 +11,7 @@ from pcraster.framework import DynamicFramework, DynamicModel
 
 from pcrglobwb.common import disclaimer
 from pcrglobwb.common.currTimeStep import ModelTime
-from pcrglobwb.common.input_reader import InputReader
+from pcrglobwb.common.input import InputReader
 from pcrglobwb.configuration import Configuration
 from pcrglobwb.ncConverter import close_open_files
 from pcrglobwb.pcrglobwb import PCRGlobWB

@@ -61,7 +61,7 @@ class Groundwater(object):
 
         return result
 
-    def __init__(self, iniItems,landmask,spinUp):
+    def __init__(self, iniItems,landmask,spinUp,initial_condition_is_required = True):
         object.__init__(self)
 
         self.cloneMap = iniItems.cloneMap
@@ -234,6 +234,23 @@ class Groundwater(object):
 
 
         #####################################################################################################################################################
+        # surface water bed thickness (m) and resistance (day), needed only for MODFLOW (see groundwater_MODFLOW.py)
+        if self.useMODFLOW:
+            maximumRiverBedConductivity = 0.1    # unit: m/day
+            self.riverBedThickness      = 0.1    # unit: m
+            minimumBedResistance        = 1.0    # unit: day
+            if 'maximumRiverBedConductivity' in list(iniItems.groundwaterOptions.keys()):
+                maximumRiverBedConductivity = float(iniItems.groundwaterOptions['maximumRiverBedConductivity'])
+            if 'riverBedThickness' in list(iniItems.groundwaterOptions.keys()):
+                self.riverBedThickness = float(iniItems.groundwaterOptions['riverBedThickness'])
+            if 'minimumBedResistance' in list(iniItems.groundwaterOptions.keys()):
+                minimumBedResistance = float(iniItems.groundwaterOptions['minimumBedResistance'])
+            self.riverBedConductivity = pcr.min(maximumRiverBedConductivity, self.riverBedConductivity)
+            self.bed_resistance       = pcr.max(minimumBedResistance, self.riverBedThickness / self.riverBedConductivity)
+        #####################################################################################################################################################
+
+
+        #####################################################################################################################################################
         # total groundwater thickness (unit: m)
         # - For PCR-GLOBWB, the estimate of total groundwater thickness is needed to estimate for the following purpose:
         #   - to estimate fossil groundwater capacity (this is needed only for runs without MODFLOW)
@@ -402,7 +419,8 @@ class Groundwater(object):
 
 
         # get the initial conditions
-        self.getICs(iniItems,spinUp)
+        # - not needed if this object is only used to provide the aquifer properties to MODFLOW (see groundwater_MODFLOW.py)
+        if initial_condition_is_required: self.getICs(iniItems,spinUp)
 
         # initiate old style reporting (this is useful for debugging)
         self.initiate_old_style_groundwater_reporting(iniItems)

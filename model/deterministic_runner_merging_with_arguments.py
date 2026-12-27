@@ -54,8 +54,14 @@ import disclaimer
 
 class DeterministicRunner(DynamicModel):
 
-    def __init__(self, configuration, modelTime, system_argument = None):
+    def __init__(self, configuration, modelTime, system_argument = None, initialState = None, spinUpRun = False):
         DynamicModel.__init__(self)
+
+        # groundwater heads from the previous spin-up year (only for runs with modflow)
+        self.initialState = initialState
+        
+        # for a spin-up year, only the maps needed by modflow are merged
+        self.spinUpRun = spinUpRun
 
         self.number_of_clones   = configuration.globalMergingAndModflowOptions['number_of_clones']
         self.cellsize_in_arcsec = configuration.globalMergingAndModflowOptions['cellsize_in_arcsec']       
@@ -105,7 +111,7 @@ class DeterministicRunner(DynamicModel):
         
         # get or prepare the initial condition for groundwater head 
         if self.configuration.online_coupling_between_pcrglobwb_and_modflow:
-            self.model.get_initial_heads()
+            self.model.get_initial_heads(self.initialState)
 
     def dynamic(self):
 
@@ -128,7 +134,7 @@ class DeterministicRunner(DynamicModel):
             # merging netcdf files at daily resolution
             start_date = '%04i-%02i-01' %(self.modelTime.year, self.modelTime.month)             # TODO: Make it flexible for a run starting not on the 1st January.
             end_date   = self.modelTime.fulldate
-            self.merging_netcdf_files("outDailyTotNC", start_date, end_date)
+            if self.spinUpRun == False: self.merging_netcdf_files("outDailyTotNC", start_date, end_date)
             
             # for runs with modflow
             if self.configuration.online_coupling_between_pcrglobwb_and_modflow:
@@ -136,9 +142,15 @@ class DeterministicRunner(DynamicModel):
                 # merging pcraster maps that are needed for MODFLOW calculation
                 msg = "Merging pcraster map files that are needed for the MODFLOW calculation."
                 logger.info(msg)
-                cmd = 'python3 '+ self.configuration.path_of_this_module + "/merge_pcraster_maps.py " + str(self.modelTime.fulldate) + " " +\
-                                                                                                        str(self.configuration.main_output_directory)+"/ maps 8 "+\
-                                                                                                        str("Global")
+                cmd = 'python3 '+ self.configuration.path_of_this_module + "/merge_pcraster_maps_general.py " + str(self.modelTime.fulldate) + " " +\
+                    str(self.configuration.main_output_directory)+"/ maps 8 "+\
+                    str(self.number_of_clones  ) + " "  +\
+                    str("defined")               + " "  +\
+                    str(self.cellsize_in_arcsec) + " "  +\
+                    str(self.xmin              ) + " "  +\
+                    str(self.ymin              ) + " "  +\
+                    str(self.xmax              ) + " "  +\
+                    str(self.ymax              ) + " "
                 vos.cmd_line(cmd, using_subprocess = False)
 
                 # cleaning up unmerged files (not tested yet)
@@ -157,7 +169,7 @@ class DeterministicRunner(DynamicModel):
 
 
         # merging initial conditions (pcraster maps) of PCR-GLOBWB
-        if self.modelTime.isLastDayOfYear():
+        if self.modelTime.isLastDayOfYear() and self.spinUpRun == False:
 
         # ~ # - for Ulysses we have to do it on every month
         # ~ if self.modelTime.isLastDayOfMonth():
@@ -205,7 +217,7 @@ class DeterministicRunner(DynamicModel):
 
 
         # monthly and annual merging
-        if self.modelTime.isLastDayOfYear():
+        if self.modelTime.isLastDayOfYear() and self.spinUpRun == False:
 
             # merging netcdf files at monthly resolutions
             start_date = '%04i-01-31' %(self.modelTime.year)                  # TODO: Make it flexible for a run starting not on the 1st January.
@@ -228,7 +240,7 @@ class DeterministicRunner(DynamicModel):
 
             outputDirectory = str(self.configuration.main_output_directory) + "/global/maps/"
             if os.path.exists(outputDirectory) == False: os.makedirs(outputDirectory) 
-            filename = outputDirectory + "/merged_files_for_" + str(self.modelTime.fulldate)+"_are_ready.txt"
+            filename = outputDirectory + "/merged_files_for_" + str(self.modelTime.fulldate_for_status_files)+"_are_ready.txt"
             if os.path.exists(filename): os.remove(filename)
             open(filename, "w").close()    
 
@@ -307,7 +319,7 @@ class DeterministicRunner(DynamicModel):
         clone_areas = ['M%07d'%i for i in range(1, int(self.number_of_clones) + 1, 1)]
         
         for clone_area in clone_areas:
-            status_file = str(self.configuration.main_output_directory) + "/" +str(clone_area) + "/maps/pcrglobwb_files_for_" + str(self.modelTime.fulldate) + "_are_ready.txt"
+            status_file = str(self.configuration.main_output_directory) + "/" +str(clone_area) + "/maps/pcrglobwb_files_for_" + str(self.modelTime.fulldate_for_status_files) + "_are_ready.txt"
             msg = 'Waiting for the file: '+status_file
             if self.count_check == 1: logger.info(msg)
             if self.count_check < 7:
@@ -341,6 +353,13 @@ def modify_ini_file(original_ini_file,
     msg = "The output folder 'outputDir' is set based on the system argument (-mod): " + main_output_dir
     print(msg)
     
+    # optional system argument for replacing inputDir (-mid)
+    if "-mid" in system_argument:
+        main_input_dir = system_argument[system_argument.index("-mid") + 1]
+        file_ini_content = file_ini_content.replace("MAIN_INPUT_DIR", main_input_dir)
+        msg = "The input folder 'inputDir' is set based on the system argument (-mid): " + main_input_dir
+        print(msg)
+
     # optional system arguments for modifying startTime (-sd) and endTime (-ed)
     if "-sd" in system_argument:
         starting_date = system_argument[system_argument.index("-sd") + 1]
@@ -441,11 +460,48 @@ def main():
     # timeStep info: year, month, day, doy, hour, etc
     currTimeStep = ModelTime() 
     
+    # spinning-up (only for runs with modflow, simultaneously with the spin-up of the PCR-GLOBWB clones)
+    initial_state = None
+    noSpinUps = 0
+    if configuration.online_coupling_between_pcrglobwb_and_modflow:
+        noSpinUps = int(configuration.globalOptions['maxSpinUpsInYears'])
+    
+    for spinUpRun in range(1, noSpinUps + 1):
+
+        currTimeStep.getStartEndTimeStepsForSpinUp(configuration.globalOptions['startTime'], spinUpRun, noSpinUps)
+        logger.info('Spin-Up Run No. '+str(spinUpRun))
+        deterministic_runner = DeterministicRunner(configuration, currTimeStep, initialState = initial_state, spinUpRun = True)
+        
+        dynamic_framework = DynamicFramework(deterministic_runner,currTimeStep.nrOfTimeSteps)
+        dynamic_framework.setQuiet(True)
+        dynamic_framework.run()
+        
+        # report how much the groundwater heads still change from one spin-up year to the next
+        previous_state = initial_state
+        initial_state  = deterministic_runner.model.getState()
+        if previous_state != None:
+            number_of_cells = vos.getMapTotal(pcr.ifthen(deterministic_runner.model.landmask, pcr.spatial(pcr.scalar(1.0))))
+            for var_name in sorted(initial_state['groundwater'].keys()):
+                head_change = pcr.ifthen(deterministic_runner.model.landmask, \
+                                         pcr.abs(initial_state['groundwater'][var_name] - previous_state['groundwater'][var_name]))
+                logger.info('Mean absolute change of %s = %.4f m ; SpinUp No. %i of %i' \
+                            %(var_name, vos.getMapTotal(head_change) / number_of_cells, spinUpRun, noSpinUps))
+        
+        # keep the netcdf files of the latest spin-up year (as done for the PCR-GLOBWB clones)
+        if configuration.globalOptions.get('spinUpOutputDir', "None") not in ["None", "False"]:
+            spin_up_directory = configuration.outNCDir + "/spin-up/"
+            if os.path.exists(spin_up_directory): shutil.rmtree(spin_up_directory)
+            os.makedirs(spin_up_directory)
+            for filename in glob.glob(os.path.join(configuration.outNCDir, '*.nc')): shutil.move(filename, spin_up_directory)
+        
+        # release the memory before the next modflow model is made
+        del deterministic_runner, dynamic_framework
+
     # Running the deterministic_runner
     currTimeStep.getStartEndTimeSteps(configuration.globalOptions['startTime'],
                                       configuration.globalOptions['endTime'])
     logger.info('Model run starts.')
-    deterministic_runner = DeterministicRunner(configuration, currTimeStep)
+    deterministic_runner = DeterministicRunner(configuration, currTimeStep, initialState = initial_state)
     
     dynamic_framework = DynamicFramework(deterministic_runner,currTimeStep.nrOfTimeSteps)
     dynamic_framework.setQuiet(True)

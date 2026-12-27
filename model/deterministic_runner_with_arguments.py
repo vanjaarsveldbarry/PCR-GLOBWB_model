@@ -28,6 +28,7 @@ import shutil
 import datetime
 
 import pcraster as pcr
+import virtualOS as vos
 from pcraster.framework import DynamicModel
 from pcraster.framework import DynamicFramework
 
@@ -343,7 +344,7 @@ class DeterministicRunner(DynamicModel):
 
     def check_modflow_status(self):
 
-        status_file = str(self.configuration.main_output_directory) + "/modflow/transient/maps/modflow_files_for_" + str(self.modelTime.fulldate) + "_are_ready.txt"
+        status_file = str(self.configuration.main_output_directory) + "/modflow/transient/maps/modflow_files_for_" + str(self.modelTime.fulldate_for_status_files) + "_are_ready.txt"
         msg = 'Waiting for the file: ' + status_file
         if self.count_check == 1: logger.info(msg)
         if self.count_check < 7:
@@ -356,7 +357,7 @@ class DeterministicRunner(DynamicModel):
 
     def check_merging_status(self):
 
-        status_file = str(self.configuration.main_output_directory) + "/global/maps/merged_files_for_"    + str(self.modelTime.fulldate) + "_are_ready.txt"
+        status_file = str(self.configuration.main_output_directory) + "/global/maps/merged_files_for_"    + str(self.modelTime.fulldate_for_status_files) + "_are_ready.txt"
         msg = 'Waiting for the file: ' + status_file
         if self.count_check == 1: logger.info(msg)
         if self.count_check < 7:
@@ -366,6 +367,20 @@ class DeterministicRunner(DynamicModel):
         if status == False: return status	
         if status: self.count_check = 0            
         return status
+
+    def get_state_for_next_run(self):
+
+        state = self.model.getState()
+
+        # for a run with modflow, the results of the last month are normally read on the first day of the next month,
+        # hence they are not yet in the state, while the next (spin-up) run starts from the state only 
+        if self.configuration.online_coupling_between_pcrglobwb_and_modflow:
+            directory = str(self.configuration.main_output_directory) + "/modflow/transient/maps/"
+            for var_name in ['relativeGroundwaterHead', 'storGroundwater', 'baseflow']:
+                filename = directory + var_name + "_" + str(self.modelTime.fulldate) + ".map"
+                state['groundwater'][var_name] = vos.readPCRmapClone(filename, self.configuration.cloneMap, self.configuration.tmpDir)
+
+        return state
  
  
 def modify_ini_file(original_ini_file,
@@ -615,7 +630,10 @@ def main():
             
             has_converged = spin_up.checkConvergence(all_state_begin, all_state_end, spinUpRun, deterministic_runner.model.routing.cellArea)
             
-            initial_state = deterministic_runner.model.getState()
+            # for a run with modflow, all clones and modflow must do the same number of spin-up years
+            if configuration.online_coupling_between_pcrglobwb_and_modflow: has_converged = False
+            
+            initial_state = deterministic_runner.get_state_for_next_run()
             
         # TODO: for a parallel run call merging when the spinUp is done and isolate the states in a separate directory/folder
 

@@ -129,6 +129,13 @@ class ModelTime(object):
     def fulldate(self):
         return self._fulldate
 
+    @property
+    def fulldate_for_status_files(self):
+        # spin-up years repeat the same dates, so the "are_ready" files must also indicate the spin-up number
+        # (otherwise, the files of the previous spin-up year would be mistaken for the ones of the current year)
+        if self.spinUpStatus: return str(self.fulldate) + "_spin-up_" + str(self._noSpinUp)
+        return str(self.fulldate)
+
     def update(self,timeStepPCR):
         self._timeStepPCR = timeStepPCR
         self._currTime = self._startTime + datetime.timedelta(days=1 * (timeStepPCR - 1))

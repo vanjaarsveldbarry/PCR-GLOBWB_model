@@ -162,9 +162,10 @@ class PCRGlobWB(object):
             
             self.variables = {}
             
-            self.variables['monthly_discharge_cubic_meter_per_second'] = pcr.ifthen(self.routing.landmask, pcr.max(0.0, self.routing.disChanWaterBody))
-            self.variables['groundwater_recharge_meter_per_day'] = pcr.ifthen(self.routing.landmask, self.landSurface.gwRecharge)
-            self.variables['groundwater_abstraction_meter_per_day'] = pcr.ifthen(self.routing.landmask, self.landSurface.totalGroundwaterAbstraction)
+            # start from zero, as the values of the first day are added below
+            self.variables['monthly_discharge_cubic_meter_per_second'] = pcr.ifthen(self.routing.landmask, pcr.spatial(pcr.scalar(0.0)))
+            self.variables['groundwater_recharge_meter_per_day'] = pcr.ifthen(self.routing.landmask, pcr.spatial(pcr.scalar(0.0)))
+            self.variables['groundwater_abstraction_meter_per_day'] = pcr.ifthen(self.routing.landmask, pcr.spatial(pcr.scalar(0.0)))
         
         self.variables['monthly_discharge_cubic_meter_per_second'] += pcr.ifthen(self.routing.landmask, pcr.max(0.0, self.routing.disChanWaterBody))
         self.variables['groundwater_recharge_meter_per_day'] += pcr.ifthen(self.routing.landmask, self.landSurface.gwRecharge)
@@ -500,9 +501,10 @@ class PCRGlobWB(object):
         if self._modelTime.isLastDayOfMonth():
             # make an empty file to indicate that the calculation for this month has done
             # - this is only needed for runs with merging and modflow processes
-            # - for a spinUpRun, merging will be skipped
-            if self.spinUpRun is not None and self.spinUpRun == False:
-                filename = self._configuration.mapsDir + "/pcrglobwb_files_for_" + str(self._modelTime.fulldate)+"_are_ready.txt"
+            # - for a spinUpRun, merging will be skipped, except for the maps needed by MODFLOW (online coupling)
+            if self.spinUpRun is not None and\
+              (self.spinUpRun == False or self._configuration.online_coupling_between_pcrglobwb_and_modflow):
+                filename = self._configuration.mapsDir + "/pcrglobwb_files_for_" + str(self._modelTime.fulldate_for_status_files)+"_are_ready.txt"
                 if os.path.exists(filename): os.remove(filename)
                 open(filename, "w").close()    
 

@@ -104,7 +104,7 @@ def netcdf2PCRobjCloneWithoutTime(ncFile, varName,\
     while iter_try < max_num_of_tries:
         try:     
             return singleTryNetcdf2PCRobjCloneWithoutTime(ncFile, varName,\
-                                                          cloneMapFileName, LatitudeLongitude, specificFillValue)
+                                                          cloneMapFileName, LatitudeLongitude, specificFillValue, absolutePath)
             iter_try = max_num_of_tries + 100
         except:     
             iter_try = iter_try + 1
@@ -113,7 +113,7 @@ def netcdf2PCRobjCloneWithoutTime(ncFile, varName,\
     if iter_try >= max_num_of_tries:
         logger.error("CANNOT READ file: " + str(ncFile))
         return singleTryNetcdf2PCRobjCloneWithoutTime(ncFile, varName,\
-                                                      cloneMapFileName, LatitudeLongitude, specificFillValue)
+                                                      cloneMapFileName, LatitudeLongitude, specificFillValue, absolutePath)
 
 def singleTryNetcdf2PCRobjCloneWithoutTime(ncFile, varName,\
                                            cloneMapFileName  = None,\

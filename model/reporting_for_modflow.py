@@ -315,6 +315,9 @@ class Reporting(object):
         #   for this variable, positive values indicates flow leaving aquifer (following PCR-GLOBWB assumption, opposite direction from MODFLOW) 
         self.baseflow = pcr.scalar(-1.0) * (totalBaseflowVolumeRate/self._model.modflow.cellAreaMap)
 
+        # groundwater storage that is accessible for abstraction (unit: m), as passed to PCR-GLOBWB
+        self.storGroundwater = pcr.ifthen(self._model.landmask, self._model.modflow.storGroundwater)
+
         # groundwater flow between cells (unit: m3/day), following the MODFLOW flow directions
         totalNetLateralFlow = pcr.scalar(0.0)
         for i in range(1, self._model.modflow.number_of_layers+1):

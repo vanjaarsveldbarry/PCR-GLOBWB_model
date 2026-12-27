@@ -181,7 +181,8 @@ def mergeNetCDF(inputTuple):
                 datetime_range[i] = datetime.datetime(int(year_used), int(month_used), int(day_used), 0)
 
         if timeStepType == "single":
-            datetime_range = [startTime]
+            # - the only time step is the last one of the period (e.g. a monthly file with December only)
+            datetime_range = [endTime]
         
         # time variables that will be used (using numerical values)
         uniqueTimes = nc.date2num(datetime_range, time_units, time_calendar)
@@ -328,6 +329,7 @@ def mergeNetCDF(inputTuple):
     #-iterate over time steps and retrieve values
     
     print('nr of time steps = %s, nr of files = %s ' % (len(uniqueTimes), len(netCDFInput)))
+    number_of_merged_time_steps = dict.fromkeys(netCDFInput.values(), 0)
     i_time = 0
     for time in uniqueTimes[:]:
 
@@ -412,12 +414,14 @@ def mergeNetCDF(inputTuple):
                     sampleArray[variableArray[row0:row1,col0:col1] == MV]
 
                 print('time is present :' + str(date_value))
+                number_of_merged_time_steps[ncFile] += 1
 
             except:
                 if posCnt == None:
                     print('time not present')
                 else:
                     print('error  in resampled')
+                    raise
             #-close
             rootgrp.close()
     
@@ -429,6 +433,10 @@ def mergeNetCDF(inputTuple):
         rootgrp.sync()
         rootgrp.close()
     
+    # every clone must have contributed the same number of time steps
+    if min(number_of_merged_time_steps.values()) == 0 or len(set(number_of_merged_time_steps.values())) > 1:
+        raise RuntimeError('incomplete input for %s, number of merged time steps: %s' % (ncName, number_of_merged_time_steps))
+
     secs = int(tm.time() - scriptStartTime)
     print("Processing %s took %s hh:mm:ss\n" % (ncName, str(datetime.timedelta(seconds=secs))))
 

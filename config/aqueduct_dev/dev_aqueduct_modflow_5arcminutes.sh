@@ -7,6 +7,9 @@ set -euo pipefail
 CONFIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$CONFIG_DIR/../.." && pwd)"
 
+# do not run from within OUTPUT_DIR, as it is deleted below
+cd "$REPO_ROOT"
+
 # ---------------------------------------------------------------------------
 # settings
 # ---------------------------------------------------------------------------
@@ -23,7 +26,7 @@ END_DATE=2000-12-31
 SPINUP_YEARS=0
 
 INPUT_DIR="$DATA_DIR/aqueduct/input"
-OUTPUT_DIR="$DATA_DIR/output/aqueduct_dev/5arcminutes_modflow_M33_M34_merging_test"
+OUTPUT_DIR="$DATA_DIR/output/aqueduct_dev/5arcminutes_modflow_M33_M34_test"
 
 # M33 and M34: Scandinavia and the Baltic, the smallest two clones with a long shared border
 # (number_of_clones and the extent in the ini file must match this selection)

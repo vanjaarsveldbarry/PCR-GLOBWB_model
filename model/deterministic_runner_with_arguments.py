@@ -24,6 +24,7 @@
 
 import os
 import sys
+import glob
 import shutil
 import datetime
 import time
@@ -71,6 +72,17 @@ class DeterministicRunner(DynamicModel):
 
         # for a run with spinUp, we have to disactivate merging
         if spinUpRun == True: self.with_merging = False
+
+        # option to delete the netcdf files of this clone once they are merged
+        self.delete_unmerged_netcdf_files = self.with_merging and\
+                                            configuration.mergingOutputOptions.get('delete_unmerged_netcdf_files', "False") == "True"
+        # - then, everything that is reported must also be merged
+        if self.delete_unmerged_netcdf_files:
+            for option in configuration.reportingOptions.keys():
+                if option.startswith("out") and option.endswith("NC"):
+                    not_merged = set(configuration.reportingOptions[option].split(",")) -\
+                                 set(configuration.mergingOutputOptions.get(option, "None").split(",")) - set(["None"])
+                    if not_merged: raise ValueError("Reported but not merged, while 'delete_unmerged_netcdf_files = True': " + option + " " + str(sorted(not_merged)))
         
         # make the configuration available for the other method/function
         self.configuration = configuration
@@ -336,6 +348,11 @@ class DeterministicRunner(DynamicModel):
                 self.count_check = 0
                 merged_files_are_ready = self.check_merging_status()
                 if merged_files_are_ready == False: time.sleep(1)
+
+            # everything until now is merged at the end of the year and at the end of the run, hence start with new files
+            if self.delete_unmerged_netcdf_files and (self.modelTime.isLastDayOfYear() or self.modelTime.isLastTimeStep()):
+                for filename in glob.glob(self.configuration.outNCDir + "/*.nc"): os.remove(filename)
+                if self.modelTime.isLastTimeStep() == False: self.reporting.initiate_reporting()
 
     def check_modflow_status(self):
 

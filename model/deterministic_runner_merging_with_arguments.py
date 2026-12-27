@@ -97,6 +97,9 @@ class DeterministicRunner(DynamicModel):
                 vars(self)[nc_report_type] = self.configuration.mergingOutputOptions[nc_report_type]
         
 
+        # option to delete the files of the clones (and other intermediate files) once they are merged
+        self.delete_unmerged_pcraster_maps = self.configuration.mergingOutputOptions.get('delete_unmerged_pcraster_maps', "False") == "True"
+
         # model and reporting objects, required for runs with modflow
         if self.configuration.online_coupling_between_pcrglobwb_and_modflow:
             self.model     = ModflowCoupling(configuration, modelTime)
@@ -129,6 +132,11 @@ class DeterministicRunner(DynamicModel):
                 pcrglobwb_is_ready = self.check_pcrglobwb_status()
                 if pcrglobwb_is_ready == False: time.sleep(1)
                 
+            # the clones are done with this month, hence they have read the modflow maps of the previous month
+            if self.delete_unmerged_pcraster_maps and self.configuration.online_coupling_between_pcrglobwb_and_modflow:
+                for var_name in ['relativeGroundwaterHead', 'storGroundwater', 'baseflow']:
+                    self.delete_files(self.configuration.mapsDir + "/" + var_name + "_????-??-??.map")
+
             # merging netcdf files at daily resolution
             start_date = '%04i-%02i-01' %(self.modelTime.year, self.modelTime.month)             # TODO: Make it flexible for a run starting not on the 1st January.
             end_date   = self.modelTime.fulldate
@@ -149,25 +157,29 @@ class DeterministicRunner(DynamicModel):
                     str(self.ymin              ) + " "  +\
                     str(self.xmax              ) + " "  +\
                     str(self.ymax              ) + " "
-                vos.cmd_line(cmd, using_subprocess = False)
+                self.run_merging_command(cmd)
 
-                # cleaning up unmerged files (not tested yet)
-                clean_up_pcraster_maps = False
-                if self.configuration.mergingOutputOptions["delete_unmerged_pcraster_maps"] == "True": clean_up_pcraster_maps = True                    # TODO: FIXME: This is NOT working yet.
-                if clean_up_pcraster_maps:                                                                                    
-                    files_to_be_removed = glob.glob(str(self.configuration.main_output_directory) + "/M*/maps/*" + str(self.modelTime.fulldate) + "*")
-                    for f in files_to_be_removed: 
-                        print(f)
-                        os.remove(f)
+                # cleaning up unmerged files
+                if self.delete_unmerged_pcraster_maps:
+                    self.delete_files(str(self.configuration.main_output_directory) + "/M*/maps/*_" + str(self.modelTime.fulldate) + ".map")
 
                 # update MODFLOW model (It will pick up current model time from the modelTime object)
                 self.model.update()
                 # reporting is only done at the end of the month
                 self.reporting.report()
 
+                # the merged maps have been used by modflow, and the previous heads are in the netcdf files (keep the ones at the end of the year)
+                if self.delete_unmerged_pcraster_maps:
+                    self.delete_files(str(self.configuration.main_output_directory) + "/global/maps/*_" + str(self.modelTime.fulldate) + ".map")
+                    for filename in glob.glob(self.configuration.endStateDir + "/groundwaterHeadLayer*_????-??-??*.map"):
+                        if ".ini." not in filename and "-12-31" not in filename and str(self.modelTime.fulldate) not in filename: os.remove(filename)
+
+
+        # the remaining merging is done at the end of the year, and at the end of the run (if this is the end of a month) 
+        end_of_year_or_run = self.modelTime.isLastDayOfYear() or (self.modelTime.isLastTimeStep() and self.modelTime.isLastDayOfMonth())
 
         # merging initial conditions (pcraster maps) of PCR-GLOBWB
-        if self.modelTime.isLastDayOfYear() and self.spinUpRun == False:
+        if end_of_year_or_run and self.spinUpRun == False:
 
         # ~ # - for Ulysses we have to do it on every month
         # ~ if self.modelTime.isLastDayOfMonth():
@@ -201,21 +213,16 @@ class DeterministicRunner(DynamicModel):
             # ~ pietje
             
             # ~ vos.cmd_line(cmd, using_subprocess = False)
-            os.system(cmd)
+            self.run_merging_command(cmd)
             
             
-            # cleaning up unmerged files (not tested yet)
-            clean_up_pcraster_maps = False
-            if "delete_unmerged_pcraster_maps" in list(self.configuration.mergingOutputOptions.keys()) and self.configuration.mergingOutputOptions["delete_unmerged_pcraster_maps"] == "True": clean_up_pcraster_maps = True                    # TODO: FIXME: This is NOT working yet.
-            if clean_up_pcraster_maps:                                                                                    
-                files_to_be_removed = glob.glob(str(self.configuration.main_output_directory) + "/M*/states/*" + str(self.modelTime.fulldate) + "*")
-                for f in files_to_be_removed:
-                    print(f)
-                    os.remove(f)
+            # cleaning up unmerged files
+            if self.delete_unmerged_pcraster_maps:
+                self.delete_files(str(self.configuration.main_output_directory) + "/M*/states/*_" + str(self.modelTime.fulldate) + ".map")
 
 
         # monthly and annual merging
-        if self.modelTime.isLastDayOfYear() and self.spinUpRun == False:
+        if end_of_year_or_run and self.spinUpRun == False:
 
             # merging netcdf files at monthly resolutions
             start_date = '%04i-01-31' %(self.modelTime.year)                  # TODO: Make it flexible for a run starting not on the 1st January.
@@ -224,13 +231,17 @@ class DeterministicRunner(DynamicModel):
             self.merging_netcdf_files("outMonthEndNC", start_date, end_date)
             self.merging_netcdf_files("outMonthMaxNC", start_date, end_date)
 
-            # merging netcdf files at annual resolutions
-            start_date = '%04i-12-31' %(self.modelTime.year)                  # TODO: Make it flexible for a run starting not on the 1st January.
-            end_date   = self.modelTime.fulldate
-            self.merging_netcdf_files("outAnnuaTotNC", start_date, end_date)
-            self.merging_netcdf_files("outAnnuaAvgNC", start_date, end_date)
-            self.merging_netcdf_files("outAnnuaEndNC", start_date, end_date)
-            self.merging_netcdf_files("outAnnuaMaxNC", start_date, end_date)
+            # merging netcdf files at annual resolutions (not available for an incomplete year at the end of the run)
+            if self.modelTime.isLastDayOfYear():
+                start_date = '%04i-12-31' %(self.modelTime.year)                  # TODO: Make it flexible for a run starting not on the 1st January.
+                end_date   = self.modelTime.fulldate
+                self.merging_netcdf_files("outAnnuaTotNC", start_date, end_date)
+                self.merging_netcdf_files("outAnnuaAvgNC", start_date, end_date)
+                self.merging_netcdf_files("outAnnuaEndNC", start_date, end_date)
+                self.merging_netcdf_files("outAnnuaMaxNC", start_date, end_date)
+
+            # netcdf files of modflow (they already cover all clones)
+            if self.configuration.online_coupling_between_pcrglobwb_and_modflow: self.move_modflow_netcdf_files()
 
 
         # make an empty file indicating that merging process is done 
@@ -297,8 +308,33 @@ class DeterministicRunner(DynamicModel):
             msg = "Using the following command line: " + cmd
             logger.info(msg)
             
-            # ~ vos.cmd_line(cmd, using_subprocess = False)
-            os.system(cmd)
+            self.run_merging_command(cmd)
+
+
+    def move_modflow_netcdf_files(self):
+
+        # put the netcdf files of modflow in the same folder as (and with names similar to) the merged ones of PCR-GLOBWB
+        for filename in glob.glob(self.configuration.outNCDir + "/*.nc"):
+            start_date = '%04i-01-31' %(self.modelTime.year)
+            if "_annua" in os.path.basename(filename):
+                if self.modelTime.isLastDayOfYear() == False: continue
+                start_date = '%04i-12-31' %(self.modelTime.year)
+            target = os.path.basename(filename)[:-3] + "_" + start_date + "_to_" + str(self.modelTime.fulldate) + ".nc"
+            shutil.move(filename, str(self.configuration.main_output_directory) + "/global/netcdf/" + target)
+
+        # new files for the next year
+        if self.modelTime.isLastTimeStep() == False: self.reporting.initiate_reporting(self.configuration)
+
+
+    def run_merging_command(self, cmd):
+
+        # stop the run if merging fails, as the unmerged files may be deleted afterwards
+        if os.system(cmd) != 0: raise RuntimeError("Merging failed: " + cmd)
+
+
+    def delete_files(self, pattern):
+
+        for filename in glob.glob(pattern): os.remove(filename)
 
 
     def check_pcrglobwb_status(self):

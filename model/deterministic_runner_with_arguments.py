@@ -26,6 +26,7 @@ import os
 import sys
 import shutil
 import datetime
+import time
 
 import pcraster as pcr
 import virtualOS as vos
@@ -326,21 +327,15 @@ class DeterministicRunner(DynamicModel):
                 modflow_is_ready = False
                 self.count_check = 0
                 while modflow_is_ready == False:
-                    if datetime.datetime.now().second == 14 or\
-                       datetime.datetime.now().second == 29 or\
-                       datetime.datetime.now().second == 34 or\
-                       datetime.datetime.now().second == 59:\
-                       modflow_is_ready = self.check_modflow_status()
+                    modflow_is_ready = self.check_modflow_status()
+                    if modflow_is_ready == False: time.sleep(1)
                 
             # wait until merged files are ready
             merged_files_are_ready = False
             while merged_files_are_ready == False:
                 self.count_check = 0
-                if datetime.datetime.now().second == 14 or\
-                   datetime.datetime.now().second == 29 or\
-                   datetime.datetime.now().second == 34 or\
-                   datetime.datetime.now().second == 59:\
-                   merged_files_are_ready = self.check_merging_status()
+                merged_files_are_ready = self.check_merging_status()
+                if merged_files_are_ready == False: time.sleep(1)
 
     def check_modflow_status(self):
 

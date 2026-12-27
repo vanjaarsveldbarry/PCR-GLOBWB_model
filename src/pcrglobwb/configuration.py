@@ -134,11 +134,11 @@ class Configuration:
         for section, keys in [
             (
                 "routingOptions",
-                "quality offlineRun calculateLoads loadsPerSector WQ_discharge_threshold "
+                "quality calculateLoads loadsPerSector WQ_discharge_threshold "
                 "TlmaxNC powerplants_fwNC powerplants_fwfixedNC powerplants_swNC "
                 "TDSloadNC BODloadNC FCloadNC PopulationNC UrbanFractionNC LivPopulationNC "
                 "Dom_ExcrLoadNC Man_EfflConcNC USR_EfflConcNC Liv_ExcrLoadNC Irr_EfflConcNC "
-                "backgroundSalinity TSSmap baseflowNC interflowNC directRunoffNC WWtPlantsNC "
+                "backgroundSalinity TSSmap WWtPlantsNC "
                 "waterTemperatureIni iceThicknessIni routedTDSIni routedBODIni routedFCIni "
                 "salinityIni organicIni pathogenIni routedDomTDSIni routedManTDSIni "
                 "routedUSRTDSIni routedIrrTDSIni routedDomBODIni routedManBODIni "

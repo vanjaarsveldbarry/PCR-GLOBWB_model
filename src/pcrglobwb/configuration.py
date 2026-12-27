@@ -134,9 +134,9 @@ class Configuration:
         for section, keys in [
             (
                 "routingOptions",
-                "quality calculateLoads loadsPerSector WQ_discharge_threshold "
+                "quality loadsPerSector WQ_discharge_threshold "
                 "TlmaxNC powerplants_fwNC powerplants_fwfixedNC powerplants_swNC "
-                "TDSloadNC BODloadNC FCloadNC PopulationNC UrbanFractionNC LivPopulationNC "
+                "PopulationNC UrbanFractionNC LivPopulationNC "
                 "Dom_ExcrLoadNC Man_EfflConcNC USR_EfflConcNC Liv_ExcrLoadNC Irr_EfflConcNC "
                 "backgroundSalinity TSSmap WWtPlantsNC "
                 "waterTemperatureIni iceThicknessIni routedTDSIni routedBODIni routedFCIni "

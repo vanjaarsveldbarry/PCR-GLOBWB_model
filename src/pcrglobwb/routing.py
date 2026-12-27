@@ -83,7 +83,7 @@ class Routing:
             # routed FC load (cfu), converted to pathogen pollution (cfu/100mL)
             result["routedFC"] = self.routedFC
 
-            if self.calculateLoads and self.loadsPerSector:
+            if self.loadsPerSector:
                 # pollutants routed per sector (for the analysis of sectoral contributions): domestic
                 # (g TDS)
                 result["routedDomTDS"] = self.routedDomTDS
@@ -502,160 +502,139 @@ class Routing:
             # (m/day; Reder et al., 2015)
             self.settlingvelocity_FC = pcr.scalar(1.656)
 
-            # calculate the loadings within the model run
-            if iniItems.waterQualityOptions["calculateLoads"] == "True":
-                self.calculateLoads = True
-                logger.info("Loadings calculated within model run.")
+            self.loadsPerSector = (
+                iniItems.waterQualityOptions["loadsPerSector"] == "True"
+            )
+            if self.loadsPerSector:
+                logger.info("Option to report loads per sector enabled")
 
-                if iniItems.waterQualityOptions["loadsPerSector"] == "True":
-                    self.loadsPerSector = True
-                    logger.info("Option to report loads per sector enabled")
-                else:
-                    self.loadsPerSector = False
+            # pollutant loading input data: domestic, gridded annual population at 5 arcmin (Lange & Geiger, 2020)
 
-            else:
-                self.calculateLoads = False
-                self.loadsPerSector = False
-                logger.info(
-                    "Loadings are prescribed (i.e. akin to a forcing) to the model"
-                )
+            self.PopulationNC = iniItems.waterQualityOptions["PopulationNC"]
+            # average (regional) excretion rates
+            self.Dom_ExcrLoadNC = iniItems.waterQualityOptions["Dom_ExcrLoadNC"]
+            # (g/capita/day)
+            self.DomTDS_ExcrLoad = self.reader.read(
+                self.Dom_ExcrLoadNC, varName="Dom_Fixed_TDSload"
+            )
+            # (g/capita/day)
+            self.DomBOD_ExcrLoad = self.reader.read(
+                self.Dom_ExcrLoadNC, varName="Dom_Fixed_BODload"
+            )
+            # (cfu/capita/day)
+            self.DomFC_ExcrLoad = self.reader.read(
+                self.Dom_ExcrLoadNC, varName="Dom_Fixed_FCload"
+            )
 
-            if self.calculateLoads:
+            # manufacturing: average (regional) effluent concentrations
+            self.Man_EfflConcNC = iniItems.waterQualityOptions["Man_EfflConcNC"]
+            # (mg/L, i.e. g/m3)
+            self.ManTDS_EfflConc = self.reader.read(
+                self.Man_EfflConcNC, varName="Man_Fixed_TDSload"
+            )
+            # (mg/L, i.e. g/m3)
+            self.ManBOD_EfflConc = self.reader.read(
+                self.Man_EfflConcNC, varName="Man_Fixed_BODload"
+            )
+            # (cfu/100mL)
+            self.ManFC_EfflConc = self.reader.read(
+                self.Man_EfflConcNC, varName="Man_Fixed_FCload"
+            )
 
-                # pollutant loading input data: domestic, gridded annual population at 5 arcmin (Lange & Geiger, 2020)
+            # urban surface runoff: urban fraction, from 0 (no urban) to 1 (all urban)
+            self.UrbanFractionNC = iniItems.waterQualityOptions["UrbanFractionNC"]
+            # average (regional) effluent concentrations
+            self.USR_EfflConcNC = iniItems.waterQualityOptions["USR_EfflConcNC"]
+            # (mg/L, i.e. g/m3)
+            self.USRTDS_EfflConc = self.reader.read(
+                self.USR_EfflConcNC, varName="USR_Fixed_TDSload"
+            )
+            # (mg/L, i.e. g/m3)
+            self.USRBOD_EfflConc = self.reader.read(
+                self.USR_EfflConcNC, varName="USR_Fixed_BODload"
+            )
+            # (cfu/100mL)
+            self.USRFC_EfflConc = self.reader.read(
+                self.USR_EfflConcNC, varName="USR_Fixed_FCload"
+            )
 
-                self.PopulationNC = iniItems.waterQualityOptions["PopulationNC"]
-                # average (regional) excretion rates
-                self.Dom_ExcrLoadNC = iniItems.waterQualityOptions["Dom_ExcrLoadNC"]
-                # (g/capita/day)
-                self.DomTDS_ExcrLoad = self.reader.read(
-                    self.Dom_ExcrLoadNC, varName="Dom_Fixed_TDSload"
-                )
-                # (g/capita/day)
-                self.DomBOD_ExcrLoad = self.reader.read(
-                    self.Dom_ExcrLoadNC, varName="Dom_Fixed_BODload"
-                )
-                # (cfu/capita/day)
-                self.DomFC_ExcrLoad = self.reader.read(
-                    self.Dom_ExcrLoadNC, varName="Dom_Fixed_FCload"
-                )
+            # livestock: gridded populations, 2010, 5 arcmin (Gilbert et al., 2018)
+            self.LivPopulationNC = iniItems.waterQualityOptions["LivPopulationNC"]
+            # average (regional) excretion rates
+            self.Liv_ExcrLoadNC = iniItems.waterQualityOptions["Liv_ExcrLoadNC"]
+            # (g/stock/day)
+            self.Bufallo_BODload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="bufallo_BODload"
+            )
+            # (g/stock/day)
+            self.Chicken_BODload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="chicken_BODload"
+            )
+            # (g/stock/day)
+            self.Cow_BODload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="cow_BODload"
+            )
+            # (g/stock/day)
+            self.Duck_BODload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="duck_BODload"
+            )
+            # (g/stock/day)
+            self.Goat_BODload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="goat_BODload"
+            )
+            # (g/stock/day)
+            self.Horse_BODload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="horse_BODload"
+            )
+            # (g/stock/day)
+            self.Pig_BODload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="pig_BODload"
+            )
+            # (g/stock/day)
+            self.Sheep_BODload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="sheep_BODload"
+            )
+            # (cfu/stock/day)
+            self.Bufallo_FCload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="bufallo_FCload"
+            )
+            # (cfu/stock/day)
+            self.Chicken_FCload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="chicken_FCload"
+            )
+            # (cfu/stock/day)
+            self.Cow_FCload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="cow_FCload"
+            )
+            # (cfu/stock/day)
+            self.Duck_FCload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="duck_FCload"
+            )
+            # (cfu/stock/day)
+            self.Goat_FCload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="goat_FCload"
+            )
+            # (cfu/stock/day)
+            self.Horse_FCload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="horse_FCload"
+            )
+            # (cfu/stock/day)
+            self.Pig_FCload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="pig_FCload"
+            )
+            # (cfu/stock/day)
+            self.Sheep_FCload = self.reader.read(
+                self.Liv_ExcrLoadNC, varName="sheep_FCload"
+            )
 
-                # manufacturing: average (regional) effluent concentrations
-                self.Man_EfflConcNC = iniItems.waterQualityOptions["Man_EfflConcNC"]
-                # (mg/L, i.e. g/m3)
-                self.ManTDS_EfflConc = self.reader.read(
-                    self.Man_EfflConcNC, varName="Man_Fixed_TDSload"
-                )
-                # (mg/L, i.e. g/m3)
-                self.ManBOD_EfflConc = self.reader.read(
-                    self.Man_EfflConcNC, varName="Man_Fixed_BODload"
-                )
-                # (cfu/100mL)
-                self.ManFC_EfflConc = self.reader.read(
-                    self.Man_EfflConcNC, varName="Man_Fixed_FCload"
-                )
-
-                # urban surface runoff: urban fraction, from 0 (no urban) to 1 (all urban)
-                self.UrbanFractionNC = iniItems.waterQualityOptions["UrbanFractionNC"]
-                # average (regional) effluent concentrations
-                self.USR_EfflConcNC = iniItems.waterQualityOptions["USR_EfflConcNC"]
-                # (mg/L, i.e. g/m3)
-                self.USRTDS_EfflConc = self.reader.read(
-                    self.USR_EfflConcNC, varName="USR_Fixed_TDSload"
-                )
-                # (mg/L, i.e. g/m3)
-                self.USRBOD_EfflConc = self.reader.read(
-                    self.USR_EfflConcNC, varName="USR_Fixed_BODload"
-                )
-                # (cfu/100mL)
-                self.USRFC_EfflConc = self.reader.read(
-                    self.USR_EfflConcNC, varName="USR_Fixed_FCload"
-                )
-
-                # livestock: gridded populations, 2010, 5 arcmin (Gilbert et al., 2018)
-                self.LivPopulationNC = iniItems.waterQualityOptions["LivPopulationNC"]
-                # average (regional) excretion rates
-                self.Liv_ExcrLoadNC = iniItems.waterQualityOptions["Liv_ExcrLoadNC"]
-                # (g/stock/day)
-                self.Bufallo_BODload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="bufallo_BODload"
-                )
-                # (g/stock/day)
-                self.Chicken_BODload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="chicken_BODload"
-                )
-                # (g/stock/day)
-                self.Cow_BODload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="cow_BODload"
-                )
-                # (g/stock/day)
-                self.Duck_BODload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="duck_BODload"
-                )
-                # (g/stock/day)
-                self.Goat_BODload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="goat_BODload"
-                )
-                # (g/stock/day)
-                self.Horse_BODload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="horse_BODload"
-                )
-                # (g/stock/day)
-                self.Pig_BODload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="pig_BODload"
-                )
-                # (g/stock/day)
-                self.Sheep_BODload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="sheep_BODload"
-                )
-                # (cfu/stock/day)
-                self.Bufallo_FCload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="bufallo_FCload"
-                )
-                # (cfu/stock/day)
-                self.Chicken_FCload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="chicken_FCload"
-                )
-                # (cfu/stock/day)
-                self.Cow_FCload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="cow_FCload"
-                )
-                # (cfu/stock/day)
-                self.Duck_FCload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="duck_FCload"
-                )
-                # (cfu/stock/day)
-                self.Goat_FCload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="goat_FCload"
-                )
-                # (cfu/stock/day)
-                self.Horse_FCload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="horse_FCload"
-                )
-                # (cfu/stock/day)
-                self.Pig_FCload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="pig_FCload"
-                )
-                # (cfu/stock/day)
-                self.Sheep_FCload = self.reader.read(
-                    self.Liv_ExcrLoadNC, varName="sheep_FCload"
-                )
-
-                # irrigation: soil concentration averaged over the topsoil and subsoil
-                self.Irr_EfflConcNC = iniItems.waterQualityOptions["Irr_EfflConcNC"]
-                # (mg/L)
-                self.IrrTDS_EfflConc = self.reader.read(
-                    self.Irr_EfflConcNC, varName="soil_TDS"
-                )
-
-            else:
-                # paths to (non-natural) TDS, BOD and FC loading inputs
-                self.TDSloadNC = iniItems.waterQualityOptions["TDSloadNC"]
-                self.BODloadNC = iniItems.waterQualityOptions["BODloadNC"]
-                self.FCloadNC = iniItems.waterQualityOptions["FCloadNC"]
+            # irrigation: soil concentration averaged over the topsoil and subsoil
+            self.Irr_EfflConcNC = iniItems.waterQualityOptions["Irr_EfflConcNC"]
+            # (mg/L)
+            self.IrrTDS_EfflConc = self.reader.read(
+                self.Irr_EfflConcNC, varName="soil_TDS"
+            )
 
         else:
-            self.calculateLoads = False
             self.loadsPerSector = False
 
         self.using_qualloc = False
@@ -750,58 +729,57 @@ class Routing:
                 )
 
                 # initial average irrigation demand and net liquid water to the soil, for the irrigation return flows
-                if self.calculateLoads:
-                    self.avg_irrGrossDemand = self.reader.read(
-                        iniItems.waterQualityOptions["avg_irrGrossDemandIni"]
-                    )
-                    self.avg_netLqWaterToSoil = self.reader.read(
-                        iniItems.waterQualityOptions["avg_netLqWaterToSoilIni"]
-                    )
+                self.avg_irrGrossDemand = self.reader.read(
+                    iniItems.waterQualityOptions["avg_irrGrossDemandIni"]
+                )
+                self.avg_netLqWaterToSoil = self.reader.read(
+                    iniItems.waterQualityOptions["avg_netLqWaterToSoilIni"]
+                )
 
-                    # per water quality sector
-                    if self.loadsPerSector:
-                        self.routedDomTDS = self.reader.read(
-                            iniItems.waterQualityOptions["routedDomTDSIni"]
-                        )
-                        self.routedDomBOD = self.reader.read(
-                            iniItems.waterQualityOptions["routedDomBODIni"]
-                        )
-                        self.routedDomFC = self.reader.read(
-                            iniItems.waterQualityOptions["routedDomFCIni"]
-                        )
-                        self.routedManTDS = self.reader.read(
-                            iniItems.waterQualityOptions["routedManTDSIni"]
-                        )
-                        self.routedManBOD = self.reader.read(
-                            iniItems.waterQualityOptions["routedManBODIni"]
-                        )
-                        self.routedManFC = self.reader.read(
-                            iniItems.waterQualityOptions["routedManFCIni"]
-                        )
-                        self.routedUSRTDS = self.reader.read(
-                            iniItems.waterQualityOptions["routedUSRTDSIni"]
-                        )
-                        self.routedUSRBOD = self.reader.read(
-                            iniItems.waterQualityOptions["routedUSRBODIni"]
-                        )
-                        self.routedUSRFC = self.reader.read(
-                            iniItems.waterQualityOptions["routedUSRFCIni"]
-                        )
-                        self.routedintLivBOD = self.reader.read(
-                            iniItems.waterQualityOptions["routedintLivBODIni"]
-                        )
-                        self.routedintLivFC = self.reader.read(
-                            iniItems.waterQualityOptions["routedintLivFCIni"]
-                        )
-                        self.routedextLivBOD = self.reader.read(
-                            iniItems.waterQualityOptions["routedextLivBODIni"]
-                        )
-                        self.routedextLivFC = self.reader.read(
-                            iniItems.waterQualityOptions["routedextLivFCIni"]
-                        )
-                        self.routedIrrTDS = self.reader.read(
-                            iniItems.waterQualityOptions["routedIrrTDSIni"]
-                        )
+                # per water quality sector
+                if self.loadsPerSector:
+                    self.routedDomTDS = self.reader.read(
+                        iniItems.waterQualityOptions["routedDomTDSIni"]
+                    )
+                    self.routedDomBOD = self.reader.read(
+                        iniItems.waterQualityOptions["routedDomBODIni"]
+                    )
+                    self.routedDomFC = self.reader.read(
+                        iniItems.waterQualityOptions["routedDomFCIni"]
+                    )
+                    self.routedManTDS = self.reader.read(
+                        iniItems.waterQualityOptions["routedManTDSIni"]
+                    )
+                    self.routedManBOD = self.reader.read(
+                        iniItems.waterQualityOptions["routedManBODIni"]
+                    )
+                    self.routedManFC = self.reader.read(
+                        iniItems.waterQualityOptions["routedManFCIni"]
+                    )
+                    self.routedUSRTDS = self.reader.read(
+                        iniItems.waterQualityOptions["routedUSRTDSIni"]
+                    )
+                    self.routedUSRBOD = self.reader.read(
+                        iniItems.waterQualityOptions["routedUSRBODIni"]
+                    )
+                    self.routedUSRFC = self.reader.read(
+                        iniItems.waterQualityOptions["routedUSRFCIni"]
+                    )
+                    self.routedintLivBOD = self.reader.read(
+                        iniItems.waterQualityOptions["routedintLivBODIni"]
+                    )
+                    self.routedintLivFC = self.reader.read(
+                        iniItems.waterQualityOptions["routedintLivFCIni"]
+                    )
+                    self.routedextLivBOD = self.reader.read(
+                        iniItems.waterQualityOptions["routedextLivBODIni"]
+                    )
+                    self.routedextLivFC = self.reader.read(
+                        iniItems.waterQualityOptions["routedextLivFCIni"]
+                    )
+                    self.routedIrrTDS = self.reader.read(
+                        iniItems.waterQualityOptions["routedIrrTDSIni"]
+                    )
 
         else:
             logger.info("Reading initial conditions from memory.")
@@ -841,34 +819,27 @@ class Routing:
                 self.routedFC = iniConditions["routing"]["routedFC"]
 
                 # initial average irrigation demand and net liquid water to the soil, for the irrigation return flows
-                if self.calculateLoads:
-                    self.avg_irrGrossDemand = iniConditions["routing"][
-                        "avg_irrGrossDemand"
-                    ]
-                    self.avg_netLqWaterToSoil = iniConditions["routing"][
-                        "avg_netLqWaterToSoil"
-                    ]
+                self.avg_irrGrossDemand = iniConditions["routing"]["avg_irrGrossDemand"]
+                self.avg_netLqWaterToSoil = iniConditions["routing"][
+                    "avg_netLqWaterToSoil"
+                ]
 
-                    # per water quality sector
-                    if self.loadsPerSector:
-                        self.routedDomTDS = iniConditions["routing"]["routedDomTDS"]
-                        self.routedDomBOD = iniConditions["routing"]["routedDomBOD"]
-                        self.routedDomFC = iniConditions["routing"]["routedDomFC"]
-                        self.routedManTDS = iniConditions["routing"]["routedManTDS"]
-                        self.routedManBOD = iniConditions["routing"]["routedManBOD"]
-                        self.routedManFC = iniConditions["routing"]["routedManFC"]
-                        self.routedUSRTDS = iniConditions["routing"]["routedUSRTDS"]
-                        self.routedUSRBOD = iniConditions["routing"]["routedUSRBOD"]
-                        self.routedUSRFC = iniConditions["routing"]["routedUSRFC"]
-                        self.routedintLivBOD = iniConditions["routing"][
-                            "routedintLivBOD"
-                        ]
-                        self.routedintLivFC = iniConditions["routing"]["routedintLivFC"]
-                        self.routedextLivBOD = iniConditions["routing"][
-                            "routedextLivBOD"
-                        ]
-                        self.routedextLivFC = iniConditions["routing"]["routedextLivFC"]
-                        self.routedIrrTDS = iniConditions["routing"]["routedIrrTDS"]
+                # per water quality sector
+                if self.loadsPerSector:
+                    self.routedDomTDS = iniConditions["routing"]["routedDomTDS"]
+                    self.routedDomBOD = iniConditions["routing"]["routedDomBOD"]
+                    self.routedDomFC = iniConditions["routing"]["routedDomFC"]
+                    self.routedManTDS = iniConditions["routing"]["routedManTDS"]
+                    self.routedManBOD = iniConditions["routing"]["routedManBOD"]
+                    self.routedManFC = iniConditions["routing"]["routedManFC"]
+                    self.routedUSRTDS = iniConditions["routing"]["routedUSRTDS"]
+                    self.routedUSRBOD = iniConditions["routing"]["routedUSRBOD"]
+                    self.routedUSRFC = iniConditions["routing"]["routedUSRFC"]
+                    self.routedintLivBOD = iniConditions["routing"]["routedintLivBOD"]
+                    self.routedintLivFC = iniConditions["routing"]["routedintLivFC"]
+                    self.routedextLivBOD = iniConditions["routing"]["routedextLivBOD"]
+                    self.routedextLivFC = iniConditions["routing"]["routedextLivFC"]
+                    self.routedIrrTDS = iniConditions["routing"]["routedIrrTDS"]
 
         # values within the landmask
         self.channelStorage = pcr.ifthen(
@@ -929,57 +900,56 @@ class Routing:
             self.routedFC = pcr.ifthen(self.landmask, pcr.cover(self.routedFC, 0.0))
 
             # per water quality sector
-            if self.calculateLoads:
-                self.avg_irrGrossDemand = pcr.ifthen(
-                    self.landmask, pcr.cover(self.avg_irrGrossDemand, 0.0)
-                )
-                self.avg_netLqWaterToSoil = pcr.ifthen(
-                    self.landmask, pcr.cover(self.avg_netLqWaterToSoil, 0.0)
-                )
+            self.avg_irrGrossDemand = pcr.ifthen(
+                self.landmask, pcr.cover(self.avg_irrGrossDemand, 0.0)
+            )
+            self.avg_netLqWaterToSoil = pcr.ifthen(
+                self.landmask, pcr.cover(self.avg_netLqWaterToSoil, 0.0)
+            )
 
-                if self.loadsPerSector:
-                    self.routedDomTDS = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedDomTDS, 0.0)
-                    )
-                    self.routedDomBOD = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedDomBOD, 0.0)
-                    )
-                    self.routedDomFC = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedDomFC, 0.0)
-                    )
-                    self.routedManTDS = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedManTDS, 0.0)
-                    )
-                    self.routedManBOD = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedManBOD, 0.0)
-                    )
-                    self.routedManFC = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedManFC, 0.0)
-                    )
-                    self.routedUSRTDS = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedUSRTDS, 0.0)
-                    )
-                    self.routedUSRBOD = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedUSRBOD, 0.0)
-                    )
-                    self.routedUSRFC = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedUSRFC, 0.0)
-                    )
-                    self.routedintLivBOD = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedintLivBOD, 0.0)
-                    )
-                    self.routedintLivFC = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedintLivFC, 0.0)
-                    )
-                    self.routedextLivBOD = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedextLivBOD, 0.0)
-                    )
-                    self.routedextLivFC = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedextLivFC, 0.0)
-                    )
-                    self.routedIrrTDS = pcr.ifthen(
-                        self.landmask, pcr.cover(self.routedIrrTDS, 0.0)
-                    )
+            if self.loadsPerSector:
+                self.routedDomTDS = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedDomTDS, 0.0)
+                )
+                self.routedDomBOD = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedDomBOD, 0.0)
+                )
+                self.routedDomFC = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedDomFC, 0.0)
+                )
+                self.routedManTDS = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedManTDS, 0.0)
+                )
+                self.routedManBOD = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedManBOD, 0.0)
+                )
+                self.routedManFC = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedManFC, 0.0)
+                )
+                self.routedUSRTDS = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedUSRTDS, 0.0)
+                )
+                self.routedUSRBOD = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedUSRBOD, 0.0)
+                )
+                self.routedUSRFC = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedUSRFC, 0.0)
+                )
+                self.routedintLivBOD = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedintLivBOD, 0.0)
+                )
+                self.routedintLivFC = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedintLivFC, 0.0)
+                )
+                self.routedextLivBOD = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedextLivBOD, 0.0)
+                )
+                self.routedextLivFC = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedextLivFC, 0.0)
+                )
+                self.routedIrrTDS = pcr.ifthen(
+                    self.landmask, pcr.cover(self.routedIrrTDS, 0.0)
+                )
 
         # make sure timestepsToAvgDischarge is the same for the entire map; a non-spatial value already is
         if (
@@ -2059,13 +2029,10 @@ class Routing:
             self.readExtensiveMeteo(currTimeStep)
 
             # pollutant loadings
-            if self.calculateLoads:
-                # daily input data for estimating the pollutant loadings, unless adjusted in the function
-                self.readPollutantLoadingsInputData(currTimeStep)
-                # pollutant loadings calculated (or read) daily, unless adjusted in the function
-                self.calculatePollutantLoadings(currTimeStep, landSurface, groundwater)
-            else:
-                self.readPollutantLoadings(currTimeStep)
+            # daily input data for estimating the pollutant loadings, unless adjusted in the function
+            self.readPollutantLoadingsInputData(currTimeStep)
+            # pollutant loadings calculated (or read) daily, unless adjusted in the function
+            self.calculatePollutantLoadings(currTimeStep, landSurface, groundwater)
 
             # heat dumps from water temperature dependent power plants (J/day)
             self.PowTwload = pcr.cover(
@@ -2646,30 +2613,27 @@ class Routing:
         # DynQual: average irrigation water allocated over the last 30 days (needed for online runs where
         # loadings are calculated in the loop)
         if self.quality:
-            if self.calculateLoads:
-                # average irrigation gross demand over the last 30 days
-                irrGrossDemand = deepcopy(landSurface.irrGrossDemand)
-                deltaAno_irrGrossDemand = (
-                    pcr.max(0.0, irrGrossDemand) - self.avg_irrGrossDemand
-                )
-                self.avg_irrGrossDemand = (
-                    self.avg_irrGrossDemand
-                    + deltaAno_irrGrossDemand
-                    / pcr.min(30.0, self.timestepsToAvgDischarge)
-                )
-                self.avg_irrGrossDemand = pcr.max(0.0, self.avg_irrGrossDemand)
+            # average irrigation gross demand over the last 30 days
+            irrGrossDemand = deepcopy(landSurface.irrGrossDemand)
+            deltaAno_irrGrossDemand = (
+                pcr.max(0.0, irrGrossDemand) - self.avg_irrGrossDemand
+            )
+            self.avg_irrGrossDemand = (
+                self.avg_irrGrossDemand
+                + deltaAno_irrGrossDemand / pcr.min(30.0, self.timestepsToAvgDischarge)
+            )
+            self.avg_irrGrossDemand = pcr.max(0.0, self.avg_irrGrossDemand)
 
-                # average netLqWaterToSoil over the last 30 days
-                deltaAno_netLqWaterToSoil = (
-                    pcr.max(0.0, landSurface.netLqWaterToSoil)
-                    - self.avg_netLqWaterToSoil
-                )
-                self.avg_netLqWaterToSoil = (
-                    self.avg_netLqWaterToSoil
-                    + deltaAno_netLqWaterToSoil
-                    / pcr.min(30.0, self.timestepsToAvgDischarge)
-                )
-                self.avg_netLqWaterToSoil = pcr.max(0.0, self.avg_netLqWaterToSoil)
+            # average netLqWaterToSoil over the last 30 days
+            deltaAno_netLqWaterToSoil = (
+                pcr.max(0.0, landSurface.netLqWaterToSoil) - self.avg_netLqWaterToSoil
+            )
+            self.avg_netLqWaterToSoil = (
+                self.avg_netLqWaterToSoil
+                + deltaAno_netLqWaterToSoil
+                / pcr.min(30.0, self.timestepsToAvgDischarge)
+            )
+            self.avg_netLqWaterToSoil = pcr.max(0.0, self.avg_netLqWaterToSoil)
 
     def estimate_discharge_for_environmental_flow(self, channelStorage):
 
@@ -3561,28 +3525,6 @@ class Routing:
             + self.intLiv_FCload
             + self.extLiv_FCload
         )
-
-    def readPollutantLoadings(self, currTimeStep):
-        # use precalculated pollutant loadings
-        logger.info("Reading loadings directly")
-
-        # TDS loadings (all sectors combined)
-        self.TDSload = self.reader.read(
-            self.TDSloadNC, varName="TDSload", dateInput=str(currTimeStep.fulldate)
-        )
-        self.TDSload = pcr.ifthen(self.landmask, self.TDSload)
-
-        # BOD loadings (all sectors combined)
-        self.BODload = self.reader.read(
-            self.BODloadNC, varName="BODload", dateInput=str(currTimeStep.fulldate)
-        )
-        self.BODload = pcr.ifthen(self.landmask, self.BODload)
-
-        # FC loadings (all sectors combined)
-        self.FCload = self.reader.read(
-            self.FCloadNC, varName="FCload", dateInput=str(currTimeStep.fulldate)
-        )
-        self.FCload = pcr.ifthen(self.landmask, self.FCload)
 
     def qualityLocal(
         self, meteo, landSurface, groundwater, currTimeStep, timeSec=vos.secondsPerDay()

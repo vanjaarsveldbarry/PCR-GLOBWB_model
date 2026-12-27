@@ -315,6 +315,31 @@ class Reporting(object):
         #   for this variable, positive values indicates flow leaving aquifer (following PCR-GLOBWB assumption, opposite direction from MODFLOW) 
         self.baseflow = pcr.scalar(-1.0) * (totalBaseflowVolumeRate/self._model.modflow.cellAreaMap)
 
+        # groundwater flow between cells (unit: m3/day), following the MODFLOW flow directions
+        totalNetLateralFlow = pcr.scalar(0.0)
+        for i in range(1, self._model.modflow.number_of_layers+1):
+
+            # - through the right face (positive: to the east) and the front face (positive: to the south)
+            flow_right_face = pcr.cover(vars(self._model.modflow)['flowRightFaceLayer'+str(i)], 0.0)
+            flow_front_face = pcr.cover(vars(self._model.modflow)['flowFrontFaceLayer'+str(i)], 0.0)
+            vars(self)['flowRightFaceLayer'+str(i)] = pcr.ifthen(self._model.landmask, flow_right_face)
+            vars(self)['flowFrontFaceLayer'+str(i)] = pcr.ifthen(self._model.landmask, flow_front_face)
+
+            # - through the lower face (positive: downward), not available for the bottom layer
+            if i > 1:
+                vars(self)['flowLowerFaceLayer'+str(i)] = pcr.ifthen(self._model.landmask,
+                                                          pcr.cover(vars(self._model.modflow)['flowLowerFaceLayer'+str(i)], 0.0))
+
+            # - net lateral flow: inflow from the west and north neighbours minus outflow to the east and south neighbours
+            #   (positive: the cell gains water from its neighbours)
+            net_lateral_flow = pcr.shift0(flow_right_face, 0, -1) - flow_right_face +\
+                               pcr.shift0(flow_front_face, -1, 0) - flow_front_face
+            vars(self)['netLateralFlowLayer'+str(i)] = pcr.ifthen(self._model.landmask, net_lateral_flow)
+            totalNetLateralFlow += net_lateral_flow
+
+        # net lateral groundwater flux of all layers (unit: m/day, positive: the cell gains water from its neighbours)
+        self.netLateralGroundwaterFlux = pcr.ifthen(self._model.landmask, totalNetLateralFlow/self._model.modflow.cellAreaMap)
+
 
     def additional_post_processing(self):
 

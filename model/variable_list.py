@@ -1417,6 +1417,94 @@ description[pcrglobwb_variable_name]       = None
 comment[pcrglobwb_variable_name]           = None
 latex_symbol[pcrglobwb_variable_name]      = None
 
+# flowRightFaceLayer1
+pcrglobwb_variable_name = 'flowRightFaceLayer1'
+netcdf_short_name[pcrglobwb_variable_name] = 'groundwater_flow_right_face_layer_1'
+netcdf_unit[pcrglobwb_variable_name]       = 'm3.day-1'
+netcdf_monthly_total_unit[pcrglobwb_variable_name] = None 
+netcdf_yearly_total_unit[pcrglobwb_variable_name]  = None
+netcdf_long_name[pcrglobwb_variable_name]  = 'groundwater flow to the east neighbour cell in layer 1 (positive: eastward)'
+description[pcrglobwb_variable_name]       = None
+comment[pcrglobwb_variable_name]           = None
+latex_symbol[pcrglobwb_variable_name]      = None
+
+# flowFrontFaceLayer1
+pcrglobwb_variable_name = 'flowFrontFaceLayer1'
+netcdf_short_name[pcrglobwb_variable_name] = 'groundwater_flow_front_face_layer_1'
+netcdf_unit[pcrglobwb_variable_name]       = 'm3.day-1'
+netcdf_monthly_total_unit[pcrglobwb_variable_name] = None 
+netcdf_yearly_total_unit[pcrglobwb_variable_name]  = None
+netcdf_long_name[pcrglobwb_variable_name]  = 'groundwater flow to the south neighbour cell in layer 1 (positive: southward)'
+description[pcrglobwb_variable_name]       = None
+comment[pcrglobwb_variable_name]           = None
+latex_symbol[pcrglobwb_variable_name]      = None
+
+# flowRightFaceLayer2
+pcrglobwb_variable_name = 'flowRightFaceLayer2'
+netcdf_short_name[pcrglobwb_variable_name] = 'groundwater_flow_right_face_layer_2'
+netcdf_unit[pcrglobwb_variable_name]       = 'm3.day-1'
+netcdf_monthly_total_unit[pcrglobwb_variable_name] = None 
+netcdf_yearly_total_unit[pcrglobwb_variable_name]  = None
+netcdf_long_name[pcrglobwb_variable_name]  = 'groundwater flow to the east neighbour cell in layer 2 (positive: eastward)'
+description[pcrglobwb_variable_name]       = None
+comment[pcrglobwb_variable_name]           = None
+latex_symbol[pcrglobwb_variable_name]      = None
+
+# flowFrontFaceLayer2
+pcrglobwb_variable_name = 'flowFrontFaceLayer2'
+netcdf_short_name[pcrglobwb_variable_name] = 'groundwater_flow_front_face_layer_2'
+netcdf_unit[pcrglobwb_variable_name]       = 'm3.day-1'
+netcdf_monthly_total_unit[pcrglobwb_variable_name] = None 
+netcdf_yearly_total_unit[pcrglobwb_variable_name]  = None
+netcdf_long_name[pcrglobwb_variable_name]  = 'groundwater flow to the south neighbour cell in layer 2 (positive: southward)'
+description[pcrglobwb_variable_name]       = None
+comment[pcrglobwb_variable_name]           = None
+latex_symbol[pcrglobwb_variable_name]      = None
+
+# flowLowerFaceLayer2
+pcrglobwb_variable_name = 'flowLowerFaceLayer2'
+netcdf_short_name[pcrglobwb_variable_name] = 'groundwater_flow_lower_face_layer_2'
+netcdf_unit[pcrglobwb_variable_name]       = 'm3.day-1'
+netcdf_monthly_total_unit[pcrglobwb_variable_name] = None 
+netcdf_yearly_total_unit[pcrglobwb_variable_name]  = None
+netcdf_long_name[pcrglobwb_variable_name]  = 'groundwater flow from layer 2 (upper) to layer 1 (lower) (positive: downward)'
+description[pcrglobwb_variable_name]       = None
+comment[pcrglobwb_variable_name]           = None
+latex_symbol[pcrglobwb_variable_name]      = None
+
+# netLateralFlowLayer1
+pcrglobwb_variable_name = 'netLateralFlowLayer1'
+netcdf_short_name[pcrglobwb_variable_name] = 'net_lateral_groundwater_flow_layer_1'
+netcdf_unit[pcrglobwb_variable_name]       = 'm3.day-1'
+netcdf_monthly_total_unit[pcrglobwb_variable_name] = None 
+netcdf_yearly_total_unit[pcrglobwb_variable_name]  = None
+netcdf_long_name[pcrglobwb_variable_name]  = 'net lateral groundwater flow into the cell in layer 1 (positive: net inflow)'
+description[pcrglobwb_variable_name]       = None
+comment[pcrglobwb_variable_name]           = None
+latex_symbol[pcrglobwb_variable_name]      = None
+
+# netLateralFlowLayer2
+pcrglobwb_variable_name = 'netLateralFlowLayer2'
+netcdf_short_name[pcrglobwb_variable_name] = 'net_lateral_groundwater_flow_layer_2'
+netcdf_unit[pcrglobwb_variable_name]       = 'm3.day-1'
+netcdf_monthly_total_unit[pcrglobwb_variable_name] = None 
+netcdf_yearly_total_unit[pcrglobwb_variable_name]  = None
+netcdf_long_name[pcrglobwb_variable_name]  = 'net lateral groundwater flow into the cell in layer 2 (positive: net inflow)'
+description[pcrglobwb_variable_name]       = None
+comment[pcrglobwb_variable_name]           = None
+latex_symbol[pcrglobwb_variable_name]      = None
+
+# netLateralGroundwaterFlux
+pcrglobwb_variable_name = 'netLateralGroundwaterFlux'
+netcdf_short_name[pcrglobwb_variable_name] = 'net_lateral_groundwater_flux'
+netcdf_unit[pcrglobwb_variable_name]       = 'm.day-1'
+netcdf_monthly_total_unit[pcrglobwb_variable_name] = None 
+netcdf_yearly_total_unit[pcrglobwb_variable_name]  = None
+netcdf_long_name[pcrglobwb_variable_name]  = 'net lateral groundwater flux into the cell, all layers (positive: net inflow)'
+description[pcrglobwb_variable_name]       = None
+comment[pcrglobwb_variable_name]           = None
+latex_symbol[pcrglobwb_variable_name]      = None
+
 # groundwaterVolumeEstimate
 pcrglobwb_variable_name = 'groundwaterVolumeEstimate'
 netcdf_short_name[pcrglobwb_variable_name] = 'groundwater_volume_estimate'

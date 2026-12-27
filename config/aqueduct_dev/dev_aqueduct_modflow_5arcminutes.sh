@@ -13,15 +13,17 @@ REPO_ROOT="$(cd "$CONFIG_DIR/../.." && pwd)"
 DATA_DIR="$(cd "$REPO_ROOT/../../data" && pwd)"
 
 # use full months, as MODFLOW runs at the end of each month (its results are used from the next month)
-START_DATE=2000-01-01
-END_DATE=2000-02-29
+# November and December: monthly, annual and state merging only happen on 31 December,
+# and the monthly merging needs at least two months (with one month, the merged monthly files are empty)
+START_DATE=2000-11-01
+END_DATE=2000-12-31
 
 # number of times that START_DATE until 31 December of the same year is repeated before the actual run
 # (PCR-GLOBWB and MODFLOW together; set START_DATE to 1 January to repeat full years)
 SPINUP_YEARS=0
 
 INPUT_DIR="$DATA_DIR/aqueduct/input"
-OUTPUT_DIR="$DATA_DIR/output/aqueduct_dev/5arcminutes_modflow_M33_M34"
+OUTPUT_DIR="$DATA_DIR/output/aqueduct_dev/5arcminutes_modflow_M33_M34_merging_test"
 
 # M33 and M34: Scandinavia and the Baltic, the smallest two clones with a long shared border
 # (number_of_clones and the extent in the ini file must match this selection)

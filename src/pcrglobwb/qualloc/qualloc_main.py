@@ -15,8 +15,8 @@ from pcrglobwb.qualloc.file_handler import close_nc_cache, read_file_entry
 from pcrglobwb.qualloc.initial_conditions_handler import (
     get_initial_condition_as_timed_dict,
     get_initial_conditions,
+    qualloc_report_initial_conditions,
 )
-from pcrglobwb.qualloc.qualloc_reporting import qualloc_report_initial_conditions
 from pcrglobwb.qualloc.spatialDataSet2PCR import cloneAttributes
 from pcrglobwb.qualloc.water_management import (
     very_small_number,

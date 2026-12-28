@@ -59,7 +59,7 @@ resample_methods = {
 nc_mv_id_str = "_FillValue"
 # default netCDF format and variable attributes for createVariable; testVerbose flags output
 default_nc_format = "NETCDF3_CLASSIC"
-default_zlib = False
+default_compression = None
 default_complevel = 4
 default_shuffle = True
 default_fletcher32 = False
@@ -336,7 +336,7 @@ the netCDF4 createVariable function.
     cache:              dictionary with already open files.
 
     Any or all of the following:
-    zlib, complevel, shuffle,
+    compression, complevel, shuffle,
     fletcher32, contiguous, chunksizes, endian,
     least_significant_digit, fill_value;
     nc_var_attrs:       a dictionary holding all netCDF variable attributes;
@@ -351,7 +351,7 @@ the netCDF4 createVariable function.
     nc_defaults["varname"] = name
     nc_defaults["datatype"] = datatype
     nc_defaults["dimensions"] = dimensions
-    nc_defaults["zlib"] = default_zlib
+    nc_defaults["compression"] = default_compression
     nc_defaults["complevel"] = default_complevel
     nc_defaults["shuffle"] = default_shuffle
     nc_defaults["fletcher32"] = default_fletcher32
@@ -384,10 +384,8 @@ the netCDF4 createVariable function.
 
         if key in nc_defaults:
 
-            nc_var_attrs[key] = nc_var_attrs[key]
-
             # strip the keyword from the attributes
-            del nc_var_attrs[key]
+            nc_defaults[key] = nc_var_attrs.pop(key)
 
     if ncfilename in cache:
         rootgrp = cache[ncfilename]
@@ -452,7 +450,7 @@ variable information to the netCDF file.
     cache:              dictionary with already open files.
 
     Any or all of the following to create the variables:
-    zlib, complevel, shuffle,
+    compression, complevel, shuffle,
     fletcher32, contiguous, chunksizes, endian,
     least_significant_digit, fill_value;
     nc_var_attrs:       a dictionary holding all netCDF variable attributes;
@@ -1097,7 +1095,7 @@ output netCDF files.
 
 """
 
-    def __init__(self, model_configuration):
+    def __init__(self, iniItems):
 
         # cache of open files, dimensions per variable and the timed variable
         self.cache = {}
@@ -1111,23 +1109,17 @@ output netCDF files.
             pcr.xcoordinate(pcr.spatial(pcr.boolean(1))), default_fill_value
         )[0, :]
 
-        # netCDF format and zlib setup
         self.default_fill_value = default_fill_value
-        self.nc_format = default_nc_format
-        self.zlib = default_zlib
-        if "nc_format" in model_configuration.reporting:
-            self.format = model_configuration.convert_string_to_input(
-                model_configuration.reporting["nc_format"], str
-            )
-        if "zlib" in model_configuration.reporting:
-            self.format = model_configuration.convert_string_to_input(
-                model_configuration.reporting["zlib"], bool
-            )
+        self.nc_format = iniItems.reportingOptions.get("formatNetCDF", "NETCDF4")
+        self.compression = iniItems.reportingOptions.get("compression", "None")
+        if self.compression == "None":
+            self.compression = None
+        self.complevel = int(
+            iniItems.reportingOptions.get("complevel", default_complevel)
+        )
 
         # general netCDF attributes from the ini file
-        self.nc_global_attributes = self.get_general_netcdf_attributes(
-            model_configuration
-        )
+        self.nc_global_attributes = self.get_general_netcdf_attributes(iniItems)
 
         self.dimension_info = {}
 
@@ -1164,20 +1156,15 @@ output netCDF files.
             "units": "degrees_east",
         }
 
-    def get_general_netcdf_attributes(self, model_configuration):
+    def get_general_netcdf_attributes(self, iniItems):
 
-        nc_default_attributes = {
-            "title": f"QUAlloc run for {model_configuration.general['scenarioname']}",
-            "history": f"Created on {model_configuration._timestamp_str}",
-            "institution": "Dept. Physical Geography, Utrecht University (r.vanbeek@uu.nl)",
+        nc_global_attributes = {
+            "title": "QUAlloc output",
+            "history": f"Created on {iniItems._timestamp.isoformat(timespec='seconds')}",
+            "institution": iniItems.globalOptions["institution"],
         }
-        nc_global_attributes = dict(model_configuration.netcdfattrs)
-
-        # add defaults if necessary
-        for key, attribute in nc_default_attributes.items():
-
-            if key not in nc_global_attributes:
-                nc_global_attributes[key] = attribute
+        if "author" in iniItems.quallocOptions:
+            nc_global_attributes["author"] = iniItems.quallocOptions["author"]
 
         return nc_global_attributes
 
@@ -1322,6 +1309,8 @@ Function wraps around the functions add_dimension_to_netCDF and add_variable_to_
             long_name=long_name,
             standard_name=standard_name,
             units=variable_units,
+            compression=self.compression,
+            complevel=self.complevel,
         )
 
     def add_data_to_netCDF(

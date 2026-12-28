@@ -159,6 +159,11 @@ class Configuration:
             for (old_section, old_key), (new_section, new_key) in renamed_keys.items()
             if old_key in vars(self).get(old_section, {})
         ]
+        if "configuration_file_for_qualloc" in self.waterManagementOptions:
+            errors.append(
+                "[waterManagementOptions] configuration_file_for_qualloc is replaced by "
+                "globalOptions.quallocOutputDir and the [quallocOptions] section"
+            )
         if errors:
             raise ValueError(
                 f"{self.iniFileName} uses moved or renamed keys:\n" + "\n".join(errors)
@@ -171,6 +176,11 @@ class Configuration:
         self.logFileDir = vos.getFullPath("log/", outputDir)
         self.endStateDir = vos.getFullPath("states/", outputDir)
         self.mapsDir = vos.getFullPath("maps/", outputDir)
+        self.using_qualloc = self.waterManagementOptions.get("using_qualloc") == "True"
+        if self.using_qualloc:
+            quallocOutputDir = self.globalOptions["quallocOutputDir"]
+            self.quallocNCDir = vos.getFullPath("netcdf/", quallocOutputDir)
+            self.quallocStateDir = vos.getFullPath("states/", quallocOutputDir)
         self.starting_directory = os.path.abspath(os.path.dirname(__file__))
 
     def repair_ini_key_names(self):

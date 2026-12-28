@@ -9,6 +9,7 @@ from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.qualloc.basic_functions import (
     pcr_return_val_div_zero,
     pcr_share_identical_maps,
+    split_option,
 )
 from pcrglobwb.qualloc.file_handler import close_nc_cache, read_file_entry
 from pcrglobwb.qualloc.initial_conditions_handler import (
@@ -69,48 +70,39 @@ class qualloc_model:
 
     def __init__(
         self,
-        model_configuration,
+        iniItems,
         model_time,
-        model_flags={},
         initial_conditions=None,
     ):
 
-        self.model_configuration = model_configuration
+        self.iniItems = iniItems
 
-        self.model_flags = model_flags
+        self.model_flags = {}
 
-        self.model_flags["water_quality_flag"] = False
-        if "water_quality" in vars(self.model_configuration):
-            self.model_flags["water_quality_flag"] = eval(
-                self.model_configuration.water_quality["water_quality_flag"]
-            )
+        self.model_flags["water_quality_flag"] = (
+            self.iniItems.quallocOptions["water_quality_flag"] == "True"
+        )
 
         self.model_flags["groundwater_pumping_capacity_flag"] = False
         if (
-            "groundwater_regional_pumping_capacity"
-            in self.model_configuration.water_management
-            and self.model_configuration.water_management[
-                "groundwater_regional_pumping_capacity"
-            ]
+            "groundwater_regional_pumping_capacity" in self.iniItems.quallocOptions
+            and self.iniItems.quallocOptions["groundwater_regional_pumping_capacity"]
             != "None"
         ):
             self.model_flags["groundwater_pumping_capacity_flag"] = True
 
         self.model_flags["surfacewater_pumping_capacity_flag"] = False
         if (
-            "surfacewater_regional_pumping_capacity"
-            in self.model_configuration.water_management
-            and self.model_configuration.water_management[
-                "surfacewater_regional_pumping_capacity"
-            ]
+            "surfacewater_regional_pumping_capacity" in self.iniItems.quallocOptions
+            and self.iniItems.quallocOptions["surfacewater_regional_pumping_capacity"]
             != "None"
         ):
             self.model_flags["surfacewater_pumping_capacity_flag"] = True
 
         self.model_flags["desalinated_water_use_flag"] = False
-        if "desalinated_water_use_flag" in self.model_configuration.water_management:
-            self.model_flags["desalinated_water_use_flag"] = eval(
-                self.model_configuration.water_management["desalinated_water_use_flag"]
+        if "desalinated_water_use_flag" in self.iniItems.quallocOptions:
+            self.model_flags["desalinated_water_use_flag"] = (
+                self.iniItems.quallocOptions["desalinated_water_use_flag"] == "True"
             )
 
         # modules with initial conditions
@@ -122,7 +114,7 @@ class qualloc_model:
 
         self.model_time = model_time
 
-        self.model_configuration.clone_attributes = cloneAttributes()
+        self.clone_attributes = cloneAttributes()
 
         logger.info(
             str.join(
@@ -140,26 +132,25 @@ class qualloc_model:
         )
 
         logger.info(
-            f'run started at {self.model_configuration._timestamp_str} for {self.model_configuration.general["scenarioname"]} '
-            f"over {self.model_time.startTime} - {self.model_time.endTime} using daily time increments"
+            f"QUAlloc run over {self.model_time.startTime} - {self.model_time.endTime} using daily time increments"
         )
 
     def initialize(self):
 
         # stand-alone QUAlloc: read the land mask
         self.landmask = read_file_entry(
-            filename=self.model_configuration.general["clone"],
-            variablename=self.model_configuration.general["landmask_ncvariable"],
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            filename=self.iniItems.globalOptions["cloneMap"],
+            variablename="landmask",
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Boolean,
         )
 
         self.cellarea = read_file_entry(
-            filename=self.model_configuration.general["cellarea"],
-            variablename=self.model_configuration.general["cellarea_ncvariable"],
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            filename=self.iniItems.routingOptions["cellAreaMap"],
+            variablename=ncvariable_name(self.iniItems.routingOptions, "cellAreaMap"),
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Scalar,
         )
 
@@ -169,7 +160,7 @@ class qualloc_model:
         # check the use of pumping capacity
         if (
             not self.model_flags["groundwater_pumping_capacity_flag"]
-            or self.model_configuration.water_management[
+            or self.iniItems.quallocOptions[
                 "groundwater_longterm_potential_withdrawal_ini"
             ]
             == "None"
@@ -177,7 +168,7 @@ class qualloc_model:
             files_to_exclude.append("groundwater_longterm_potential_withdrawal_ini")
         if (
             not self.model_flags["surfacewater_pumping_capacity_flag"]
-            or self.model_configuration.water_management[
+            or self.iniItems.quallocOptions[
                 "surfacewater_longterm_potential_withdrawal_ini"
             ]
             == "None"
@@ -187,111 +178,99 @@ class qualloc_model:
         if isinstance(self.initial_conditions, NoneType):
             # initial warm states
             self.initial_conditions = get_initial_conditions(
-                self.model_configuration,
+                self.iniItems,
+                self.clone_attributes,
                 self.model_time.startTimeFull,
                 files_to_exclude=files_to_exclude,
             )
 
         # reporting of the initial conditions
         self.report_initial_conditions_to_file = qualloc_report_initial_conditions(
-            self.model_configuration, self.initial_conditions, self.model_flags
+            self.iniItems, self.initial_conditions, self.model_flags
         )
 
         # surface water channel properties for the long-term availability; these differ from PCR-GLOBWB
         # clamps and derives the channel length differently
         self.ldd = read_file_entry(
-            filename=self.model_configuration.surfacewater["ldd"],
-            variablename=ncvariable_name(self.model_configuration.surfacewater, "ldd"),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            filename=self.iniItems.routingOptions["lddMap"],
+            variablename=ncvariable_name(self.iniItems.routingOptions, "lddMap"),
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Ldd,
         )
         self.ldd = pcr.lddrepair(self.ldd)
         self.channel_gradient = read_file_entry(
-            filename=self.model_configuration.surfacewater["channel_gradient"],
-            variablename=ncvariable_name(
-                self.model_configuration.surfacewater, "channel_gradient"
-            ),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            filename=self.iniItems.routingOptions["gradient"],
+            variablename=ncvariable_name(self.iniItems.routingOptions, "gradient"),
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Scalar,
         )
         self.channel_gradient = pcr.max(1.0e-6, self.channel_gradient)
         self.channel_width = read_file_entry(
-            filename=self.model_configuration.surfacewater["channel_width"],
+            filename=self.iniItems.routingOptions["constantChannelWidth"],
             variablename=ncvariable_name(
-                self.model_configuration.surfacewater, "channel_width"
+                self.iniItems.routingOptions, "constantChannelWidth"
             ),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Scalar,
         )
         self.channel_width = pcr.max(5.0, self.channel_width)
         # channel_length [m] = tortuosity * sqrt(cell_area [m2]), tortuosity = 1.3
         self.channel_length = 1.3 * pcr.sqrt(self.cellarea)
         self.mannings_n = read_file_entry(
-            filename=self.model_configuration.surfacewater["mannings_n"],
-            variablename=ncvariable_name(
-                self.model_configuration.surfacewater, "mannings_n"
-            ),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            filename=self.iniItems.routingOptions["manningsN"],
+            variablename=ncvariable_name(self.iniItems.routingOptions, "manningsN"),
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Scalar,
         )
 
         # water management: sectors, sources and withdrawals
         sector_names = ["irrigation", "domestic", "industry", "livestock"]
-        if "sector_names" in self.model_configuration.water_management:
-            sector_names = self.model_configuration.convert_string_to_input(
-                self.model_configuration.water_management["sector_names"], str
-            )
+        if "sector_names" in self.iniItems.quallocOptions:
+            sector_names = split_option(self.iniItems.quallocOptions["sector_names"])
 
         source_names = ["groundwater", "surfacewater"]
-        if "source_names" in self.model_configuration.water_management:
-            source_names = self.model_configuration.convert_string_to_input(
-                self.model_configuration.water_management["source_names"], str
-            )
+        if "source_names" in self.iniItems.quallocOptions:
+            source_names = split_option(self.iniItems.quallocOptions["source_names"])
 
         withdrawal_names = ["renewable", "nonrenewable"]
-        if "withdrawal_names" in self.model_configuration.water_management:
-            withdrawal_names = self.model_configuration.convert_string_to_input(
-                self.model_configuration.water_management["withdrawal_names"], str
+        if "withdrawal_names" in self.iniItems.quallocOptions:
+            withdrawal_names = split_option(
+                self.iniItems.quallocOptions["withdrawal_names"]
             )
 
         # allocation zones
         groundwater_allocation_zones = read_file_entry(
-            filename=self.model_configuration.water_management[
-                "groundwater_allocation_zones"
-            ],
+            filename=self.iniItems.quallocOptions["groundwater_allocation_zones"],
             variablename=ncvariable_name(
-                self.model_configuration.water_management,
+                self.iniItems.quallocOptions,
                 "groundwater_allocation_zones",
             ),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Nominal,
         )
         surfacewater_allocation_zones = read_file_entry(
-            filename=self.model_configuration.water_management[
-                "surfacewater_allocation_zones"
-            ],
+            filename=self.iniItems.quallocOptions["surfacewater_allocation_zones"],
             variablename=ncvariable_name(
-                self.model_configuration.water_management,
+                self.iniItems.quallocOptions,
                 "surfacewater_allocation_zones",
             ),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Nominal,
         )
         desalwater_allocation_zones = read_file_entry(
-            filename=self.model_configuration.water_management[
-                "desalwater_allocation_zones"
-            ],
+            filename=self.iniItems.quallocOptions["desalwater_allocation_zones"],
             variablename=ncvariable_name(
-                self.model_configuration.water_management, "desalwater_allocation_zones"
+                self.iniItems.quallocOptions,
+                "desalwater_allocation_zones",
             ),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Nominal,
         )
         groundwater_allocation_zones = pcr.ifthen(
@@ -322,39 +301,33 @@ class qualloc_model:
 
         # withdrawal points
         groundwater_withdrawal_points = read_file_entry(
-            filename=self.model_configuration.water_management[
-                "groundwater_withdrawal_points"
-            ],
+            filename=self.iniItems.quallocOptions["groundwater_withdrawal_points"],
             variablename=ncvariable_name(
-                self.model_configuration.water_management,
+                self.iniItems.quallocOptions,
                 "groundwater_withdrawal_points",
             ),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Ordinal,
         )
         surfacewater_withdrawal_points = read_file_entry(
-            filename=self.model_configuration.water_management[
-                "surfacewater_withdrawal_points"
-            ],
+            filename=self.iniItems.quallocOptions["surfacewater_withdrawal_points"],
             variablename=ncvariable_name(
-                self.model_configuration.water_management,
+                self.iniItems.quallocOptions,
                 "surfacewater_withdrawal_points",
             ),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Ordinal,
         )
         desalwater_withdrawal_points = read_file_entry(
-            filename=self.model_configuration.water_management[
-                "desalwater_withdrawal_points"
-            ],
+            filename=self.iniItems.quallocOptions["desalwater_withdrawal_points"],
             variablename=ncvariable_name(
-                self.model_configuration.water_management,
+                self.iniItems.quallocOptions,
                 "desalwater_withdrawal_points",
             ),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Ordinal,
         )
         groundwater_withdrawal_points = pcr.cover(groundwater_withdrawal_points, 0)
@@ -363,27 +336,23 @@ class qualloc_model:
 
         # withdrawal capacity
         groundwater_withdrawal_capacity = read_file_entry(
-            filename=self.model_configuration.water_management[
-                "groundwater_withdrawal_capacity"
-            ],
+            filename=self.iniItems.quallocOptions["groundwater_withdrawal_capacity"],
             variablename=ncvariable_name(
-                self.model_configuration.water_management,
+                self.iniItems.quallocOptions,
                 "groundwater_withdrawal_capacity",
             ),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Scalar,
         )
         surfacewater_withdrawal_capacity = read_file_entry(
-            filename=self.model_configuration.water_management[
-                "surfacewater_withdrawal_capacity"
-            ],
+            filename=self.iniItems.quallocOptions["surfacewater_withdrawal_capacity"],
             variablename=ncvariable_name(
-                self.model_configuration.water_management,
+                self.iniItems.quallocOptions,
                 "surfacewater_withdrawal_capacity",
             ),
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Scalar,
         )
 
@@ -487,21 +456,17 @@ class qualloc_model:
 
         # weights per water source
         groundwater_update_weight = read_file_entry(
-            filename=self.model_configuration.water_management[
-                "groundwater_update_weight"
-            ],
+            filename=self.iniItems.quallocOptions["groundwater_update_weight"],
             variablename="groundwater_update_weight",
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Scalar,
         )
         surfacewater_update_weight = read_file_entry(
-            filename=self.model_configuration.water_management[
-                "surfacewater_update_weight"
-            ],
+            filename=self.iniItems.quallocOptions["surfacewater_update_weight"],
             variablename="surfacewater_update_weight",
-            inputpath=self.model_configuration.general["inputpath"],
-            clone_attributes=self.model_configuration.clone_attributes,
+            inputpath=self.iniItems.globalOptions["inputDir"],
+            clone_attributes=self.clone_attributes,
             datatype=pcr.Scalar,
         )
 
@@ -510,10 +475,10 @@ class qualloc_model:
         for sector_name in sector_names:
             var = f"{sector_name}_update_weight"
             gross_demand_update_weight[sector_name] = read_file_entry(
-                filename=self.model_configuration.water_management[var],
+                filename=self.iniItems.quallocOptions[var],
                 variablename=var,
-                inputpath=self.model_configuration.general["inputpath"],
-                clone_attributes=self.model_configuration.clone_attributes,
+                inputpath=self.iniItems.globalOptions["inputDir"],
+                clone_attributes=self.clone_attributes,
                 datatype=pcr.Scalar,
             )
 
@@ -540,13 +505,13 @@ class qualloc_model:
 
                 key = f"prioritization_{source_name}_{sector_name}"
 
-                if key in self.model_configuration.water_management:
+                if key in self.iniItems.quallocOptions:
 
                     values = read_file_entry(
-                        filename=self.model_configuration.water_management[key],
-                        variablename=self.model_configuration.water_management[key],
-                        inputpath=self.model_configuration.general["inputpath"],
-                        clone_attributes=self.model_configuration.clone_attributes,
+                        filename=self.iniItems.quallocOptions[key],
+                        variablename=self.iniItems.quallocOptions[key],
+                        inputpath=self.iniItems.globalOptions["inputDir"],
+                        clone_attributes=self.clone_attributes,
                         datatype=pcr.Scalar,
                     )
 
@@ -561,7 +526,7 @@ class qualloc_model:
         self.water_management = water_management(
             landmask=self.landmask,
             cellarea=self.cellarea,
-            time_increment=self.model_configuration.water_management["time_increment"],
+            time_increment=self.iniItems.quallocOptions["time_increment"],
             time_step_length=self.model_time.timeStep,
             desalwater_allocation_zones=desalwater_allocation_zones,
             desalwater_withdrawal_points=desalwater_withdrawal_points,
@@ -692,8 +657,8 @@ class qualloc_model:
             for constituent_name in constituent_names:
                 var = f"limit_{constituent_name}_{sector_name}"
 
-                if var in self.model_configuration.water_quality:
-                    limit = self.model_configuration.water_quality[var]
+                if var in self.iniItems.quallocOptions:
+                    limit = self.iniItems.quallocOptions[var]
                 else:
                     limit = None
                     logger.info(
@@ -710,8 +675,8 @@ class qualloc_model:
                 limit = read_file_entry(
                     filename=limit,
                     variablename=ncvariable,
-                    inputpath=self.model_configuration.general["inputpath"],
-                    clone_attributes=self.model_configuration.clone_attributes,
+                    inputpath=self.iniItems.globalOptions["inputDir"],
+                    clone_attributes=self.clone_attributes,
                     datatype=pcr.Scalar,
                 )
 
@@ -725,7 +690,7 @@ class qualloc_model:
 
                 if self.model_flags["water_quality_flag"]:
                     # whether the constituent has long-term water quality data
-                    if f"{var}_ini" in self.model_configuration.water_quality:
+                    if f"{var}_ini" in self.iniItems.quallocOptions:
                         constituent_longterm_quality = self.initial_conditions[
                             "water_quality"
                         ][var]
@@ -764,10 +729,8 @@ class qualloc_model:
 
                 # whether the constituent has short-term water quality data
                 if self.model_flags["water_quality_flag"]:
-                    if f"{var}_ncfile" in self.model_configuration.water_quality:
-                        ncfilename = self.model_configuration.water_quality[
-                            f"{var}_ncfile"
-                        ]
+                    if f"{var}_ncfile" in self.iniItems.quallocOptions:
+                        ncfilename = self.iniItems.quallocOptions[f"{var}_ncfile"]
                     else:
                         ncfilename = "0.0"
                         logger.info(
@@ -781,12 +744,12 @@ class qualloc_model:
                 self.water_quality_forcing_info[var] = {
                     "ncfilename": ncfilename,
                     "ncvariable": water_quality_forcing_variables[var],
-                    "inputpath": self.model_configuration.general["inputpath"],
+                    "inputpath": self.iniItems.globalOptions["inputDir"],
                 }
 
         self.water_quality = water_quality(
             landmask=self.landmask,
-            time_increment=self.model_configuration.water_management["time_increment"],
+            time_increment=self.iniItems.quallocOptions["time_increment"],
             source_names=self.water_management.source_names,
             constituent_names=constituent_names,
             constituent_limits=constituent_limits,
@@ -914,7 +877,7 @@ class qualloc_model:
                                 "ncvariable"
                             ],
                             inputpath=self.water_quality_forcing_info[key]["inputpath"],
-                            clone_attributes=self.model_configuration.clone_attributes,
+                            clone_attributes=self.clone_attributes,
                             datatype=pcr.Scalar,
                             date=date,
                             date_selection_method="nearest",
@@ -964,10 +927,10 @@ class qualloc_model:
         if self.model_flags[flag_name]:
 
             var_out = read_file_entry(
-                filename=self.model_configuration.water_management[file_name],
+                filename=self.iniItems.quallocOptions[file_name],
                 variablename=file_name,
-                inputpath=self.model_configuration.general["inputpath"],
-                clone_attributes=self.model_configuration.clone_attributes,
+                inputpath=self.iniItems.globalOptions["inputDir"],
+                clone_attributes=self.clone_attributes,
                 datatype=pcr.Scalar,
                 date=date,
                 date_selection_method="exact",
@@ -1000,12 +963,10 @@ class qualloc_model:
                     ]:
 
                         var_out = read_file_entry(
-                            filename=self.model_configuration.water_management[
-                                file_name
-                            ],
+                            filename=self.iniItems.quallocOptions[file_name],
                             variablename=var,
-                            inputpath=self.model_configuration.general["inputpath"],
-                            clone_attributes=self.model_configuration.clone_attributes,
+                            inputpath=self.iniItems.globalOptions["inputDir"],
+                            clone_attributes=self.clone_attributes,
                             datatype=dtype,
                             date=datetime.datetime(date.year, 1, 1),
                             date_selection_method="exact",

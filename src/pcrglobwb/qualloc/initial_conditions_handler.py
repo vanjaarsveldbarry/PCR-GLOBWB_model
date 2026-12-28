@@ -14,6 +14,9 @@ logger = logging.getLogger(__name__)
 
 NoneType = type(None)
 
+# initial conditions of the water quality module; all others belong to water management
+water_quality_constituents = ("temperature", "organic", "salinity", "pathogen")
+
 pcrFieldType = pcr._pcraster.Field
 
 
@@ -42,25 +45,22 @@ def test_timed_netcdf(filename, path="", time_interval_days=365):
 
 
 def get_initial_conditions(
-    model_configuration, date, ini_identifiers=["_ini"], files_to_exclude=[]
+    iniItems, clone_attributes, date, ini_identifiers=["_ini"], files_to_exclude=[]
 ):
     """
 
 get_initial_conditions: function to read the initial conditions that can be \
 found in the model configuration file at the start of the model run.
-All sections of the configuration file are read and those that are identified \
+The quallocOptions section of the ini file is read and entries that are identified \
 by the appropriate suffix are added to a dictionary in this class with the \
 appropriate key and value pairs.
 
     Input:
     ======
-    model_configuration    : class holding all the information that was parsed
-                            from the configuration file that are organized as
-                            dictionaries with key, value pairs; values are
-                            strings that can refer to files with spatio-
-                            temporal input or (alpha)numerical values; only
-                            those that are identified as initial conditions
-                            are read and copied as the initial_conditons;
+    iniItems               : PCR-GLOBWB configuration; values are strings that
+                            can refer to files with spatio-temporal input or
+                            (alpha)numerical values;
+    clone_attributes       : clone attributes that define the area of interest;
     date:                   start date of the simulation which is used to find,
                             if relevant, the necessary temporal information in
                             the file;
@@ -91,90 +91,88 @@ appropriate key and value pairs.
     # initialize the initial conditions
     initial_conditions = {}
 
-    # iterate over the sections
-    for section_name, section_info in vars(model_configuration).items():
+    # process the key-value pairs identified as initial settings
+    for key, entry in iniItems.quallocOptions.items():
 
-        if isinstance(section_info, dict):
+        if len(key) > 4 and key not in files_to_exclude:
 
-            # process the key-value pairs identified as initial settings
-            for key, entry in section_info.items():
+            suffix = key[-4:]
+            if suffix in ini_identifiers:
 
-                if len(key) > 4 and key not in files_to_exclude:
+                # the variable name in the netCDF file equals the name in the configuration file
+                variablename = key[:-4]
+                section_name = (
+                    "water_quality"
+                    if variablename.endswith(water_quality_constituents)
+                    else "water_management"
+                )
 
-                    suffix = key[-4:]
-                    if suffix in ini_identifiers:
+                # add the section as an empty dictionary if not yet present
+                if section_name not in initial_conditions:
+                    initial_conditions[section_name] = {}
 
-                        # the variable name in the netCDF file equals the name in the configuration file
-                        variablename = key[:-4]
+                # decide how to process the data
+                timed_netcdf, nc_dates = test_timed_netcdf(
+                    entry, iniItems.globalOptions["inputDir"]
+                )
 
-                        # add the section as an empty dictionary if not yet present
-                        if section_name not in initial_conditions:
-                            initial_conditions[section_name] = {}
+                if len(nc_dates) == 0:
+                    nc_dates = [date]
 
-                        # decide how to process the data
-                        timed_netcdf, nc_dates = test_timed_netcdf(
-                            entry, model_configuration.inputpath
+                # a single field or a time series
+                if timed_netcdf:
+
+                    # time series: a dictionary of dates and values
+
+                    initial_conditions[section_name][variablename] = {}
+
+                    for nc_date in nc_dates:
+                        value = read_file_entry(
+                            filename=entry,
+                            variablename=variablename,
+                            inputpath=iniItems.globalOptions["inputDir"],
+                            clone_attributes=clone_attributes,
+                            date=nc_date,
+                            date_selection_method="exact",
+                            allow_year_substitution=True,
                         )
 
-                        if len(nc_dates) == 0:
-                            nc_dates = [date]
+                        initial_conditions[section_name][variablename][nc_date] = value
 
-                        # a single field or a time series
-                        if timed_netcdf:
+                else:
 
-                            # time series: a dictionary of dates and values
+                    date_selection_method = "before"
+                    allow_year_substitution = True
 
-                            initial_conditions[section_name][variablename] = {}
+                    if nc_dates[-1] >= date:
+                        nc_date = nc_dates[-1]
+                    else:
+                        nc_date = date
 
-                            for nc_date in nc_dates:
-                                value = read_file_entry(
-                                    filename=entry,
-                                    variablename=variablename,
-                                    inputpath=model_configuration.inputpath,
-                                    clone_attributes=model_configuration.clone_attributes,
-                                    date=nc_date,
-                                    date_selection_method="exact",
-                                    allow_year_substitution=True,
-                                )
+                    value = read_file_entry(
+                        filename=entry,
+                        variablename=variablename,
+                        inputpath=iniItems.globalOptions["inputDir"],
+                        clone_attributes=clone_attributes,
+                        date=nc_date,
+                        date_selection_method=date_selection_method,
+                        allow_year_substitution=allow_year_substitution,
+                    )
+                    # add the value under the reduced key
+                    initial_conditions[section_name][variablename] = value
 
-                                initial_conditions[section_name][variablename][
-                                    nc_date
-                                ] = value
-
-                        else:
-
-                            date_selection_method = "before"
-                            allow_year_substitution = True
-
-                            if nc_dates[-1] >= date:
-                                nc_date = nc_dates[-1]
-                            else:
-                                nc_date = date
-
-                            value = read_file_entry(
-                                filename=entry,
-                                variablename=variablename,
-                                inputpath=model_configuration.inputpath,
-                                clone_attributes=model_configuration.clone_attributes,
-                                date=nc_date,
-                                date_selection_method=date_selection_method,
-                                allow_year_substitution=allow_year_substitution,
-                            )
-                            # add the value under the reduced key
-                            initial_conditions[section_name][variablename] = value
-
-                        value = initial_conditions[section_name][variablename]
-                        if isinstance(value, NoneType):
-                            raise RuntimeError(
-                                f"failed to read initial conditions for {variablename} on {date}"
-                            )
-                        if not isinstance(value, (pcrFieldType, dict)):
-                            raise RuntimeError(
-                                f"initial condition {variablename} of {section_name} cannot be read"
-                            )
-                        logger.info(
-                            f"initial conditions for {variablename} on {date} successfully read"
-                        )
+                value = initial_conditions[section_name][variablename]
+                if isinstance(value, NoneType):
+                    raise RuntimeError(
+                        f"failed to read initial conditions for {variablename} on {date}"
+                    )
+                if not isinstance(value, (pcrFieldType, dict)):
+                    raise RuntimeError(
+                        f"initial condition {variablename} of {section_name} cannot be read"
+                    )
+                logger.info(
+                    f"initial conditions for {variablename} on {date} successfully read"
+                )
 
     return initial_conditions
 

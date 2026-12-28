@@ -118,13 +118,16 @@ def main():
     configuration = Configuration(os.path.abspath(args.ini), args.overrides)
 
     os.makedirs(configuration.globalOptions["outputDir"], exist_ok=True)
-    for path in (
+    output_paths = [
         configuration.outNCDir,
         configuration.scriptDir,
         configuration.logFileDir,
         configuration.endStateDir,
         configuration.mapsDir,
-    ):
+    ]
+    if configuration.using_qualloc:
+        output_paths += [configuration.quallocNCDir, configuration.quallocStateDir]
+    for path in output_paths:
         if os.path.exists(path):
             shutil.rmtree(path)
         os.makedirs(path)

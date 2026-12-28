@@ -936,7 +936,7 @@ for pcr_var_key, netcdf_variable_name in {
     "cdomdw": "consumption_domestic_allocated_to_desalinated_water",
     "cinddw": "consumption_industry_allocated_to_desalinated_water",
     "cirrdw": "consumption_irrigation_allocated_to_desalinated_water",
-    "clivdw": "consumption_livestock_allocated_to_desalinated_groundwater",
+    "clivdw": "consumption_livestock_allocated_to_desalinated_water",
     "cmandw": "consumption_manufacture_allocated_to_desalinated_water",
     "cthedw": "consumption_thermoelectric_allocated_to_desalinated_water",
     "cenvdw": "consumption_environment_allocated_to_desalinated_water",

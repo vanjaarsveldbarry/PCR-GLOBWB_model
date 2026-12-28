@@ -1,3 +1,5 @@
+from pcrglobwb.qualloc import qualloc_variable_list
+
 netcdf_short_name = {}
 netcdf_unit = {}
 netcdf_weekly_total_unit = {}
@@ -2511,3 +2513,20 @@ netcdf_long_name[pcrglobwb_variable_name] = None
 description[pcrglobwb_variable_name] = None
 comment[pcrglobwb_variable_name] = None
 latex_symbol[pcrglobwb_variable_name] = None
+
+# QUAlloc fluxes
+for pcrglobwb_variable_name, unit in qualloc_variable_list.netcdf_units.items():
+    if unit != "m3/day":
+        continue
+    netcdf_short_name[pcrglobwb_variable_name] = pcrglobwb_variable_name
+    netcdf_unit[pcrglobwb_variable_name] = "m3.day-1"
+    netcdf_weekly_total_unit[pcrglobwb_variable_name] = "m3.week-1"
+    netcdf_monthly_total_unit[pcrglobwb_variable_name] = "m3.month-1"
+    netcdf_yearly_total_unit[pcrglobwb_variable_name] = "m3.year-1"
+    netcdf_long_name[pcrglobwb_variable_name] = None
+    description[pcrglobwb_variable_name] = None
+    comment[pcrglobwb_variable_name] = None
+    latex_symbol[pcrglobwb_variable_name] = None
+    pcr_short_name[pcrglobwb_variable_name] = qualloc_variable_list.pcr_short_name[
+        pcrglobwb_variable_name
+    ]

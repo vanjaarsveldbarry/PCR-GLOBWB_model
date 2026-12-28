@@ -7,7 +7,6 @@ from pcrglobwb import landCover as lc
 from pcrglobwb import parameterSoilAndTopo as parSoilAndTopo
 from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.qualloc.qualloc_main import qualloc_model
-from pcrglobwb.qualloc.qualloc_reporting import qualloc_reporting
 from pcrglobwb.water_demand import main_water_demand as water_demand
 from pcrglobwb.water_management import main_water_management as water_management
 
@@ -327,9 +326,6 @@ class LandSurface:
         if self.using_qualloc:
             self.qualloc_model = qualloc_model(iniItems, modelTime)
             self.qualloc_model.initialize()
-
-            self.qualloc_reporting = qualloc_reporting(iniItems)
-            self.qualloc_reporting.initialize()
 
         else:
             self.water_management = water_management.WaterManagement(
@@ -1011,17 +1007,13 @@ class LandSurface:
                 groundwater_pathogen=None,
             )
 
-            # QUAlloc: reporting
-            self.qualloc_reporting.report(currTimeStep, self.qualloc_model)
-
             if currTimeStep.isLastDayOfYear():
                 # end of year: report the states so the run can be restarted
                 self.qualloc_model.finalize_year()
 
             if currTimeStep.isLastTimeStep():
-                # close all input and output files
+                # close all input and state files
                 self.qualloc_model.finalize_run()
-                self.qualloc_reporting.close()
 
             # variables passed to other modules:
             # sectoral water allocation from all sources (despite the 'withdrawal' in the names)

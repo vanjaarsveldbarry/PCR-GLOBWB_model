@@ -41,6 +41,10 @@ class Reporting:
             sections.append(
                 (self.configuration.reportingOptionsDynQual, self.dynqualNCDir)
             )
+        if self._model.landSurface.using_qualloc:
+            sections.append(
+                (self.configuration.reportingOptionsQUAlloc, self.quallocNCDir)
+            )
         output_vars = []
         for options, nc_dir in sections:
             names = [name.strip() for name in options.get(option, "None").split(",")]
@@ -53,6 +57,7 @@ class Reporting:
         # output directories for netCDF files
         self.outNCDir = str(self.configuration.outNCDir)
         self.dynqualNCDir = str(self.configuration.dynqualNCDir)
+        self.quallocNCDir = str(self.configuration.quallocNCDir)
         # output directory per variable
         self.ncDirs = {}
 
@@ -926,6 +931,55 @@ class Reporting:
                 self.routedUSRFC = self._model.routing.routedUSRFC
                 self.routedintLivFC = self._model.routing.routedintLivFC
                 self.routedextLivFC = self._model.routing.routedextLivFC
+
+        # QUAlloc
+        if self._model.landSurface.using_qualloc:
+            water_management = self._model.landSurface.qualloc_model.water_management
+
+            # all fluxes in m3/day
+            fields = {
+                name: getattr(water_management, name)
+                for name in [
+                    "total_net_demand",
+                    "total_gross_demand",
+                    "total_consumption",
+                    "total_return_flow",
+                    "total_withdrawal",
+                    "total_allocation",
+                    "groundwater_withdrawal_capacity",
+                    "surfacewater_withdrawal_capacity",
+                ]
+            }
+
+            for demand in ["gross_demand", "net_demand"]:
+                for sector, field in getattr(water_management, demand).items():
+                    fields[f"{sector}_{demand}"] = field
+
+            for status in ["potential", "actual", "unused"]:
+                for renewability in ["renewable", "nonrenewable"]:
+                    withdrawal = getattr(
+                        water_management, f"{status}_{renewability}_withdrawal"
+                    )
+                    for source, field in withdrawal.items():
+                        fields[f"{status}_withdrawal_{renewability}_{source}"] = field
+
+            for flux, attribute in {
+                "withdrawal": "allocated_withdrawal_per_sector",
+                "demand": "allocated_demand_per_sector",
+                "consumption": "consumed_demand_per_sector",
+                "return_flow": "return_flow_demand_per_sector",
+            }.items():
+                per_source = {
+                    **getattr(water_management, attribute),
+                    "desalinated_water": getattr(
+                        water_management, f"{attribute}_desalwater"
+                    ),
+                }
+                for source, per_sector in per_source.items():
+                    for sector, field in per_sector.items():
+                        fields[f"{flux}_{sector}_allocated_to_{source}"] = field
+
+            vars(self).update(fields)
 
         # examples of reporting variables of certain land cover types (m/day, averaged over the cell area),
         # for all irrigated land cover types together and per irrigation type

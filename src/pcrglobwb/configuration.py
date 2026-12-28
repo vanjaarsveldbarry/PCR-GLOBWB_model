@@ -170,13 +170,30 @@ class Configuration:
                 "[globalOptions] quallocOutputDir is removed; QUAlloc writes to "
                 "netcdf/qualloc and states in outputDir"
             )
-        errors += [
-            f"[quallocOptions] {key} is now [reportingOptionsQUAlloc] {key}"
-            for key in vars(self).get("quallocOptions", {})
-            if re.fullmatch(
-                "(daily|weekly|monthly|yearly|decadal|centennial)_(tot|avg)", key
-            )
-        ]
+        intervals = {
+            "daily": "Daily",
+            "weekly": "Week",
+            "monthly": "Month",
+            "yearly": "Annua",
+        }
+        for section in ["quallocOptions", "reportingOptionsQUAlloc"]:
+            for key in vars(self).get(section, {}):
+                match = re.fullmatch(
+                    "(daily|weekly|monthly|yearly|decadal|centennial)_(tot|avg)", key
+                )
+                if match is None:
+                    continue
+                interval, statistic = match.groups()
+                if interval not in intervals:
+                    errors.append(f"[{section}] {key} is removed")
+                    continue
+                # a daily average equals the daily total
+                if interval == "daily":
+                    statistic = "tot"
+                errors.append(
+                    f"[{section}] {key} is now [reportingOptionsQUAlloc] "
+                    f"out{intervals[interval]}{statistic.capitalize()}NC"
+                )
         if errors:
             raise ValueError(
                 f"{self.iniFileName} uses moved or renamed keys:\n" + "\n".join(errors)

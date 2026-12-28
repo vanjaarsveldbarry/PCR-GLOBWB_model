@@ -1,3 +1,4 @@
+import calendar
 import datetime
 import logging
 
@@ -62,6 +63,10 @@ class ModelTime:
     @property
     def year(self):
         return self._currTime.year
+
+    @property
+    def daysInYear(self):
+        return 366 if calendar.isleap(self.year) else 365
 
     # length of a time step in days
     @property

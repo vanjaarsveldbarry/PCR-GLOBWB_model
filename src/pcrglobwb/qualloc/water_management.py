@@ -746,8 +746,7 @@ total_return_flow_ini                      : total return flow [m3/day]
         regional_pumping_limit,
         region_ids,
         region_ratios,
-        time_step_length,
-        date,
+        days_in_year,
     ):
         """
         update_withdrawal_capacity :
@@ -763,8 +762,7 @@ total_return_flow_ini                      : total return flow [m3/day]
         region_ids             : PCRaster map with regional ID (units: nominal)
         region_ratio           : PCRaster map with scalar values that scale the actual
                                  pumping capacity comprised within the land mask (units: m3/m3)
-        time_step_length       : integer, number of days in a period (e.g., 30 days/month)
-        date                   : string, date of the update
+        days_in_year           : integer, number of days in the current year
         """
 
         # scale the regional pumping capacity to the land mask and convert from billion m3 to m3 per year
@@ -796,9 +794,7 @@ total_return_flow_ini                      : total return flow [m3/day]
         )
 
         # withdrawal capacity (m3/day)
-        withdrawal_capacity = (
-            regional_pumping_limit * withdrawal_rate / (12 * time_step_length)
-        )
+        withdrawal_capacity = regional_pumping_limit * withdrawal_rate / days_in_year
         if source_name == "groundwater":
             self.groundwater_withdrawal_capacity = pcr.ifthen(
                 self.landmask, pcr.cover(withdrawal_capacity, 0.0)

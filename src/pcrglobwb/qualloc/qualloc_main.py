@@ -1052,8 +1052,7 @@ class qualloc_model:
                             ],
                             region_ids=regional_pumping_capacity["region_ids"],
                             region_ratios=regional_pumping_capacity["region_ratios"],
-                            time_step_length=self.model_time.timeStep,
-                            date=date,
+                            days_in_year=self.model_time.daysInYear,
                         )
                     logger.info(
                         f"Pumping capacity is considered to limit {source_name} withdrawals for {date}."

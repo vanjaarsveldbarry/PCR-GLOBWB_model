@@ -165,22 +165,15 @@ class qualloc_model:
         files_to_exclude = []
 
         # check the use of pumping capacity
-        if (
-            not self.model_flags["groundwater_pumping_capacity_flag"]
-            or self.iniItems.quallocOptions[
-                "groundwater_longterm_potential_withdrawal_ini"
-            ]
-            == "None"
-        ):
-            files_to_exclude.append("groundwater_longterm_potential_withdrawal_ini")
-        if (
-            not self.model_flags["surfacewater_pumping_capacity_flag"]
-            or self.iniItems.quallocOptions[
-                "surfacewater_longterm_potential_withdrawal_ini"
-            ]
-            == "None"
-        ):
-            files_to_exclude.append("surfacewater_longterm_potential_withdrawal_ini")
+        for source_name in ["groundwater", "surfacewater"]:
+            ini_name = f"{source_name}_longterm_potential_withdrawal_ini"
+            if not self.model_flags[f"{source_name}_pumping_capacity_flag"]:
+                files_to_exclude.append(ini_name)
+            elif self.iniItems.quallocOptions[ini_name] == "None":
+                raise ValueError(
+                    f"[quallocOptions] {source_name}_regional_pumping_capacity "
+                    f"requires {ini_name} to be a file or a value, not None"
+                )
 
         if isinstance(self.initial_conditions, NoneType):
             # initial warm states

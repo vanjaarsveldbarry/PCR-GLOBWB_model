@@ -1283,19 +1283,21 @@ class qualloc_model:
             groundwater_storage=storage,
             surfacewater_discharge=surfacewater_discharge,
             surfacewater_runoff=surfacewater_totalrunoff,
-            date=date,
+            model_time=self.model_time,
         )
 
         # long-term gross water demands (m/day)
-        self.water_management.update_longterm_demand(date=date)
+        self.water_management.update_longterm_demand(model_time=self.model_time)
 
         # long-term potential withdrawal (m3/day)
-        self.water_management.update_longterm_potential_withdrawals(date=date)
+        self.water_management.update_longterm_potential_withdrawals(
+            model_time=self.model_time
+        )
 
         # long-term water quality (degC, mg/L, cfu/100mL)
         self.water_management.water_quality.update_longterm_quality(
             source_names=self.water_management.source_names,
-            date=date,
+            model_time=self.model_time,
         )
 
     def finalize_year(self):

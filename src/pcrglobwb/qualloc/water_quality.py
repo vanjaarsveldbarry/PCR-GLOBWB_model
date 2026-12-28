@@ -7,7 +7,6 @@ from pcrglobwb.qualloc.allocation import get_zonal_total
 from pcrglobwb.qualloc.basic_functions import max_dicts, pcr_return_val_div_zero
 from pcrglobwb.qualloc.model_time import (
     get_weights_from_dates,
-    is_last_day_month,
     match_date_by_julian_number,
 )
 
@@ -188,7 +187,7 @@ class water_quality:
 
         return constituent_longterm_states
 
-    def update_longterm_quality(self, source_names, date):
+    def update_longterm_quality(self, source_names, model_time):
         """
         update_longterm_quality:
                                   function that updates the quality
@@ -207,10 +206,10 @@ class water_quality:
                 setattr(self, key, average)
 
         # update the long-term water quality on the last day of the month
-        if is_last_day_month(date):
+        if model_time.isLastDayOfMonth():
 
             # number of days in the month
-            steps = date.day
+            steps = model_time.day
 
             for source_name in source_names:
                 for constituent_name in self.constituent_names:
@@ -221,7 +220,9 @@ class water_quality:
                     var = f"{source_name}_longterm_{constituent_name}"
 
                     # time step to update the long-term quality (monthly)
-                    update_date = datetime.datetime(date.year, date.month, 1)
+                    update_date = datetime.datetime(
+                        model_time.year, model_time.month, 1
+                    )
                     var_dates = getattr(self, f"{var}_dates")
                     date_index, matched_date, message_str = match_date_by_julian_number(
                         update_date, var_dates

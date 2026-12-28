@@ -19,7 +19,6 @@ from pcrglobwb.qualloc.basic_functions import (
 )
 from pcrglobwb.qualloc.model_time import (
     get_weights_from_dates,
-    is_last_day_month,
     match_date_by_julian_number,
 )
 
@@ -2754,7 +2753,11 @@ total_return_flow_ini                      : total return flow [m3/day]
         return return_flow_ratio
 
     def update_longterm_availability(
-        self, groundwater_storage, surfacewater_discharge, surfacewater_runoff, date
+        self,
+        groundwater_storage,
+        surfacewater_discharge,
+        surfacewater_runoff,
+        model_time,
     ):
         """
         update_longterm_availability: function that updates the availability per
@@ -2766,7 +2769,7 @@ total_return_flow_ini                      : total return flow [m3/day]
                                  the last fay of the month (units: m)
         surfacewater_discharge : PCRaster maps with surface discharge (units: m3/s)
         surfacewater_runoff     : PCRaster maps with surface total runoff (units: m/day)
-        date                   : date of the update
+        model_time             : model time
         """
 
         # accumulate the water availability over the month
@@ -2775,12 +2778,12 @@ total_return_flow_ini                      : total return flow [m3/day]
         self.average_surfacewater_runoff += surfacewater_runoff
 
         # update the long-term variables on the last day of the month
-        if is_last_day_month(date):
+        if model_time.isLastDayOfMonth():
 
             # number of days in the month
-            steps = date.day
+            steps = model_time.day
 
-            update_date = datetime.datetime(date.year, date.month, 1)
+            update_date = datetime.datetime(model_time.year, model_time.month, 1)
 
             # monthly average: accumulated values divided by the number of steps
             self.average_groundwater_storage /= steps
@@ -2873,14 +2876,14 @@ total_return_flow_ini                      : total return flow [m3/day]
                 )
             )
 
-    def update_longterm_demand(self, date):
+    def update_longterm_demand(self, model_time):
         """
         update_longterm_demand: function that updates the gross sectoral water demands
                                 as a function of the date.
 
         input:
         ======
-        date                  : date of the update
+        model_time            : model time
         """
 
         # accumulate the gross water demands over the month (m/day)
@@ -2890,10 +2893,10 @@ total_return_flow_ini                      : total return flow [m3/day]
             )
 
         # update the long-term variables on the last day of the month
-        if is_last_day_month(date):
+        if model_time.isLastDayOfMonth():
 
             # number of days in the month
-            steps = date.day
+            steps = model_time.day
 
             for sector_name in self.sector_names:
                 # monthly average: accumulated values divided by the number of steps
@@ -2903,7 +2906,7 @@ total_return_flow_ini                      : total return flow [m3/day]
                 var_dates = getattr(self, f"gross_demand_longterm_{sector_name}_dates")
                 var_weight = getattr(self, f"{sector_name}_update_weight")
 
-                update_date = datetime.datetime(date.year, date.month, 1)
+                update_date = datetime.datetime(model_time.year, model_time.month, 1)
                 date_index, matched_date, message_str = match_date_by_julian_number(
                     update_date, var_dates
                 )
@@ -2933,7 +2936,7 @@ total_return_flow_ini                      : total return flow [m3/day]
                     )
                 )
 
-    def update_longterm_potential_withdrawals(self, date):
+    def update_longterm_potential_withdrawals(self, model_time):
         """
         update_longterm_potential_withdrawals:
                function that updates the groundwater potential withdrawals as a function
@@ -2941,11 +2944,11 @@ total_return_flow_ini                      : total return flow [m3/day]
 
         input:
         ======
-        date : date of the update.
+        model_time : model time
         """
 
         # update the long-term variables on the last day of the month
-        if is_last_day_month(date):
+        if model_time.isLastDayOfMonth():
 
             # groundwater
             if self.pumping_capacity_flag["groundwater"]:
@@ -2956,7 +2959,7 @@ total_return_flow_ini                      : total return flow [m3/day]
 
                 # time step to update the groundwater potential withdrawal (monthly), matching
                 # groundwater_longterm_avail_dates
-                update_date = datetime.datetime(date.year, date.month, 1)
+                update_date = datetime.datetime(model_time.year, model_time.month, 1)
                 date_index, matched_date, message_str = match_date_by_julian_number(
                     update_date, self.groundwater_longterm_pot_withdrawal_dates
                 )
@@ -2995,7 +2998,7 @@ total_return_flow_ini                      : total return flow [m3/day]
 
                 # time step to update the surface water potential withdrawal (monthly), matching
                 # groundwater_longterm_avail_dates
-                update_date = datetime.datetime(date.year, date.month, 1)
+                update_date = datetime.datetime(model_time.year, model_time.month, 1)
                 date_index, matched_date, message_str = match_date_by_julian_number(
                     update_date, self.surfacewater_longterm_pot_withdrawal_dates
                 )

@@ -1,4 +1,3 @@
-import calendar
 import datetime
 from copy import deepcopy
 
@@ -128,10 +127,3 @@ module.
     )
 
     return date_index, matched_date, message_str
-
-
-def is_last_day_month(date):
-    """returns if it is thelast of of the month"""
-    today = date.day
-    last_day = calendar.monthrange(date.year, date.month)[1]
-    return today == last_day

@@ -324,7 +324,7 @@ class LandSurface:
         )
 
         if self.using_qualloc:
-            self.qualloc_model = qualloc_model(iniItems, modelTime)
+            self.qualloc_model = qualloc_model(iniItems, self.reader, modelTime)
             self.qualloc_model.initialize()
 
         else:

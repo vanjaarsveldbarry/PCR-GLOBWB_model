@@ -1,6 +1,7 @@
 import logging
 import os
 
+import netCDF4 as nc
 import numpy as np
 import pcraster as pcr
 import xarray as xr
@@ -118,6 +119,16 @@ class InputReader:
         outPCR = pcr.numpy2pcr(pcr.Scalar, values, 0.0)
         ds.close()
         return outPCR
+
+    def dates(self, source):
+        """Dates of the time steps of the input, an empty list if it has no time axis."""
+        if input_type(source) not in ("netcdf", "zarr"):
+            return []
+        f = self._open(self._full_path(source))
+        if "time" not in f.variables:
+            return []
+        times, units, calendar_name, _, _ = f.time_axis
+        return nc.num2date(times, units, calendar_name).tolist()
 
     # TODO: variable names should be handled by configuration/ini, then this can go
     def has_variable(self, ncFile, varName):

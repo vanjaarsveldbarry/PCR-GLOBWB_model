@@ -10,8 +10,7 @@ import pcraster as pcr
 
 from pcrglobwb.common.virtualOS import match_date_by_julian_number
 from pcrglobwb.qualloc import qualloc_variable_list as variable_attr
-from pcrglobwb.qualloc.file_handler import compose_filename, file_is_nc, read_file_entry
-from pcrglobwb.qualloc.netCDF_recipes import get_nc_dates, netCDF_output_handler
+from pcrglobwb.qualloc.netCDF_recipes import netCDF_output_handler
 
 logger = logging.getLogger(__name__)
 
@@ -33,32 +32,21 @@ datatypes = {
 }
 
 
-def test_timed_netcdf(filename, path="", time_interval_days=365):
+def test_timed_netcdf(reader, source, time_interval_days=365):
 
     # test whether the file is a timed netCDF file and what its temporal spacing is
 
-    timed_netcdf = False
-    nc_dates = []
-
-    filename, file_exists = compose_filename(filename, path)
-
-    if file_is_nc(filename) and file_exists:
-
-        # netCDF file: get the dates
-        nc_dates = get_nc_dates(filename)
-
-        # decide on the content
-        for ix in range(1, len(nc_dates)):
-
-            delta_time = (nc_dates[ix] - nc_dates[ix - 1]).days
-
-            timed_netcdf = timed_netcdf or (delta_time < time_interval_days)
+    nc_dates = reader.dates(source)
+    timed_netcdf = any(
+        (after - before).days < time_interval_days
+        for before, after in zip(nc_dates, nc_dates[1:])
+    )
 
     return timed_netcdf, nc_dates
 
 
 def get_initial_conditions(
-    iniItems, clone_attributes, date, ini_identifiers=["_ini"], files_to_exclude=[]
+    iniItems, reader, date, ini_identifiers=["_ini"], files_to_exclude=[]
 ):
     """
 
@@ -73,7 +61,7 @@ appropriate key and value pairs.
     iniItems               : PCR-GLOBWB configuration; values are strings that
                             can refer to files with spatio-temporal input or
                             (alpha)numerical values;
-    clone_attributes       : clone attributes that define the area of interest;
+    reader                 : PCR-GLOBWB input reader;
     date:                   start date of the simulation which is used to find,
                             if relevant, the necessary temporal information in
                             the file;
@@ -112,7 +100,6 @@ appropriate key and value pairs.
             suffix = key[-4:]
             if suffix in ini_identifiers:
 
-                # the variable name in the netCDF file equals the name in the configuration file
                 variablename = key[:-4]
                 section_name = (
                     "water_quality"
@@ -125,12 +112,7 @@ appropriate key and value pairs.
                     initial_conditions[section_name] = {}
 
                 # decide how to process the data
-                timed_netcdf, nc_dates = test_timed_netcdf(
-                    entry, iniItems.globalOptions["inputDir"]
-                )
-
-                if len(nc_dates) == 0:
-                    nc_dates = [date]
+                timed_netcdf, nc_dates = test_timed_netcdf(reader, entry)
 
                 # a single field or a time series
                 if timed_netcdf:
@@ -140,36 +122,15 @@ appropriate key and value pairs.
                     initial_conditions[section_name][variablename] = {}
 
                     for nc_date in nc_dates:
-                        value = read_file_entry(
-                            filename=entry,
-                            variablename=variablename,
-                            inputpath=iniItems.globalOptions["inputDir"],
-                            clone_attributes=clone_attributes,
-                            date=nc_date,
-                            date_selection_method="exact",
-                            allow_year_substitution=True,
-                        )
+                        value = reader.read(entry, dateInput=nc_date)
 
                         initial_conditions[section_name][variablename][nc_date] = value
 
                 else:
 
-                    date_selection_method = "before"
-                    allow_year_substitution = True
-
-                    if nc_dates[-1] >= date:
-                        nc_date = nc_dates[-1]
-                    else:
-                        nc_date = date
-
-                    value = read_file_entry(
-                        filename=entry,
-                        variablename=variablename,
-                        inputpath=iniItems.globalOptions["inputDir"],
-                        clone_attributes=clone_attributes,
-                        date=nc_date,
-                        date_selection_method=date_selection_method,
-                        allow_year_substitution=allow_year_substitution,
+                    # the last time step, whatever the start date
+                    value = reader.read(
+                        entry, dateInput=nc_dates[-1] if nc_dates else None
                     )
                     # add the value under the reduced key
                     initial_conditions[section_name][variablename] = value

@@ -1,6 +1,5 @@
 import datetime
 import logging
-import os
 from copy import deepcopy
 
 import pcraster as pcr
@@ -11,13 +10,11 @@ from pcrglobwb.qualloc.basic_functions import (
     pcr_share_identical_maps,
     split_option,
 )
-from pcrglobwb.qualloc.file_handler import close_nc_cache, read_file_entry
 from pcrglobwb.qualloc.initial_conditions_handler import (
     get_initial_condition_as_timed_dict,
     get_initial_conditions,
     qualloc_report_initial_conditions,
 )
-from pcrglobwb.qualloc.spatialDataSet2PCR import cloneAttributes
 from pcrglobwb.qualloc.water_management import (
     very_small_number,
     water_management,
@@ -51,18 +48,9 @@ demand_forcing_variables = (
 )
 
 
-def ncvariable_name(section, key, default=None):
-    """
-ncvariable_name: returns the name of the netCDF variable that holds the entry \
-of key in the given configuration section. This is the key itself, or default \
-where given, unless the section provides an explicit <key>_ncvariable override; \
-PCRaster input ignores the name and is unaffected.
-"""
-
-    if isinstance(default, NoneType):
-        default = key
-
-    return section.get(f"{key}_ncvariable", default)
+def ncvariable_name(section, key):
+    # the reader finds the variable itself unless the file has more than one
+    return section.get(f"{key}_ncvariable", "automatic")
 
 
 class qualloc_model:
@@ -70,11 +58,13 @@ class qualloc_model:
     def __init__(
         self,
         iniItems,
+        reader,
         model_time,
         initial_conditions=None,
     ):
 
         self.iniItems = iniItems
+        self.reader = reader
 
         self.model_flags = {}
 
@@ -122,8 +112,6 @@ class qualloc_model:
 
         self.model_time = model_time
 
-        self.clone_attributes = cloneAttributes()
-
         logger.info(
             str.join(
                 "\n",
@@ -146,20 +134,13 @@ class qualloc_model:
     def initialize(self):
 
         # stand-alone QUAlloc: read the land mask
-        self.landmask = read_file_entry(
-            filename=self.iniItems.globalOptions["cloneMap"],
-            variablename="landmask",
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Boolean,
+        self.landmask = pcr.boolean(
+            self.reader.read(self.iniItems.globalOptions["cloneMap"])
         )
 
-        self.cellarea = read_file_entry(
-            filename=self.iniItems.routingOptions["cellAreaMap"],
-            variablename=ncvariable_name(self.iniItems.routingOptions, "cellAreaMap"),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
+        self.cellarea = self.reader.read(
+            self.iniItems.routingOptions["cellAreaMap"],
+            ncvariable_name(self.iniItems.routingOptions, "cellAreaMap"),
         )
 
         # initial conditions: files to exclude
@@ -188,7 +169,7 @@ class qualloc_model:
             # initial warm states
             self.initial_conditions = get_initial_conditions(
                 self.iniItems,
-                self.clone_attributes,
+                self.reader,
                 self.model_time.startTimeFull,
                 files_to_exclude=files_to_exclude,
             )
@@ -200,40 +181,27 @@ class qualloc_model:
 
         # surface water channel properties for the long-term availability; these differ from PCR-GLOBWB
         # clamps and derives the channel length differently
-        self.ldd = read_file_entry(
-            filename=self.iniItems.routingOptions["lddMap"],
-            variablename=ncvariable_name(self.iniItems.routingOptions, "lddMap"),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Ldd,
+        self.ldd = self.reader.read(
+            self.iniItems.routingOptions["lddMap"],
+            ncvariable_name(self.iniItems.routingOptions, "lddMap"),
+            valuescale="ldd",
         )
         self.ldd = pcr.lddrepair(self.ldd)
-        self.channel_gradient = read_file_entry(
-            filename=self.iniItems.routingOptions["gradient"],
-            variablename=ncvariable_name(self.iniItems.routingOptions, "gradient"),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
+        self.channel_gradient = self.reader.read(
+            self.iniItems.routingOptions["gradient"],
+            ncvariable_name(self.iniItems.routingOptions, "gradient"),
         )
         self.channel_gradient = pcr.max(1.0e-6, self.channel_gradient)
-        self.channel_width = read_file_entry(
-            filename=self.iniItems.routingOptions["constantChannelWidth"],
-            variablename=ncvariable_name(
-                self.iniItems.routingOptions, "constantChannelWidth"
-            ),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
+        self.channel_width = self.reader.read(
+            self.iniItems.routingOptions["constantChannelWidth"],
+            ncvariable_name(self.iniItems.routingOptions, "constantChannelWidth"),
         )
         self.channel_width = pcr.max(5.0, self.channel_width)
         # channel_length [m] = tortuosity * sqrt(cell_area [m2]), tortuosity = 1.3
         self.channel_length = 1.3 * pcr.sqrt(self.cellarea)
-        self.mannings_n = read_file_entry(
-            filename=self.iniItems.routingOptions["manningsN"],
-            variablename=ncvariable_name(self.iniItems.routingOptions, "manningsN"),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
+        self.mannings_n = self.reader.read(
+            self.iniItems.routingOptions["manningsN"],
+            ncvariable_name(self.iniItems.routingOptions, "manningsN"),
         )
 
         # water management: sectors, sources and withdrawals
@@ -252,35 +220,29 @@ class qualloc_model:
             )
 
         # allocation zones
-        groundwater_allocation_zones = read_file_entry(
-            filename=self.iniItems.quallocOptions["groundwater_allocation_zones"],
-            variablename=ncvariable_name(
+        groundwater_allocation_zones = self.reader.read(
+            self.iniItems.quallocOptions["groundwater_allocation_zones"],
+            ncvariable_name(
                 self.iniItems.quallocOptions,
                 "groundwater_allocation_zones",
             ),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Nominal,
+            valuescale="nominal",
         )
-        surfacewater_allocation_zones = read_file_entry(
-            filename=self.iniItems.quallocOptions["surfacewater_allocation_zones"],
-            variablename=ncvariable_name(
+        surfacewater_allocation_zones = self.reader.read(
+            self.iniItems.quallocOptions["surfacewater_allocation_zones"],
+            ncvariable_name(
                 self.iniItems.quallocOptions,
                 "surfacewater_allocation_zones",
             ),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Nominal,
+            valuescale="nominal",
         )
-        desalwater_allocation_zones = read_file_entry(
-            filename=self.iniItems.quallocOptions["desalwater_allocation_zones"],
-            variablename=ncvariable_name(
+        desalwater_allocation_zones = self.reader.read(
+            self.iniItems.quallocOptions["desalwater_allocation_zones"],
+            ncvariable_name(
                 self.iniItems.quallocOptions,
                 "desalwater_allocation_zones",
             ),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Nominal,
+            valuescale="nominal",
         )
         groundwater_allocation_zones = pcr.ifthen(
             self.landmask & (groundwater_allocation_zones != 0),
@@ -309,60 +271,51 @@ class qualloc_model:
         desalwater_allocation_zones = allocation_zones["desalwater"]
 
         # withdrawal points
-        groundwater_withdrawal_points = read_file_entry(
-            filename=self.iniItems.quallocOptions["groundwater_withdrawal_points"],
-            variablename=ncvariable_name(
-                self.iniItems.quallocOptions,
-                "groundwater_withdrawal_points",
-            ),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Ordinal,
+        groundwater_withdrawal_points = pcr.ordinal(
+            self.reader.read(
+                self.iniItems.quallocOptions["groundwater_withdrawal_points"],
+                ncvariable_name(
+                    self.iniItems.quallocOptions,
+                    "groundwater_withdrawal_points",
+                ),
+            )
         )
-        surfacewater_withdrawal_points = read_file_entry(
-            filename=self.iniItems.quallocOptions["surfacewater_withdrawal_points"],
-            variablename=ncvariable_name(
-                self.iniItems.quallocOptions,
-                "surfacewater_withdrawal_points",
-            ),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Ordinal,
+        surfacewater_withdrawal_points = pcr.ordinal(
+            self.reader.read(
+                self.iniItems.quallocOptions["surfacewater_withdrawal_points"],
+                ncvariable_name(
+                    self.iniItems.quallocOptions,
+                    "surfacewater_withdrawal_points",
+                ),
+            )
         )
-        desalwater_withdrawal_points = read_file_entry(
-            filename=self.iniItems.quallocOptions["desalwater_withdrawal_points"],
-            variablename=ncvariable_name(
-                self.iniItems.quallocOptions,
-                "desalwater_withdrawal_points",
-            ),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Ordinal,
+        desalwater_withdrawal_points = pcr.ordinal(
+            self.reader.read(
+                self.iniItems.quallocOptions["desalwater_withdrawal_points"],
+                ncvariable_name(
+                    self.iniItems.quallocOptions,
+                    "desalwater_withdrawal_points",
+                ),
+            )
         )
         groundwater_withdrawal_points = pcr.cover(groundwater_withdrawal_points, 0)
         surfacewater_withdrawal_points = pcr.cover(surfacewater_withdrawal_points, 0)
         desalwater_withdrawal_points = pcr.cover(desalwater_withdrawal_points, 0)
 
         # withdrawal capacity
-        groundwater_withdrawal_capacity = read_file_entry(
-            filename=self.iniItems.quallocOptions["groundwater_withdrawal_capacity"],
-            variablename=ncvariable_name(
+        groundwater_withdrawal_capacity = self.reader.read(
+            self.iniItems.quallocOptions["groundwater_withdrawal_capacity"],
+            ncvariable_name(
                 self.iniItems.quallocOptions,
                 "groundwater_withdrawal_capacity",
             ),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
         )
-        surfacewater_withdrawal_capacity = read_file_entry(
-            filename=self.iniItems.quallocOptions["surfacewater_withdrawal_capacity"],
-            variablename=ncvariable_name(
+        surfacewater_withdrawal_capacity = self.reader.read(
+            self.iniItems.quallocOptions["surfacewater_withdrawal_capacity"],
+            ncvariable_name(
                 self.iniItems.quallocOptions,
                 "surfacewater_withdrawal_capacity",
             ),
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
         )
 
         # long-term values at time intervals identified by dates: a dictionary with dates as keys and
@@ -464,31 +417,19 @@ class qualloc_model:
             ]["surfacewater_longterm_potential_withdrawal"]
 
         # weights per water source
-        groundwater_update_weight = read_file_entry(
-            filename=self.iniItems.quallocOptions["groundwater_update_weight"],
-            variablename="groundwater_update_weight",
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
+        groundwater_update_weight = self.reader.read(
+            self.iniItems.quallocOptions["groundwater_update_weight"]
         )
-        surfacewater_update_weight = read_file_entry(
-            filename=self.iniItems.quallocOptions["surfacewater_update_weight"],
-            variablename="surfacewater_update_weight",
-            inputpath=self.iniItems.globalOptions["inputDir"],
-            clone_attributes=self.clone_attributes,
-            datatype=pcr.Scalar,
+        surfacewater_update_weight = self.reader.read(
+            self.iniItems.quallocOptions["surfacewater_update_weight"]
         )
 
         # weights per sector
         gross_demand_update_weight = {}
         for sector_name in sector_names:
             var = f"{sector_name}_update_weight"
-            gross_demand_update_weight[sector_name] = read_file_entry(
-                filename=self.iniItems.quallocOptions[var],
-                variablename=var,
-                inputpath=self.iniItems.globalOptions["inputDir"],
-                clone_attributes=self.clone_attributes,
-                datatype=pcr.Scalar,
+            gross_demand_update_weight[sector_name] = self.reader.read(
+                self.iniItems.quallocOptions[var]
             )
 
         # prioritization: source names including desalinated water use
@@ -516,12 +457,9 @@ class qualloc_model:
 
                 if key in self.iniItems.quallocOptions:
 
-                    values = read_file_entry(
-                        filename=self.iniItems.quallocOptions[key],
-                        variablename=ncvariable_name(self.iniItems.quallocOptions, key),
-                        inputpath=self.iniItems.globalOptions["inputDir"],
-                        clone_attributes=self.clone_attributes,
-                        datatype=pcr.Scalar,
+                    values = self.reader.read(
+                        self.iniItems.quallocOptions[key],
+                        ncvariable_name(self.iniItems.quallocOptions, key),
                     )
 
                     # fill and mask
@@ -672,20 +610,10 @@ class qualloc_model:
                     )
                 limit = self.iniItems.quallocOptions[var]
 
-                # replace None with an unreachable threshold
                 if limit == "None":
-                    limit = str(unattainable_threshold)
-
-                # the netCDF file and variable must have the same name
-                ncvariable = os.path.basename(limit).split(".")[0]
-
-                limit = read_file_entry(
-                    filename=limit,
-                    variablename=ncvariable,
-                    inputpath=self.iniItems.globalOptions["inputDir"],
-                    clone_attributes=self.clone_attributes,
-                    datatype=pcr.Scalar,
-                )
+                    limit = pcr.scalar(unattainable_threshold)
+                else:
+                    limit = self.reader.read(limit)
 
                 constituent_limits[sector_name][constituent_name] = limit
 
@@ -876,15 +804,10 @@ class qualloc_model:
         file_name = "desalinated_water_use"
         if self.model_flags[flag_name]:
 
-            var_out = read_file_entry(
-                filename=self.iniItems.quallocOptions[file_name],
-                variablename=file_name,
-                inputpath=self.iniItems.globalOptions["inputDir"],
-                clone_attributes=self.clone_attributes,
-                datatype=pcr.Scalar,
-                date=date,
-                date_selection_method="exact",
-                allow_year_substitution=True,
+            var_out = self.reader.read(
+                self.iniItems.quallocOptions[file_name],
+                dateInput=date,
+                time_index_method="monthly",
             )
 
             # clip to the land mask
@@ -906,21 +829,18 @@ class qualloc_model:
                     regional_pumping_capacity = {}
 
                     # regional pumping capacity and ids
-                    for var, dtype in [
-                        ("regional_pumping_limit", pcr.Scalar),
-                        ("region_ids", pcr.Nominal),
-                        ("region_ratios", pcr.Scalar),
+                    for var, valuescale in [
+                        ("regional_pumping_limit", None),
+                        ("region_ids", "nominal"),
+                        ("region_ratios", None),
                     ]:
 
-                        var_out = read_file_entry(
-                            filename=self.iniItems.quallocOptions[file_name],
-                            variablename=var,
-                            inputpath=self.iniItems.globalOptions["inputDir"],
-                            clone_attributes=self.clone_attributes,
-                            datatype=dtype,
-                            date=datetime.datetime(date.year, 1, 1),
-                            date_selection_method="exact",
-                            allow_year_substitution=True,
+                        var_out = self.reader.read(
+                            self.iniItems.quallocOptions[file_name],
+                            var,
+                            valuescale=valuescale,
+                            dateInput=date,
+                            time_index_method="yearly",
                         )
 
                         # cover NaN with zero and clip to the land mask
@@ -1233,9 +1153,7 @@ class qualloc_model:
 
         logger.info("final time step: closing down all files")
 
-        # close the caches
         self.report_initial_conditions_to_file.close()
-        close_nc_cache()
 
     def update_initial_conditions(self, date):
         """

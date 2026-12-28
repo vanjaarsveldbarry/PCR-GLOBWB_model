@@ -107,10 +107,11 @@ class qualloc_model:
             self.model_flags["surfacewater_pumping_capacity_flag"] = True
 
         self.model_flags["desalinated_water_use_flag"] = False
-        if "desalinated_water_use_flag" in self.iniItems.quallocOptions:
-            self.model_flags["desalinated_water_use_flag"] = (
-                self.iniItems.quallocOptions["desalinated_water_use_flag"] == "True"
-            )
+        if (
+            "desalinated_water_use" in self.iniItems.quallocOptions
+            and self.iniItems.quallocOptions["desalinated_water_use"] != "None"
+        ):
+            self.model_flags["desalinated_water_use_flag"] = True
 
         # modules with initial conditions
         self.modules = [

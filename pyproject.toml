@@ -14,7 +14,7 @@ license = { text = "GPL-3.0-or-later" }
 pcrglobwb-run = "pcrglobwb.deterministic_runner:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pcrglobwb", "src/qualloc"]
+packages = ["src/pcrglobwb"]
 
 [tool.vulture]
 paths = ["src"]

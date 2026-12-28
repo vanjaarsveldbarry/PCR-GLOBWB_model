@@ -5,23 +5,23 @@ from copy import deepcopy
 
 import pcraster as pcr
 
-from qualloc.basic_functions import (
+from pcrglobwb.qualloc.basic_functions import (
     pcr_return_val_div_zero,
     pcr_share_identical_maps,
 )
-from qualloc.file_handler import close_nc_cache, read_file_entry
-from qualloc.initial_conditions_handler import (
+from pcrglobwb.qualloc.file_handler import close_nc_cache, read_file_entry
+from pcrglobwb.qualloc.initial_conditions_handler import (
     get_initial_condition_as_timed_dict,
     get_initial_conditions,
 )
-from qualloc.qualloc_reporting import qualloc_report_initial_conditions
-from qualloc.spatialDataSet2PCR import cloneAttributes
-from qualloc.water_management import (
+from pcrglobwb.qualloc.qualloc_reporting import qualloc_report_initial_conditions
+from pcrglobwb.qualloc.spatialDataSet2PCR import cloneAttributes
+from pcrglobwb.qualloc.water_management import (
     very_small_number,
     water_management,
     water_management_missing_value,
 )
-from qualloc.water_quality import (
+from pcrglobwb.qualloc.water_quality import (
     unattainable_threshold,
     water_quality,
     water_quality_forcing_variables,

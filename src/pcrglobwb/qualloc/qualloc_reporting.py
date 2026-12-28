@@ -4,9 +4,9 @@ import sys
 
 import pcraster as pcr
 
-from qualloc import qualloc_variable_list as variable_attr
-from qualloc.allocation import get_key
-from qualloc.netCDF_recipes import netCDF_output_handler
+from pcrglobwb.qualloc import qualloc_variable_list as variable_attr
+from pcrglobwb.qualloc.allocation import get_key
+from pcrglobwb.qualloc.netCDF_recipes import netCDF_output_handler
 
 logger = logging.getLogger(__name__)
 

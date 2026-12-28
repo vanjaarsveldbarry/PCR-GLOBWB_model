@@ -8,7 +8,7 @@ import netCDF4 as nc
 import numpy as np
 import pcraster as pcr
 
-from qualloc.spatialDataSet2PCR import (
+from pcrglobwb.qualloc.spatialDataSet2PCR import (
     compareSpatialAttributes,
     spatialAttributes,
     spatialDataSet,

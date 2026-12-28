@@ -3,9 +3,9 @@ import logging
 
 import pcraster as pcr
 
-from qualloc.allocation import get_zonal_total
-from qualloc.basic_functions import max_dicts, pcr_return_val_div_zero
-from qualloc.model_time import (
+from pcrglobwb.qualloc.allocation import get_zonal_total
+from pcrglobwb.qualloc.basic_functions import max_dicts, pcr_return_val_div_zero
+from pcrglobwb.qualloc.model_time import (
     get_weights_from_dates,
     is_last_day_month,
     match_date_by_julian_number,

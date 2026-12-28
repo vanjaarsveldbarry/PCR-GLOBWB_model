@@ -2,7 +2,7 @@ import logging
 
 import pcraster as pcr
 
-from qualloc.basic_functions import (
+from pcrglobwb.qualloc.basic_functions import (
     pcr_get_statistics,
     pcr_return_val_div_zero,
 )

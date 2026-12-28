@@ -26,7 +26,6 @@ from pcrglobwb.qualloc.water_management import (
 from pcrglobwb.qualloc.water_quality import (
     unattainable_threshold,
     water_quality,
-    water_quality_forcing_variables,
 )
 
 logger = logging.getLogger(__name__)
@@ -82,6 +81,14 @@ class qualloc_model:
         self.model_flags["water_quality_flag"] = (
             self.iniItems.quallocOptions["water_quality_flag"] == "True"
         )
+        if (
+            self.model_flags["water_quality_flag"]
+            and self.iniItems.waterQualityOptions["quality"] != "True"
+        ):
+            raise ValueError(
+                "[quallocOptions] water_quality_flag = True requires "
+                "[waterQualityOptions] quality = True"
+            )
 
         self.model_flags["groundwater_pumping_capacity_flag"] = False
         if (
@@ -657,13 +664,11 @@ class qualloc_model:
             for constituent_name in constituent_names:
                 var = f"limit_{constituent_name}_{sector_name}"
 
-                if var in self.iniItems.quallocOptions:
-                    limit = self.iniItems.quallocOptions[var]
-                else:
-                    limit = None
-                    logger.info(
-                        f"A threshold value for {constituent_name} was not specified, an unattainable value of {unattainable_threshold} is assigned."
+                if var not in self.iniItems.quallocOptions:
+                    raise ValueError(
+                        f"[quallocOptions] {var} is missing; set it to None for no limit"
                     )
+                limit = self.iniItems.quallocOptions[var]
 
                 # replace None with an unreachable threshold
                 if limit == "None":
@@ -719,33 +724,6 @@ class qualloc_model:
                         message_str=f"Setting initial long-term {constituent_name} state for {source_name} source",
                     )
                 )
-
-        # short-term water quality forcing information
-        self.water_quality_forcing_info = {}
-
-        for source_name in self.water_management.source_names:
-            for constituent_name in constituent_names:
-                var = f"{source_name}_{constituent_name}"
-
-                # whether the constituent has short-term water quality data
-                if self.model_flags["water_quality_flag"]:
-                    if f"{var}_ncfile" in self.iniItems.quallocOptions:
-                        ncfilename = self.iniItems.quallocOptions[f"{var}_ncfile"]
-                    else:
-                        ncfilename = "0.0"
-                        logger.info(
-                            f"Concentration values of {constituent_name} for {source_name} source were not specified, a value of zero is assigned."
-                        )
-
-                # zero concentrations if water quality is not evaluated
-                else:
-                    ncfilename = "0.0"
-
-                self.water_quality_forcing_info[var] = {
-                    "ncfilename": ncfilename,
-                    "ncvariable": water_quality_forcing_variables[var],
-                    "inputpath": self.iniItems.globalOptions["inputDir"],
-                }
 
         self.water_quality = water_quality(
             landmask=self.landmask,
@@ -819,7 +797,6 @@ class qualloc_model:
         surfacewater_totalrunoff=None,
         groundwater_recharge=None,
         groundwater_storage=None,
-        online_coupling_to_quality=False,
         surfacewater_temperature=None,
         surfacewater_organic=None,
         surfacewater_salinity=None,
@@ -866,47 +843,18 @@ class qualloc_model:
             for constituent_name in self.water_quality.constituent_names:
                 key = f"{source_name}_{constituent_name}"
 
-                # value if the dataset is available
+                var_out = None
                 if self.model_flags["water_quality_flag"]:
+                    var_out = eval(key)
 
-                    # stand-alone QUAlloc
-                    if not online_coupling_to_quality:
-                        var_out = read_file_entry(
-                            filename=self.water_quality_forcing_info[key]["ncfilename"],
-                            variablename=self.water_quality_forcing_info[key][
-                                "ncvariable"
-                            ],
-                            inputpath=self.water_quality_forcing_info[key]["inputpath"],
-                            clone_attributes=self.clone_attributes,
-                            datatype=pcr.Scalar,
-                            date=date,
-                            date_selection_method="nearest",
-                            allow_year_substitution=False,
-                        )
-                        logger.debug(
-                            f"information on {source_name} {constituent_name} short-term quality read for {date}"
-                        )
-
-                    # coupled QUAlloc (DynQual)
-                    else:
-                        var_out = eval(key)
-
-                        # zeros if the variable is None
-                        if var_out is None:
-                            var_out = pcr.spatial(pcr.scalar(0))
-                            logger.debug(
-                                f"no {source_name} {constituent_name} short-term quality is given for {date}; a value of zero is considered"
-                            )
-                        else:
-                            logger.debug(
-                                f"information on {source_name} {constituent_name} short-term quality imported from DynQual for {date}"
-                            )
-
-                # zero if the dataset is not available
-                else:
+                if var_out is None:
                     var_out = pcr.spatial(pcr.scalar(0))
                     logger.debug(
                         f"no {source_name} {constituent_name} short-term quality is given for {date}; a value of zero is considered"
+                    )
+                else:
+                    logger.debug(
+                        f"information on {source_name} {constituent_name} short-term quality imported from DynQual for {date}"
                     )
 
                 # cover NaN with zero concentration and clip to the land mask

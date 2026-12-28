@@ -410,6 +410,11 @@ the netCDF4 createVariable function.
 
     rootgrp.sync()
 
+    if rootgrp.data_model.startswith("NETCDF4"):
+        # the default cache holds up to 64 MB per open variable; a size of 0 is ignored
+        # when set before the sync
+        nc_variable.set_var_chunk_cache(0, 1, 0.75)
+
     # close the file if it is not in the cache
     if ncfilename not in cache:
         rootgrp.close()

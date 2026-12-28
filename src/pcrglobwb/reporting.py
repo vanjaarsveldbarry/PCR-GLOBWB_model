@@ -36,13 +36,25 @@ class Reporting:
         self.report_static_parameters()
 
     def _output_vars(self, option):
-        names = self.configuration.reportingOptions.get(option, "None").split(",")
-        names = [name.strip() for name in names]
-        return list(dict.fromkeys(n for n in names if n not in ("", "None")))
+        sections = [(self.configuration.reportingOptions, self.outNCDir)]
+        if self._model.routing.quality:
+            sections.append(
+                (self.configuration.reportingOptionsDynQual, self.dynqualNCDir)
+            )
+        output_vars = []
+        for options, nc_dir in sections:
+            names = [name.strip() for name in options.get(option, "None").split(",")]
+            names = [name for name in names if name not in ("", "None")]
+            self.ncDirs.update(dict.fromkeys(names, nc_dir))
+            output_vars += names
+        return list(dict.fromkeys(output_vars))
 
     def initiate_reporting(self):
-        # output directory for netCDF files
+        # output directories for netCDF files
         self.outNCDir = str(self.configuration.outNCDir)
+        self.dynqualNCDir = str(self.configuration.dynqualNCDir)
+        # output directory per variable
+        self.ncDirs = {}
 
         # RvB (23 Feb 2017): specific attributes to allow for multiple netcdfAttributes
         if "netcdfAttributesOptions" in vars(self.configuration):
@@ -70,7 +82,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_dailyTot_output.nc",
+                f"{self.ncDirs[var]}/{var}_dailyTot_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -92,7 +104,7 @@ class Reporting:
                 long_name = short_name
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_weekTot_output.nc",
+                f"{self.ncDirs[var]}/{var}_weekTot_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -115,7 +127,7 @@ class Reporting:
                 long_name = short_name
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_weekAvg_output.nc",
+                f"{self.ncDirs[var]}/{var}_weekAvg_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -136,7 +148,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_weekEnd_output.nc",
+                f"{self.ncDirs[var]}/{var}_weekEnd_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -158,7 +170,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_weekMax_output.nc",
+                f"{self.ncDirs[var]}/{var}_weekMax_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -183,7 +195,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_monthTot_output.nc",
+                f"{self.ncDirs[var]}/{var}_monthTot_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -210,7 +222,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_monthAvg_output.nc",
+                f"{self.ncDirs[var]}/{var}_monthAvg_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -232,7 +244,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_monthEnd_output.nc",
+                f"{self.ncDirs[var]}/{var}_monthEnd_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -254,7 +266,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_monthMax_output.nc",
+                f"{self.ncDirs[var]}/{var}_monthMax_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -279,7 +291,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_annuaTot_output.nc",
+                f"{self.ncDirs[var]}/{var}_annuaTot_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -306,7 +318,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_annuaAvg_output.nc",
+                f"{self.ncDirs[var]}/{var}_annuaAvg_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -328,7 +340,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_annuaEnd_output.nc",
+                f"{self.ncDirs[var]}/{var}_annuaEnd_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -350,7 +362,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_annuaMax_output.nc",
+                f"{self.ncDirs[var]}/{var}_annuaMax_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -373,7 +385,7 @@ class Reporting:
                 standard_name = varDicts.netcdf_standard_name[var]
 
             self.netcdfObj.createNetCDF(
-                f"{self.outNCDir}/{var}_dailyTotUpsAvg_output.nc",
+                f"{self.ncDirs[var]}/{var}_dailyTotUpsAvg_output.nc",
                 short_name,
                 unit,
                 long_name,
@@ -1166,7 +1178,7 @@ class Reporting:
         if self.landmask_for_reporting is not None:
             field = pcr.ifthen(self.landmask_for_reporting, field)
         self.netcdfObj.data2NetCDF(
-            f"{out_dir or self.outNCDir}/{var}_{output_type}_output.nc",
+            f"{out_dir or self.ncDirs[var]}/{var}_{output_type}_output.nc",
             f"{name_prefix}{varDicts.netcdf_short_name[var]}",
             pcr.pcr2numpy(field, vos.MV),
             timeStamp,

@@ -1,6 +1,7 @@
 import datetime
 import logging
 import os
+import re
 from configparser import ConfigParser, ExtendedInterpolation
 
 from pcrglobwb.common import virtualOS as vos
@@ -162,8 +163,20 @@ class Configuration:
         if "configuration_file_for_qualloc" in self.waterManagementOptions:
             errors.append(
                 "[waterManagementOptions] configuration_file_for_qualloc is replaced by "
-                "globalOptions.quallocOutputDir and the [quallocOptions] section"
+                "the [quallocOptions] section"
             )
+        if "quallocOutputDir" in self.globalOptions:
+            errors.append(
+                "[globalOptions] quallocOutputDir is removed; QUAlloc writes to "
+                "netcdf/qualloc and states in outputDir"
+            )
+        errors += [
+            f"[quallocOptions] {key} is now [reportingOptionsQUAlloc] {key}"
+            for key in vars(self).get("quallocOptions", {})
+            if re.fullmatch(
+                "(daily|weekly|monthly|yearly|decadal|centennial)_(tot|avg)", key
+            )
+        ]
         if errors:
             raise ValueError(
                 f"{self.iniFileName} uses moved or renamed keys:\n" + "\n".join(errors)
@@ -172,15 +185,12 @@ class Configuration:
     def set_output_paths(self):
         outputDir = self.globalOptions["outputDir"]
         self.outNCDir = vos.getFullPath("netcdf/", outputDir)
+        self.dynqualNCDir = vos.getFullPath("netcdf/dynqual/", outputDir)
+        self.quallocNCDir = vos.getFullPath("netcdf/qualloc/", outputDir)
         self.scriptDir = vos.getFullPath("scripts/", outputDir)
         self.logFileDir = vos.getFullPath("log/", outputDir)
         self.endStateDir = vos.getFullPath("states/", outputDir)
         self.mapsDir = vos.getFullPath("maps/", outputDir)
-        self.using_qualloc = self.waterManagementOptions.get("using_qualloc") == "True"
-        if self.using_qualloc:
-            quallocOutputDir = self.globalOptions["quallocOutputDir"]
-            self.quallocNCDir = vos.getFullPath("netcdf/", quallocOutputDir)
-            self.quallocStateDir = vos.getFullPath("states/", quallocOutputDir)
         self.starting_directory = os.path.abspath(os.path.dirname(__file__))
 
     def repair_ini_key_names(self):
@@ -203,6 +213,9 @@ class Configuration:
                 )
 
         # defaults for missing options
+        for sec in ["reportingOptionsDynQual", "reportingOptionsQUAlloc"]:
+            vars(self).setdefault(sec, {})
+
         if "routingMethod" not in self.routingOptions:
             logger.warning('No routingMethod in routingOptions; using "accuTravelTime"')
             self.routingOptions["routingMethod"] = "accuTravelTime"

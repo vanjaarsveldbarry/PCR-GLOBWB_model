@@ -124,9 +124,10 @@ def main():
         configuration.logFileDir,
         configuration.endStateDir,
         configuration.mapsDir,
+        # inside outNCDir, so after it
+        configuration.dynqualNCDir,
+        configuration.quallocNCDir,
     ]
-    if configuration.using_qualloc:
-        output_paths += [configuration.quallocNCDir, configuration.quallocStateDir]
     for path in output_paths:
         if os.path.exists(path):
             shutil.rmtree(path)

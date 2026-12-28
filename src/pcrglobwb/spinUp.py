@@ -24,6 +24,7 @@ class SpinUp:
         self.spinUpOutputDir = None
         if "spinUpOutputDir" in iniItems.globalOptions:
             self.outNCDir = str(iniItems.outNCDir)
+            self.dynqualNCDir = iniItems.dynqualNCDir
             if iniItems.globalOptions["spinUpOutputDir"] not in ["None", "False"]:
                 self.spinUpOutputDir = vos.getFullPath(
                     iniItems.globalOptions["spinUpOutputDir"], self.outNCDir
@@ -135,6 +136,10 @@ class SpinUp:
 
             for filename in glob.glob(os.path.join(self.outNCDir, "*.nc")):
                 shutil.move(filename, self.spinUpOutputDir)
+            dynqual_dir = os.path.join(self.spinUpOutputDir, "dynqual")
+            os.makedirs(dynqual_dir)
+            for filename in glob.glob(os.path.join(self.dynqualNCDir, "*.nc")):
+                shutil.move(filename, dynqual_dir)
 
         return (
             convSoilSto <= self.minConvForSoilSto

@@ -146,9 +146,11 @@ class qualloc_reporting:
 
         for report_interval in self.report_intervals:
 
-            if report_interval in self.iniItems.quallocOptions:
+            if report_interval in self.iniItems.reportingOptionsQUAlloc:
 
-                value = split_option(self.iniItems.quallocOptions[report_interval])
+                value = split_option(
+                    self.iniItems.reportingOptionsQUAlloc[report_interval]
+                )
 
                 if not isinstance(value, NoneType):
 
@@ -536,7 +538,7 @@ dictionaries with the dates provided.
 
         logger.info("Initializing reporting of initial conditions.")
 
-        self.statespath = iniItems.quallocStateDir
+        self.statespath = iniItems.endStateDir
         self.overwrite_initial_conditions = (
             iniItems.quallocOptions["overwrite_initial_conditions"] == "True"
         )

@@ -175,6 +175,14 @@ class qualloc_model:
                     f"[quallocOptions] {source_name}_regional_pumping_capacity "
                     f"requires {ini_name} to be a file or a value, not None"
                 )
+            elif (
+                self.iniItems.quallocOptions[f"{source_name}_withdrawal_capacity"]
+                != "None"
+            ):
+                raise ValueError(
+                    f"[quallocOptions] set either {source_name}_withdrawal_capacity "
+                    f"or {source_name}_regional_pumping_capacity to None"
+                )
 
         if isinstance(self.initial_conditions, NoneType):
             # initial warm states

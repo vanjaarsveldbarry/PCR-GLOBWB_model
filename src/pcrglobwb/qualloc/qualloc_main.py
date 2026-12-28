@@ -509,7 +509,7 @@ class qualloc_model:
 
                     values = read_file_entry(
                         filename=self.iniItems.quallocOptions[key],
-                        variablename=self.iniItems.quallocOptions[key],
+                        variablename=ncvariable_name(self.iniItems.quallocOptions, key),
                         inputpath=self.iniItems.globalOptions["inputDir"],
                         clone_attributes=self.clone_attributes,
                         datatype=pcr.Scalar,

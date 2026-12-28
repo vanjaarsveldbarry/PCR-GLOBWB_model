@@ -241,7 +241,10 @@ class qualloc_reporting:
             if "daily" in key:
                 ix = key.find("daily")
                 variablename = key[: ix - 1]
-                vars(self)[key] = pcr.scalar(vars(self)[variablename])
+                if key.endswith("_count"):
+                    vars(self)[key] = 1
+                else:
+                    vars(self)[key] = pcr.scalar(vars(self)[variablename])
 
             elif "weekly" in key or "monthly" in key:
                 if "weekly" in key:
@@ -252,25 +255,25 @@ class qualloc_reporting:
                     ix = None
                 variablename = key[: ix - 1]
 
-                if "count" in key:
+                if key.endswith("_count"):
                     vars(self)[key] = vars(self)[key] + 1
 
-                if "sum" in key:
+                if key.endswith("_sum"):
                     vars(self)[key] = vars(self)[key] + pcr.scalar(
                         vars(self)[variablename]
                     )
 
-                if "ssq" in key:
+                if key.endswith("_ssq"):
                     vars(self)[key] = vars(self)[key] + pcr.scalar(
                         vars(self)[variablename] ** 2
                     )
 
-                if "min" in key:
+                if key.endswith("_min"):
                     vars(self)[key] = pcr.min(
                         vars(self)[key], pcr.scalar(vars(self)[variablename])
                     )
 
-                if "max" in key:
+                if key.endswith("_max"):
                     vars(self)[key] = pcr.max(
                         vars(self)[key], pcr.scalar(vars(self)[variablename])
                     )
@@ -289,21 +292,21 @@ class qualloc_reporting:
                     ix = monthly_key.rfind("_")
                     monthly_key = monthly_key[:ix]
                     monthly_key = f"{monthly_key}_monthly_{statistic}"
-                    if "count" in key:
+                    if key.endswith("_count"):
                         vars(self)[key] = vars(self)[key] + vars(self)[monthly_key]
 
-                    if "sum" in key:
+                    if key.endswith("_sum"):
                         vars(self)[key] = vars(self)[key] + vars(self)[monthly_key]
 
-                    if "ssq" in key:
+                    if key.endswith("_ssq"):
                         vars(self)[key] = vars(self)[key] + vars(self)[monthly_key]
 
-                    if "min" in key:
+                    if key.endswith("_min"):
                         vars(self)[key] = pcr.min(
                             vars(self)[key], vars(self)[monthly_key]
                         )
 
-                    if "max" in key:
+                    if key.endswith("_max"):
                         vars(self)[key] = pcr.max(
                             vars(self)[key], vars(self)[monthly_key]
                         )

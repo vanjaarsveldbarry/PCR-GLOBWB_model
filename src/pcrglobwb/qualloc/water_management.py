@@ -4,6 +4,10 @@ from copy import deepcopy
 
 import pcraster as pcr
 
+from pcrglobwb.common.virtualOS import (
+    get_weights_from_dates,
+    match_date_by_julian_number,
+)
 from pcrglobwb.qualloc.allocation import (
     allocate_demand_to_availability_with_options,
     allocate_withdrawals_to_demand_with_options,
@@ -16,10 +20,6 @@ from pcrglobwb.qualloc.basic_functions import (
     max_dicts,
     pcr_get_statistics,
     pcr_return_val_div_zero,
-)
-from pcrglobwb.qualloc.model_time import (
-    get_weights_from_dates,
-    match_date_by_julian_number,
 )
 
 logger = logging.getLogger(__name__)

@@ -3,12 +3,12 @@ import logging
 
 import pcraster as pcr
 
-from pcrglobwb.qualloc.allocation import get_zonal_total
-from pcrglobwb.qualloc.basic_functions import max_dicts, pcr_return_val_div_zero
-from pcrglobwb.qualloc.model_time import (
+from pcrglobwb.common.virtualOS import (
     get_weights_from_dates,
     match_date_by_julian_number,
 )
+from pcrglobwb.qualloc.allocation import get_zonal_total
+from pcrglobwb.qualloc.basic_functions import max_dicts, pcr_return_val_div_zero
 
 # water quality constituents: variable name in the configuration file as key and
 # variable name in the netCDF file as value; groundwater variables are None as

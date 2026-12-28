@@ -278,7 +278,7 @@ class qualloc_reporting:
                 pass
 
         # update the other variables
-        if model_time.report_flags["monthly"]:
+        if model_time.isLastDayOfMonth():
             for key in self.process_variables:
                 if "daily" not in key and "weekly" not in key and "monthly" not in key:
 
@@ -308,104 +308,100 @@ class qualloc_reporting:
                             vars(self)[key], vars(self)[monthly_key]
                         )
 
-        # report the intervals
-        for time_flag in model_time.report_flags:
+        logger.info(f"reporting any output for {model_time._currTimeFull}")
 
-            if model_time.report_flags[time_flag]:
+        for report_interval in self.report_intervals:
 
-                logger.info(f"reporting any {time_flag} output for {model_time.date}")
+            interval, statistic_key = report_interval.split("_")
 
-                for report_interval in self.report_intervals:
-                    if time_flag in report_interval:
+            if (
+                interval == "daily"
+                or (interval == "monthly" and model_time.isLastDayOfMonth())
+                or (interval == "yearly" and model_time.isLastDayOfYear())
+            ):
 
-                        interval, statistic_key = report_interval.split("_")
+                for variablename in getattr(self, report_interval):
 
-                        for variablename in getattr(self, report_interval):
+                    report_key = f"{variablename}_{interval}_{statistic_key}"
 
-                            report_key = f"{variablename}_{interval}_{statistic_key}"
+                    # min, max and total need no post-processing; average and standard deviation do
+                    if statistic_key == "min":
+                        process_key = f"{variablename}_{interval}_{statistic_key}"
 
-                            # min, max and total need no post-processing; average and standard deviation do
-                            if statistic_key == "min":
-                                process_key = (
-                                    f"{variablename}_{interval}_{statistic_key}"
-                                )
+                        value_field = vars(self)[process_key]
 
-                                value_field = vars(self)[process_key]
+                    elif statistic_key == "max":
+                        process_key = f"{variablename}_{interval}_{statistic_key}"
 
-                            elif statistic_key == "max":
-                                process_key = (
-                                    f"{variablename}_{interval}_{statistic_key}"
-                                )
+                        value_field = vars(self)[process_key]
 
-                                value_field = vars(self)[process_key]
+                    elif statistic_key == "tot":
+                        process_key = f"{variablename}_{interval}_sum"
 
-                            elif statistic_key == "tot":
-                                process_key = f"{variablename}_{interval}_sum"
+                        value_field = vars(self)[process_key]
 
-                                value_field = vars(self)[process_key]
+                    elif statistic_key == "avg":
+                        process_key = f"{variablename}_{interval}_sum"
 
-                            elif statistic_key == "avg":
-                                process_key = f"{variablename}_{interval}_sum"
+                        value_field = vars(self)[process_key]
 
-                                value_field = vars(self)[process_key]
+                        process_key = f"{variablename}_{interval}_count"
 
-                                process_key = f"{variablename}_{interval}_count"
+                        value_field = value_field / vars(self)[process_key]
 
-                                value_field = value_field / vars(self)[process_key]
+                    elif statistic_key == "std":
+                        # standard deviation
+                        process_key = f"{variablename}_{interval}_sum"
 
-                            elif statistic_key == "std":
-                                # standard deviation
-                                process_key = f"{variablename}_{interval}_sum"
+                        value_field = vars(self)[process_key] ** 2
 
-                                value_field = vars(self)[process_key] ** 2
+                        process_key = f"{variablename}_{interval}_count"
 
-                                process_key = f"{variablename}_{interval}_count"
+                        value_field = value_field / vars(self)[process_key]
 
-                                value_field = value_field / vars(self)[process_key]
+                        # sum of squares
+                        process_key = f"{variablename}_{interval}_ssq"
 
-                                # sum of squares
-                                process_key = f"{variablename}_{interval}_ssq"
+                        value_field = vars(self)[process_key] - value_field
 
-                                value_field = vars(self)[process_key] - value_field
+                        process_key = f"{variablename}_{interval}_count"
 
-                                process_key = f"{variablename}_{interval}_count"
+                        value_field = value_field / vars(self)[process_key]
 
-                                value_field = value_field / vars(self)[process_key]
+                        value_field = value_field**0.5
 
-                                value_field = value_field**0.5
+                    else:
+                        pass
 
-                            else:
-                                pass
+                    # add the spatial data to the netCDF file
+                    ncfilename = os.path.join(
+                        self.model_configuration.netcdfpath,
+                        str.join("", (report_key, ".nc")),
+                    )
 
-                            # add the spatial data to the netCDF file
-                            ncfilename = os.path.join(
-                                self.model_configuration.netcdfpath,
-                                str.join("", (report_key, ".nc")),
-                            )
+                    # dates of timed variables
+                    if variable_attr.netcdf_is_timed[variablename]:
+                        is_timed = True
+                        dates = [model_time._currTimeFull]
+                    else:
+                        is_timed = False
+                        dates = None
 
-                            # dates of timed variables
-                            if variable_attr.netcdf_is_timed[variablename]:
-                                is_timed = True
-                                dates = [model_time.date]
-                            else:
-                                is_timed = False
-                                dates = None
+                    self.nc_handler.add_data_to_netCDF(
+                        ncfilename=ncfilename,
+                        variablename=variablename,
+                        variable_array=pcr.pcr2numpy(
+                            value_field, self.nc_handler.default_fill_value
+                        ),
+                        is_timed=is_timed,
+                        dates=dates,
+                    )
 
-                            self.nc_handler.add_data_to_netCDF(
-                                ncfilename=ncfilename,
-                                variablename=variablename,
-                                variable_array=pcr.pcr2numpy(
-                                    value_field, self.nc_handler.default_fill_value
-                                ),
-                                is_timed=is_timed,
-                                dates=dates,
-                            )
-
-        # reset the variables
-        for time_flag, time_flag_condition in model_time.report_flags.items():
-
-            if time_flag_condition:
-                self.reset_values_at_time(time_flag, time_flag_condition)
+        self.reset_values_at_time("daily", True)
+        if model_time.isLastDayOfMonth():
+            self.reset_values_at_time("monthly", True)
+        if model_time.isLastDayOfYear():
+            self.reset_values_at_time("yearly", True)
 
     def close(self):
 

@@ -21,8 +21,6 @@ substitutable_tokens = [
     "MAIN_INPUT_DIR",
     "MAIN_OUTPUT_DIR",
     "CLONEMAP",
-    "START_YEAR",
-    "END_YEAR",
 ]
 
 token_pattern = re.compile(rf"\b({str.join('|', substitutable_tokens)})\b")

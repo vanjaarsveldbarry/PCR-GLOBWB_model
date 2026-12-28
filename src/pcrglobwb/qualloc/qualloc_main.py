@@ -5,6 +5,7 @@ from copy import deepcopy
 
 import pcraster as pcr
 
+from pcrglobwb.common import virtualOS as vos
 from pcrglobwb.qualloc.basic_functions import (
     pcr_return_val_div_zero,
     pcr_share_identical_maps,
@@ -140,7 +141,7 @@ class qualloc_model:
 
         logger.info(
             f'run started at {self.model_configuration._timestamp_str} for {self.model_configuration.general["scenarioname"]} '
-            f"over {self.model_time.date} - {self.model_time.enddate} using {self.model_time.time_increment} time increments"
+            f"over {self.model_time.startTime} - {self.model_time.endTime} using daily time increments"
         )
 
     def initialize(self):
@@ -187,7 +188,7 @@ class qualloc_model:
             # initial warm states
             self.initial_conditions = get_initial_conditions(
                 self.model_configuration,
-                self.model_time.startdate,
+                self.model_time.startTimeFull,
                 files_to_exclude=files_to_exclude,
             )
 
@@ -392,7 +393,7 @@ class qualloc_model:
         # undefined cells
 
         # dummy year and corresponding dates for the water management module (monthly intervals only)
-        dummy_year = self.model_time.startdate.year
+        dummy_year = self.model_time.startTime.year
         water_management_dates = [
             datetime.datetime(dummy_year, month, 1) for month in range(1, 13)
         ]
@@ -561,7 +562,7 @@ class qualloc_model:
             landmask=self.landmask,
             cellarea=self.cellarea,
             time_increment=self.model_configuration.water_management["time_increment"],
-            time_step_length=self.model_time.time_step_length,
+            time_step_length=self.model_time.timeStep,
             desalwater_allocation_zones=desalwater_allocation_zones,
             desalwater_withdrawal_points=desalwater_withdrawal_points,
             groundwater_allocation_zones=groundwater_allocation_zones,
@@ -866,7 +867,7 @@ class qualloc_model:
         groundwater_pathogen=None,
     ):
 
-        date = self.model_time.date
+        date = self.model_time._currTimeFull
 
         # forcing from PCR-GLOBWB, in m/day
         forcing = {
@@ -1051,7 +1052,7 @@ class qualloc_model:
                             ],
                             region_ids=regional_pumping_capacity["region_ids"],
                             region_ratios=regional_pumping_capacity["region_ratios"],
-                            time_step_length=self.model_time.time_step_length,
+                            time_step_length=self.model_time.timeStep,
                             date=date,
                         )
                     logger.info(
@@ -1070,7 +1071,7 @@ class qualloc_model:
                     channel_gradient=self.channel_gradient,
                     channel_width=self.channel_width,
                     channel_length=self.channel_length,
-                    time_step_seconds=self.model_time.seconds_per_day,
+                    time_step_seconds=vos.secondsPerDay(),
                 )
             )
 
@@ -1120,7 +1121,7 @@ class qualloc_model:
                 * self.cellarea
             )
 
-        logger.debug(f"Water demand read for {self.model_time.date}")
+        logger.debug(f"Water demand read for {self.model_time._currTimeFull}")
 
         # pass the water demand to the water management module (m3/day)
         self.water_management.update_water_demand_for_date(
@@ -1195,7 +1196,7 @@ class qualloc_model:
             nonrenewable_withdrawal_per_sector=nonrenewable_withdrawal_per_sector,
             source_names_to_be_processed=source_names_to_be_processed,
             water_available=surfacewater_available * self.cellarea,
-            date=self.model_time.date,
+            date=self.model_time._currTimeFull,
         )
 
         # groundwater withdrawal
@@ -1217,7 +1218,7 @@ class qualloc_model:
             self.water_management.update_groundwater_potential_withdrawals(
                 groundwater_available=groundwater_available,
                 longterm_potential_withdrawal_per_sector=potential_withdrawal_per_sector,
-                time_step_length=self.model_time.time_step_length,
+                time_step_length=self.model_time.timeStep,
             )
         )
 
@@ -1229,9 +1230,6 @@ class qualloc_model:
         nonrenewable_withdrawal = pcr.max(
             0, potential_withdrawal - renewable_withdrawal
         )
-
-        renewable_withdrawal /= self.model_time.time_step_length
-        nonrenewable_withdrawal /= self.model_time.time_step_length
 
         # redistribute the renewable withdrawals by sector (m3/day)
         renewable_withdrawal_per_sector = {
@@ -1263,13 +1261,13 @@ class qualloc_model:
             nonrenewable_withdrawal_per_sector=nonrenewable_withdrawal_per_sector,
             source_names_to_be_processed=source_names_to_be_processed,
             water_available=groundwater_availability,
-            date=self.model_time.date,
+            date=self.model_time._currTimeFull,
         )
 
         # water allocation: allocate the actual withdrawals to the demands and get the consumption and
         # return flows
         self.water_management.allocate_withdrawal_to_demand_for_date(
-            date=self.model_time.date,
+            date=self.model_time._currTimeFull,
             availability={
                 "surfacewater": surfacewater_available * self.cellarea,
                 "groundwater": groundwater_availability,
@@ -1316,8 +1314,8 @@ class qualloc_model:
         # write the final states as the new initial conditions
         logger.info(f"last day of year {self.model_time.year}: writing states")
 
-        self.update_initial_conditions(self.model_time.date)
-        self.report_initial_conditions(self.model_time.date)
+        self.update_initial_conditions(self.model_time._currTimeFull)
+        self.report_initial_conditions(self.model_time._currTimeFull)
 
     def finalize_run(self):
 

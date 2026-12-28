@@ -42,6 +42,11 @@ class ModelTime:
     def currTime(self):
         return self._currTime
 
+    # QUAlloc and the netCDF time functions need datetimes, not dates
+    @property
+    def startTimeFull(self):
+        return datetime.datetime.combine(self._startTime, datetime.time())
+
     @property
     def day(self):
         return self._currTime.day
@@ -57,6 +62,11 @@ class ModelTime:
     @property
     def year(self):
         return self._currTime.year
+
+    # length of a time step in days
+    @property
+    def timeStep(self):
+        return 1
 
     @property
     def timeStepPCR(self):

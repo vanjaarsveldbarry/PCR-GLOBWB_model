@@ -50,7 +50,11 @@ class PCRGlobWB:
             self._configuration, self.reader, self.landmask, initialState
         )
         self.landSurface = landSurface.LandSurface(
-            self._configuration, self.reader, self.landmask, initialState
+            self._configuration,
+            self.reader,
+            self.landmask,
+            self._modelTime,
+            initialState,
         )
         self.groundwater = groundwater.Groundwater(
             self._configuration, self.reader, self.landmask, initialState

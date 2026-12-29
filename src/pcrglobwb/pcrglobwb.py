@@ -104,6 +104,22 @@ class PCRGlobWB:
                 outputDirectory,
             )
 
+        if self.landSurface.using_qualloc:
+            for variable, value in state["qualloc"].items():
+                if isinstance(value, dict):
+                    for date, map in value.items():
+                        vos.writePCRmapToDir(
+                            map,
+                            f"{variable}_{date.month:02d}_{specific_date_string}.map",
+                            outputDirectory,
+                        )
+                else:
+                    vos.writePCRmapToDir(
+                        value,
+                        f"{variable}_{specific_date_string}.map",
+                        outputDirectory,
+                    )
+
     # TODO: implement
 
     def report_summary(
@@ -319,6 +335,8 @@ class PCRGlobWB:
         result["landSurface"] = self.landSurface.getState()
         result["groundwater"] = self.groundwater.getState()
         result["routing"] = self.routing.getState()
+        if self.landSurface.using_qualloc:
+            result["qualloc"] = self.landSurface.qualloc_model.getState()
 
         return result
 

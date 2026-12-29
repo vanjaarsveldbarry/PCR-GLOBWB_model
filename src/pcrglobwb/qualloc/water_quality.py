@@ -406,9 +406,9 @@ class water_quality:
 
         return weight_per_sector
 
-    def get_final_conditions(self):
+    def getState(self):
         """
-        get_final_conditions: function that returns a dictionary holding all states \
+        getState: function that returns a dictionary holding all states \
         of the water quality module that are necessary for a restart.
         Returns state_info, a dictionary with the key and the value
         """

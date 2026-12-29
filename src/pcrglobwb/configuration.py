@@ -29,6 +29,8 @@ class Configuration:
 
         self.repair_ini_key_names()
 
+        self.warn_qualloc_end_time()
+
     def parse_configuration_file(self, modelFileName, overrides):
 
         config = ConfigParser(interpolation=ExtendedInterpolation())
@@ -259,6 +261,17 @@ class Configuration:
         # TODO: repair key names when running a 3-layer model with 2-layer initial conditions (and vice versa)
 
         # TODO: set a specific set of configuration options for a debugging run
+
+    def warn_qualloc_end_time(self):
+        if self.waterManagementOptions.get("using_qualloc") != "True":
+            return
+        end_time = datetime.datetime.strptime(self.globalOptions["endTime"], "%Y-%m-%d")
+        if (end_time + datetime.timedelta(days=1)).day != 1:
+            logger.warning(
+                f"endTime {self.globalOptions['endTime']} is not the last day of a month: "
+                "the long-term QUAlloc states written on that day are those of the last "
+                "month end, so do not restart from them"
+            )
 
 
 def apply_overrides(parser, overrides, iniFileName):

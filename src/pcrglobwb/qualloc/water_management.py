@@ -32,11 +32,6 @@ very_small_number = 1.00e-12
 # missing id
 mid = -1
 
-# missing value for water management options, including the long-term water availability;
-# missing values are treated with defaults when allocating water demand to resources and
-# updating the long-term availability
-water_management_missing_value = -9.99
-
 # for debugging only
 debug = True
 _zonal_cellarea_cache: dict[int, tuple[pcr.Field, pcr.Field]] = {}
@@ -3033,9 +3028,9 @@ total_return_flow_ini                      : total return flow [m3/day]
                     )
                 )
 
-    def get_final_conditions(self):
+    def getState(self):
         """
-        get_final_conditions: function that returns a dictionary holding all states and fluxes
+        getState: function that returns a dictionary holding all states and fluxes
                              of the soil hydrology module that are necessary for a restart.
 
         output:

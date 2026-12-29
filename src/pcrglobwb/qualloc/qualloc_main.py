@@ -10,15 +10,9 @@ from pcrglobwb.qualloc.basic_functions import (
     pcr_share_identical_maps,
     split_option,
 )
-from pcrglobwb.qualloc.initial_conditions_handler import (
-    get_initial_condition_as_timed_dict,
-    get_initial_conditions,
-    qualloc_report_initial_conditions,
-)
 from pcrglobwb.qualloc.water_management import (
     very_small_number,
     water_management,
-    water_management_missing_value,
 )
 from pcrglobwb.qualloc.water_quality import (
     unattainable_threshold,
@@ -27,8 +21,6 @@ from pcrglobwb.qualloc.water_quality import (
 
 logger = logging.getLogger(__name__)
 
-
-NoneType = type(None)
 
 # lower-cased names of the water demand keyword arguments of update(); must match
 # the keys of the forcing dictionary built there
@@ -47,6 +39,13 @@ demand_forcing_variables = (
     "environmentgrossdemand",
 )
 
+constituent_names = ["temperature", "organic", "salinity", "pathogen"]
+quality_states = [
+    f"{source_name}_longterm_{constituent_name}"
+    for source_name in ["groundwater", "surfacewater"]
+    for constituent_name in constituent_names
+]
+
 
 def ncvariable_name(section, key):
     # the reader finds the variable itself unless the file has more than one
@@ -60,7 +59,7 @@ class qualloc_model:
         iniItems,
         reader,
         model_time,
-        initial_conditions=None,
+        initial_state=None,
     ):
 
         self.iniItems = iniItems
@@ -103,12 +102,7 @@ class qualloc_model:
         ):
             self.model_flags["desalinated_water_use_flag"] = True
 
-        # modules with initial conditions
-        self.modules = [
-            "water_management",
-            "water_quality",
-        ]
-        self.initial_conditions = initial_conditions
+        self.initial_state = initial_state
 
         self.model_time = model_time
 
@@ -143,15 +137,12 @@ class qualloc_model:
             ncvariable_name(self.iniItems.routingOptions, "cellAreaMap"),
         )
 
-        # initial conditions: files to exclude
-        files_to_exclude = []
-
         # check the use of pumping capacity
         for source_name in ["groundwater", "surfacewater"]:
             ini_name = f"{source_name}_longterm_potential_withdrawal_ini"
             if not self.model_flags[f"{source_name}_pumping_capacity_flag"]:
-                files_to_exclude.append(ini_name)
-            elif self.iniItems.quallocOptions[ini_name] == "None":
+                continue
+            if self.iniItems.quallocOptions[ini_name] == "None":
                 raise ValueError(
                     f"[quallocOptions] {source_name}_regional_pumping_capacity "
                     f"requires {ini_name} to be a file or a value, not None"
@@ -164,20 +155,6 @@ class qualloc_model:
                     f"[quallocOptions] set either {source_name}_withdrawal_capacity "
                     f"or {source_name}_regional_pumping_capacity to None"
                 )
-
-        if isinstance(self.initial_conditions, NoneType):
-            # initial warm states
-            self.initial_conditions = get_initial_conditions(
-                self.iniItems,
-                self.reader,
-                self.model_time.startTimeFull,
-                files_to_exclude=files_to_exclude,
-            )
-
-        # reporting of the initial conditions
-        self.report_initial_conditions_to_file = qualloc_report_initial_conditions(
-            self.iniItems, self.initial_conditions, self.model_flags
-        )
 
         # surface water channel properties for the long-term availability; these differ from PCR-GLOBWB
         # clamps and derives the channel length differently
@@ -318,103 +295,23 @@ class qualloc_model:
             ),
         )
 
-        # long-term values at time intervals identified by dates: a dictionary with dates as keys and
-        # maps of long-term water availability as values, read by the initial conditions module; if
-        # None or a single map/value is given, a dictionary is created with missing values for the
-        # undefined cells
+        states = self.getICs(sector_names, self.initial_state)
+        self.initial_state = None
 
-        # dummy year and corresponding dates for the water management module (monthly intervals only)
-        dummy_year = self.model_time.startTime.year
-        water_management_dates = [
-            datetime.datetime(dummy_year, month, 1) for month in range(1, 13)
-        ]
+        gross_demand_longterm = {
+            sector_name: states[f"gross_demand_longterm_{sector_name}"]
+            for sector_name in sector_names
+        }
 
-        # long-term groundwater availability from the long-term groundwater storage (m at the end of the day)
-        self.initial_conditions["water_management"]["groundwater_longterm_storage"] = (
-            get_initial_condition_as_timed_dict(
-                self.initial_conditions["water_management"][
-                    "groundwater_longterm_storage"
-                ],
-                water_management_dates,
-                missing_value=water_management_missing_value,
-                message_str="Setting initial long-term groundwater storage",
-            )
-        )
-
-        # long-term surface water availability from the long-term discharge (m3/s)
-        self.initial_conditions["water_management"][
-            "surfacewater_longterm_discharge"
-        ] = get_initial_condition_as_timed_dict(
-            self.initial_conditions["water_management"][
-                "surfacewater_longterm_discharge"
-            ],
-            water_management_dates,
-            missing_value=water_management_missing_value,
-            message_str="Setting initial long-term surface water discharge",
-        )
-
-        # long-term surface water availability from the long-term total runoff (m/day)
-        self.initial_conditions["water_management"]["surfacewater_longterm_runoff"] = (
-            get_initial_condition_as_timed_dict(
-                self.initial_conditions["water_management"][
-                    "surfacewater_longterm_runoff"
-                ],
-                water_management_dates,
-                missing_value=water_management_missing_value,
-                message_str="Setting initial long-term surface water total runoff",
-            )
-        )
-
-        # long-term gross sectoral water demand (m/day)
-        gross_demand_longterm = {}
-        for sector_name in sector_names:
-            var = f"gross_demand_longterm_{sector_name}"
-            self.initial_conditions["water_management"][var] = (
-                get_initial_condition_as_timed_dict(
-                    self.initial_conditions["water_management"][var],
-                    water_management_dates,
-                    missing_value=water_management_missing_value,
-                    message_str=f"Setting initial long-term {sector_name} gross water demand",
-                )
-            )
-
-            gross_demand_longterm[sector_name] = self.initial_conditions[
-                "water_management"
-            ][var]
-
-        # long-term potential withdrawal per source (m3/day)
         longterm_potential_withdrawal = {}
         if self.model_flags["groundwater_pumping_capacity_flag"]:
-            self.initial_conditions["water_management"][
+            longterm_potential_withdrawal["groundwater"] = states[
                 "groundwater_longterm_potential_withdrawal"
-            ] = get_initial_condition_as_timed_dict(
-                self.initial_conditions["water_management"][
-                    "groundwater_longterm_potential_withdrawal"
-                ],
-                water_management_dates,
-                missing_value=water_management_missing_value,
-                message_str="Setting initial long-term groundwater potential withdrawal",
-            )
-
-            longterm_potential_withdrawal["groundwater"] = self.initial_conditions[
-                "water_management"
-            ]["groundwater_longterm_potential_withdrawal"]
-
+            ]
         if self.model_flags["surfacewater_pumping_capacity_flag"]:
-            self.initial_conditions["water_management"][
+            longterm_potential_withdrawal["surfacewater"] = states[
                 "surfacewater_longterm_potential_withdrawal"
-            ] = get_initial_condition_as_timed_dict(
-                self.initial_conditions["water_management"][
-                    "surfacewater_longterm_potential_withdrawal"
-                ],
-                water_management_dates,
-                missing_value=water_management_missing_value,
-                message_str="Setting initial long-term surface water potential withdrawal",
-            )
-
-            longterm_potential_withdrawal["surfacewater"] = self.initial_conditions[
-                "water_management"
-            ]["surfacewater_longterm_potential_withdrawal"]
+            ]
 
         # weights per water source
         groundwater_update_weight = self.reader.read(
@@ -481,25 +378,17 @@ class qualloc_model:
             groundwater_withdrawal_points=groundwater_withdrawal_points,
             groundwater_withdrawal_capacity=groundwater_withdrawal_capacity,
             groundwater_update_weight=groundwater_update_weight,
-            groundwater_longterm_storage=self.initial_conditions["water_management"][
-                "groundwater_longterm_storage"
-            ],
+            groundwater_longterm_storage=states["groundwater_longterm_storage"],
             surfacewater_allocation_zones=surfacewater_allocation_zones,
             surfacewater_withdrawal_points=surfacewater_withdrawal_points,
             surfacewater_withdrawal_capacity=surfacewater_withdrawal_capacity,
             surfacewater_update_weight=surfacewater_update_weight,
-            surfacewater_longterm_discharge=self.initial_conditions["water_management"][
-                "surfacewater_longterm_discharge"
-            ],
-            surfacewater_longterm_runoff=self.initial_conditions["water_management"][
-                "surfacewater_longterm_runoff"
-            ],
+            surfacewater_longterm_discharge=states["surfacewater_longterm_discharge"],
+            surfacewater_longterm_runoff=states["surfacewater_longterm_runoff"],
             longterm_potential_withdrawal=longterm_potential_withdrawal,
             gross_demand_update_weight=gross_demand_update_weight,
             gross_demand_longterm=gross_demand_longterm,
-            total_return_flow_ini=self.initial_conditions["water_management"][
-                "total_return_flow"
-            ],
+            total_return_flow_ini=states["total_return_flow"],
             prioritization=prioritization,
             sector_names=sector_names,
             source_names=source_names,
@@ -593,9 +482,6 @@ class qualloc_model:
             )
         )
 
-        # water quality: standard constituents
-        constituent_names = ["temperature", "organic", "salinity", "pathogen"]
-
         # water quality thresholds per sector and constituent
         constituent_limits = {}
         for sector_name in self.water_management.sector_names:
@@ -617,44 +503,6 @@ class qualloc_model:
 
                 constituent_limits[sector_name][constituent_name] = limit
 
-        # long-term water quality: dictionary with dates as keys and maps as values, read by the
-        # initial conditions module
-        for source_name in self.water_management.source_names:
-            for constituent_name in constituent_names:
-                var = f"{source_name}_longterm_{constituent_name}"
-
-                if self.model_flags["water_quality_flag"]:
-                    # whether the constituent has long-term water quality data
-                    if f"{var}_ini" in self.iniItems.quallocOptions:
-                        constituent_longterm_quality = self.initial_conditions[
-                            "water_quality"
-                        ][var]
-                    else:
-                        constituent_longterm_quality = {
-                            date: pcr.spatial(pcr.scalar(0))
-                            for date in water_management_dates
-                        }
-                        logger.info(
-                            f"Long-term {constituent_name} was not specified, a value of zero is assigned."
-                        )
-
-                # zero concentrations if water quality is not evaluated
-                else:
-                    constituent_longterm_quality = {
-                        date: pcr.spatial(pcr.scalar(0))
-                        for date in water_management_dates
-                    }
-
-                # update the format of the initial conditions
-                self.initial_conditions["water_quality"][var] = (
-                    get_initial_condition_as_timed_dict(
-                        initial_condition=constituent_longterm_quality,
-                        dates=water_management_dates,
-                        missing_value=water_management_missing_value,
-                        message_str=f"Setting initial long-term {constituent_name} state for {source_name} source",
-                    )
-                )
-
         self.water_quality = water_quality(
             landmask=self.landmask,
             time_increment=self.iniItems.quallocOptions["time_increment"],
@@ -665,41 +513,25 @@ class qualloc_model:
                 "surfacewater": surfacewater_update_weight,
                 "groundwater": groundwater_update_weight,
             },
-            surfacewater_longterm_temperature=self.initial_conditions["water_quality"][
+            surfacewater_longterm_temperature=states[
                 "surfacewater_longterm_temperature"
             ],
-            groundwater_longterm_temperature=self.initial_conditions["water_quality"][
-                "groundwater_longterm_temperature"
-            ],
-            surfacewater_longterm_organic=self.initial_conditions["water_quality"][
-                "surfacewater_longterm_organic"
-            ],
-            groundwater_longterm_organic=self.initial_conditions["water_quality"][
-                "groundwater_longterm_organic"
-            ],
-            surfacewater_longterm_salinity=self.initial_conditions["water_quality"][
-                "surfacewater_longterm_salinity"
-            ],
-            groundwater_longterm_salinity=self.initial_conditions["water_quality"][
-                "groundwater_longterm_salinity"
-            ],
-            surfacewater_longterm_pathogen=self.initial_conditions["water_quality"][
-                "surfacewater_longterm_pathogen"
-            ],
-            groundwater_longterm_pathogen=self.initial_conditions["water_quality"][
-                "groundwater_longterm_pathogen"
-            ],
+            groundwater_longterm_temperature=states["groundwater_longterm_temperature"],
+            surfacewater_longterm_organic=states["surfacewater_longterm_organic"],
+            groundwater_longterm_organic=states["groundwater_longterm_organic"],
+            surfacewater_longterm_salinity=states["surfacewater_longterm_salinity"],
+            groundwater_longterm_salinity=states["groundwater_longterm_salinity"],
+            surfacewater_longterm_pathogen=states["surfacewater_longterm_pathogen"],
+            groundwater_longterm_pathogen=states["groundwater_longterm_pathogen"],
         )
 
         # remove water quality and other temporary variables
         constituent_limits = None
-        constituent_names = None
         groundwater_update_weight = None
         surfacewater_update_weight = None
 
         del (
             constituent_limits,
-            constituent_names,
             groundwater_update_weight,
             surfacewater_update_weight,
         )
@@ -1143,45 +975,54 @@ class qualloc_model:
             source_names=self.water_management.source_names
         )
 
-        # write the final states as the new initial conditions
-        logger.info(f"last day of year {self.model_time.year}: writing states")
+    def getState(self):
+        # the dictionaries with monthly maps are shared, not copied: the caller keeps the state
+        # for the whole run, and a copy would hold the old maps in memory
+        result = self.water_management.getState()
+        result.update(self.water_quality.getState())
 
-        self.update_initial_conditions(self.model_time._currTimeFull)
-        self.report_initial_conditions(self.model_time._currTimeFull)
+        return result
 
-    def finalize_run(self):
+    def getICs(self, sector_names, iniConditions=None):
 
-        logger.info("final time step: closing down all files")
+        # during/after spin-up
+        if iniConditions is not None:
+            return iniConditions["qualloc"]
 
-        self.report_initial_conditions_to_file.close()
+        options = self.iniItems.quallocOptions
 
-    def update_initial_conditions(self, date):
-        """
-        update_initial_conditions: function that updates the initial conditions from \
-        the different modules that are required to start with a warm state.
-        Returns None
-        """
+        monthly_states = [
+            "groundwater_longterm_storage",
+            "surfacewater_longterm_discharge",
+            "surfacewater_longterm_runoff",
+        ]
+        monthly_states += [f"gross_demand_longterm_{name}" for name in sector_names]
+        for source_name in ["groundwater", "surfacewater"]:
+            if self.model_flags[f"{source_name}_pumping_capacity_flag"]:
+                monthly_states.append(f"{source_name}_longterm_potential_withdrawal")
 
-        for module_name in self.modules:
+        sources = {name: options[f"{name}_ini"] for name in monthly_states}
 
-            # first get the states of the present module
-            if module_name != "water_quality":
-                state_info = getattr(self, module_name).get_final_conditions()
+        for name in quality_states:
+            sources[name] = "0"
+            if self.model_flags["water_quality_flag"]:
+                if f"{name}_ini" not in options:
+                    logger.info(f"no {name}_ini given, using zero")
+                sources[name] = options.get(f"{name}_ini", "0")
+
+        year = self.model_time.startTime.year
+        months = [datetime.datetime(year, month, 1) for month in range(1, 13)]
+
+        states = {
+            "total_return_flow": self.reader.read(options["total_return_flow_ini"])
+        }
+        for name, source in sources.items():
+            # one map per month (%02d in the name), or a single map or value for all months
+            if "%" in source:
+                states[name] = {
+                    date: self.reader.read(source % date.month) for date in months
+                }
             else:
-                state_info = self.water_management.water_quality.get_final_conditions()
+                states[name] = dict.fromkeys(months, self.reader.read(source))
 
-            if module_name not in self.initial_conditions:
-                self.initial_conditions[module_name] = {}
-
-            for key, value in state_info.items():
-                self.initial_conditions[module_name][key] = value
-
-        logger.info(f"Initial conditions updated for {date}")
-
-    def report_initial_conditions(self, date):
-        """
-        report_initial_conditions: functions that report the initial conditions to file.
-        Returns None
-        """
-
-        self.report_initial_conditions_to_file.report(date, self.initial_conditions)
+        return states

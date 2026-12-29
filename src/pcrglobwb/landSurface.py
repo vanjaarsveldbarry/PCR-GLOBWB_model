@@ -324,7 +324,9 @@ class LandSurface:
         )
 
         if self.using_qualloc:
-            self.qualloc_model = qualloc_model(iniItems, self.reader, modelTime)
+            self.qualloc_model = qualloc_model(
+                iniItems, self.reader, modelTime, initialState
+            )
             self.qualloc_model.initialize()
 
         else:
@@ -1008,12 +1010,7 @@ class LandSurface:
             )
 
             if currTimeStep.isLastDayOfYear():
-                # end of year: report the states so the run can be restarted
                 self.qualloc_model.finalize_year()
-
-            if currTimeStep.isLastTimeStep():
-                # close all input and state files
-                self.qualloc_model.finalize_run()
 
             # variables passed to other modules:
             # sectoral water allocation from all sources (despite the 'withdrawal' in the names)
